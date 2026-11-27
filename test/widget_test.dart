@@ -6,4 +6,10 @@ void main() {
     await tester.pumpWidget(const MonApp());
     expect(find.text('Emploi du Temps - FSO'), findsOneWidget);
   });
+
+  testWidgets('Affiche les cours du lundi', (WidgetTester tester) async {
+    await tester.pumpWidget(const MonApp());
+    expect(find.text('Programmation'), findsOneWidget);
+    expect(find.text('Bases de données'), findsOneWidget);
+  });
 }
