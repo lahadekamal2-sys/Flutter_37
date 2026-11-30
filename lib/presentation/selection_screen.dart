@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../data/donnees_exemple_planning.dart';
 import 'integration_contracts.dart';

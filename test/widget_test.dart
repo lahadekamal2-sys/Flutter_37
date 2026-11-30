@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:emploi_du_temps/data/donnees_exemple_planning.dart';
 import 'package:emploi_du_temps/main.dart';
@@ -250,7 +250,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Accès administrateur'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'FSO-ADMIN-2026');
+    await tester.enterText(find.byType(TextField), 'TEST-ADMIN');
     await tester.tap(find.text('Continuer'));
     await tester.pumpAndSettle();
 
