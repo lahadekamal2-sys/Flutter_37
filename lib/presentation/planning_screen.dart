@@ -1,6 +1,4 @@
-import 'package:material_ui/material_ui.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as legacy;
+import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../models/seance.dart';
@@ -12,6 +10,8 @@ import 'notifications_screen.dart';
 import 'parametres_screen.dart';
 import 'profil_screen.dart';
 import 'selection_screen.dart';
+
+typedef PlanningParJour = Map<int, List<Seance>>;
 
 class PlanningScreen extends StatefulWidget {
   const PlanningScreen({
@@ -51,8 +51,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
   late final PlanningRepository _repository;
   late final PreferencesRepository _preferencesRepository;
   late final AdminAuthorizer _adminAuthorizer;
-  late Future<Map<int, List<Seance>>> _planningFuture;
-  Map<int, List<Seance>>? _seancesParJour;
+  late Future<PlanningParJour> _planningFuture;
+  PlanningParJour? _seancesParJour;
   CalendarFormat _calendarFormat = CalendarFormat.week;
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
@@ -69,7 +69,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     _planningFuture = _chargerPlanning();
   }
 
-  Future<Map<int, List<Seance>>> _chargerPlanning() {
+  Future<PlanningParJour> _chargerPlanning() {
     return Future.sync(
       () => _repository.charger(
         filiere: widget.filiere,
@@ -193,7 +193,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
           ],
         ],
       ),
-      body: FutureBuilder<Map<int, List<Seance>>>(
+      body: FutureBuilder<PlanningParJour>(
         future: _planningFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -311,77 +311,74 @@ class _PlanningScreenState extends State<PlanningScreen> {
         Container(
           color: colors.surface,
           padding: const EdgeInsets.only(bottom: 8),
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(
-            child: legacy.Material(
-              color: legacy.Colors.transparent,
-              child: TableCalendar<Seance>(
-                firstDay: DateTime.utc(2020, 1, 1),
-                lastDay: DateTime.utc(2100, 12, 31),
-                focusedDay: _focusedDay,
-                startingDayOfWeek: StartingDayOfWeek.monday,
-                calendarFormat: _calendarFormat,
-                availableCalendarFormats: const {
-                  CalendarFormat.month: 'Mois',
-                  CalendarFormat.twoWeeks: '2 sem.',
-                  CalendarFormat.week: 'Semaine',
-                },
-                selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-                eventLoader: _seancesPourDate,
-                onDaySelected: (selectedDay, focusedDay) {
-                  setState(() {
-                    _selectedDay = selectedDay;
-                    _focusedDay = focusedDay;
-                  });
-                },
-                onFormatChanged: (format) {
-                  setState(() => _calendarFormat = format);
-                },
-                onPageChanged: (focusedDay) {
+          child: Material(
+            color: Colors.transparent,
+            child: TableCalendar<Seance>(
+              firstDay: DateTime.utc(2020, 1, 1),
+              lastDay: DateTime.utc(2100, 12, 31),
+              focusedDay: _focusedDay,
+              startingDayOfWeek: StartingDayOfWeek.monday,
+              calendarFormat: _calendarFormat,
+              availableCalendarFormats: const {
+                CalendarFormat.month: 'Mois',
+                CalendarFormat.twoWeeks: '2 sem.',
+                CalendarFormat.week: 'Semaine',
+              },
+              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+              eventLoader: _seancesPourDate,
+              onDaySelected: (selectedDay, focusedDay) {
+                setState(() {
+                  _selectedDay = selectedDay;
                   _focusedDay = focusedDay;
-                },
-                headerStyle: HeaderStyle(
-                  titleCentered: true,
-                  formatButtonVisible: true,
-                  formatButtonShowsNext: false,
-                  formatButtonDecoration: BoxDecoration(
-                    border: Border.all(color: colors.outline),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  formatButtonTextStyle: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 12,
-                  ),
-                  titleTextStyle: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  leftChevronIcon: const Icon(Icons.chevron_left),
-                  rightChevronIcon: const Icon(Icons.chevron_right),
+                });
+              },
+              onFormatChanged: (format) {
+                setState(() => _calendarFormat = format);
+              },
+              onPageChanged: (focusedDay) {
+                _focusedDay = focusedDay;
+              },
+              headerStyle: HeaderStyle(
+                titleCentered: true,
+                formatButtonVisible: true,
+                formatButtonShowsNext: false,
+                formatButtonDecoration: BoxDecoration(
+                  border: Border.all(color: colors.outline),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                calendarStyle: CalendarStyle(
-                  defaultTextStyle: TextStyle(color: colors.onSurface),
-                  weekendTextStyle: TextStyle(color: colors.onSurfaceVariant),
-                  outsideTextStyle: TextStyle(
-                    color: colors.onSurface.withValues(alpha: 0.38),
-                  ),
-                  todayDecoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  selectedDecoration: BoxDecoration(
-                    color: colors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  selectedTextStyle: TextStyle(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  markerDecoration: BoxDecoration(
-                    color: colors.tertiary,
-                    shape: BoxShape.circle,
-                  ),
+                formatButtonTextStyle: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 12,
+                ),
+                titleTextStyle: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+                leftChevronIcon: const Icon(Icons.chevron_left),
+                rightChevronIcon: const Icon(Icons.chevron_right),
+              ),
+              calendarStyle: CalendarStyle(
+                defaultTextStyle: TextStyle(color: colors.onSurface),
+                weekendTextStyle: TextStyle(color: colors.onSurfaceVariant),
+                outsideTextStyle: TextStyle(
+                  color: colors.onSurface.withValues(alpha: 0.38),
+                ),
+                todayDecoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                selectedDecoration: BoxDecoration(
+                  color: colors.primary,
+                  shape: BoxShape.circle,
+                ),
+                selectedTextStyle: TextStyle(
+                  color: colors.onPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+                markerDecoration: BoxDecoration(
+                  color: colors.tertiary,
+                  shape: BoxShape.circle,
                 ),
               ),
             ),
@@ -405,7 +402,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
               size: 64,
               color: colors.onSurfaceVariant,
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Text(
               'Aucune séance ce jour',
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),

@@ -68,11 +68,15 @@ abstract interface class AdminAuthorizer {
 }
 
 class LocalAdminAuthorizer implements AdminAuthorizer {
-  const LocalAdminAuthorizer();
+  const LocalAdminAuthorizer({String? codeAttendu})
+      : _codeAttendu = codeAttendu ??
+            const String.fromEnvironment('ADMIN_CODE', defaultValue: '');
+
+  final String _codeAttendu;
 
   @override
   Future<bool> verifierCode(String code) async =>
-      code.trim() == 'FSO-ADMIN-2026';
+      _codeAttendu.isNotEmpty && code.trim() == _codeAttendu;
 }
 
 typedef AjouterSeanceCallback = Future<void> Function({
