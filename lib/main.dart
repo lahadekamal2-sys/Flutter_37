@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'presentation/selection_screen.dart';
+
 void main() {
   runApp(const MonApp());
 }
@@ -16,20 +18,7 @@ class MonApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
         useMaterial3: true,
       ),
-      home: Scaffold(
-        appBar: AppBar(
-          title: const Text('Emploi du Temps - FSO'),
-          centerTitle: true,
-          backgroundColor: const Color(0xFF1565C0),
-          foregroundColor: Colors.white,
-        ),
-        body: const Center(
-          child: Text(
-            'Bienvenue à la Faculté des Sciences d’Oujda',
-            style: TextStyle(fontSize: 18),
-          ),
-        ),
-      ),
+      home: const SelectionScreen(),
     );
   }
 }

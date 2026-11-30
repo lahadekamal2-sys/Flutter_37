@@ -2,14 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:emploi_du_temps/main.dart';
 
 void main() {
-  testWidgets('Affiche le titre de base', (WidgetTester tester) async {
+  testWidgets('Affiche l’écran de sélection au démarrage', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MonApp());
-    expect(find.text('Emploi du Temps - FSO'), findsOneWidget);
-  });
-
-  testWidgets('Affiche les cours du lundi', (WidgetTester tester) async {
-    await tester.pumpWidget(const MonApp());
-    expect(find.text('Programmation'), findsOneWidget);
-    expect(find.text('Bases de données'), findsOneWidget);
+    expect(find.text('Emploi du Temps'), findsOneWidget);
+    expect(find.text('Filière'), findsOneWidget);
+    expect(find.text('Groupe'), findsOneWidget);
+    expect(find.text('CONTINUER'), findsOneWidget);
   });
 }
