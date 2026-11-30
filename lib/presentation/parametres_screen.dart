@@ -48,12 +48,21 @@ class ParametresScreen extends StatelessWidget {
   }
 
   Future<void> _demanderAccesAdmin(BuildContext context) async {
+    final adminAuthorizer = authorizer ?? const LocalAdminAuthorizer();
+    if (adminAuthorizer is SheetManagedAdminAuthorizer) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Les séances sont administrées dans Google Sheets.'),
+        ),
+      );
+      return;
+    }
+
     final codeSaisi = await showDialog<String>(
       context: context,
       builder: (_) => const _CodeAdminDialog(),
     );
     if (!context.mounted || codeSaisi == null) return;
-    final adminAuthorizer = authorizer ?? const LocalAdminAuthorizer();
     final bool codeValide;
     try {
       codeValide = await adminAuthorizer.verifierCode(codeSaisi);

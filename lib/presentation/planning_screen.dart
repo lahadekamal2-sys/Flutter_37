@@ -22,6 +22,7 @@ class PlanningScreen extends StatefulWidget {
     required this.themeMode,
     required this.notificationsEnabled,
     this.repository,
+    this.catalogueRepository,
     this.adminAuthorizer,
     this.preferencesRepository,
     this.onAjouter,
@@ -36,6 +37,7 @@ class PlanningScreen extends StatefulWidget {
   final ValueNotifier<ThemeMode> themeMode;
   final ValueNotifier<bool> notificationsEnabled;
   final PlanningRepository? repository;
+  final CatalogueRepository? catalogueRepository;
   final AdminAuthorizer? adminAuthorizer;
   final PreferencesRepository? preferencesRepository;
   final AjouterSeanceCallback? onAjouter;
@@ -140,6 +142,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
           themeMode: widget.themeMode,
           notificationsEnabled: widget.notificationsEnabled,
           planningRepository: _repository,
+          catalogueRepository: widget.catalogueRepository,
           preferencesRepository: _preferencesRepository,
           adminAuthorizer: _adminAuthorizer,
           onAjouter: widget.onAjouter,

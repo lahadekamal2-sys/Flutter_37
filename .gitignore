@@ -23,6 +23,12 @@ migrate_working_dir/
 # is commented out by default.
 #.vscode/
 
+# Local backend data and credentials
+/backend/data/
+/backend/credentials/
+/backend/*.sqlite
+/backend/*.sqlite-*
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
