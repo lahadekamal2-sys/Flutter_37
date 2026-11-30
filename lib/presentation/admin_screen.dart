@@ -2,16 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/seance.dart';
 import 'ajouter_seance_screen.dart';
+import 'integration_contracts.dart';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({
     super.key,
     required this.seancesParJour,
     required this.onMiseAJour,
+    this.onAjouter,
+    this.onModifier,
+    this.onSupprimer,
   });
 
   final Map<int, List<Seance>> seancesParJour;
   final VoidCallback onMiseAJour;
+  final AjouterSeanceCallback? onAjouter;
+  final ModifierSeanceCallback? onModifier;
+  final SupprimerSeanceCallback? onSupprimer;
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
@@ -52,6 +59,19 @@ class _AdminScreenState extends State<AdminScreen> {
     final seancesDuJour = widget.seancesParJour[jourIndex];
     if (seancesDuJour == null || seanceIndex >= seancesDuJour.length) return;
 
+    try {
+      await widget.onModifier?.call(
+        ancienJour: jourIndex,
+        ancienneSeance: seance,
+        nouveauJour: resultat.key,
+        nouvelleSeance: resultat.value,
+      );
+    } catch (error) {
+      _afficherErreur('Impossible de modifier la séance', error);
+      return;
+    }
+
+    if (!mounted) return;
     setState(() {
       if (resultat.key == jourIndex) {
         seancesDuJour[seanceIndex] = resultat.value;
@@ -91,8 +111,19 @@ class _AdminScreenState extends State<AdminScreen> {
 
     if (!mounted || confirmer != true) return;
 
+    try {
+      await widget.onSupprimer?.call(jour: jourIndex, seance: seance);
+    } catch (error) {
+      _afficherErreur('Impossible de supprimer la séance', error);
+      return;
+    }
+    if (!mounted) return;
+
     setState(() {
-      widget.seancesParJour[jourIndex]!.removeAt(seanceIndex);
+      final seances = widget.seancesParJour[jourIndex];
+      if (seances == null || seanceIndex >= seances.length) return;
+      seances.removeAt(seanceIndex);
+      if (seances.isEmpty) widget.seancesParJour.remove(jourIndex);
     });
     widget.onMiseAJour();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -106,12 +137,26 @@ class _AdminScreenState extends State<AdminScreen> {
     );
     if (!mounted || resultat == null) return;
 
+    try {
+      await widget.onAjouter?.call(jour: resultat.key, seance: resultat.value);
+    } catch (error) {
+      _afficherErreur('Impossible d’ajouter la séance', error);
+      return;
+    }
+    if (!mounted) return;
+
     setState(() {
       widget.seancesParJour
           .putIfAbsent(resultat.key, () => [])
           .add(resultat.value);
     });
     widget.onMiseAJour();
+  }
+
+  void _afficherErreur(String message, Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$message : $error')));
   }
 
   @override

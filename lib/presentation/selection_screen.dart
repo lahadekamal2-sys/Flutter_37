@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/donnees_exemple_planning.dart';
+import 'integration_contracts.dart';
 import 'planning_screen.dart';
 
 class SelectionScreen extends StatefulWidget {
@@ -8,19 +9,130 @@ class SelectionScreen extends StatefulWidget {
     super.key,
     required this.themeMode,
     required this.notificationsEnabled,
+    this.planningRepository,
+    this.preferencesRepository,
+    this.adminAuthorizer,
+    this.onAjouter,
+    this.onModifier,
+    this.onSupprimer,
+    this.onRappelChanged,
   });
 
   final ValueNotifier<ThemeMode> themeMode;
   final ValueNotifier<bool> notificationsEnabled;
+  final PlanningRepository? planningRepository;
+  final PreferencesRepository? preferencesRepository;
+  final AdminAuthorizer? adminAuthorizer;
+  final AjouterSeanceCallback? onAjouter;
+  final ModifierSeanceCallback? onModifier;
+  final SupprimerSeanceCallback? onSupprimer;
+  final RappelChangedCallback? onRappelChanged;
 
   @override
   State<SelectionScreen> createState() => _SelectionScreenState();
 }
 
 class _SelectionScreenState extends State<SelectionScreen> {
+  late final PreferencesRepository _preferencesRepository;
   String _filiere = DonneesExemplePlanning.filiere;
   String _semestre = DonneesExemplePlanning.semestre;
   String _groupe = 'G1';
+  bool _selectionModifiee = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _preferencesRepository =
+        widget.preferencesRepository ?? InMemoryPreferencesRepository();
+    _restaurerPreferences();
+  }
+
+  Future<void> _restaurerPreferences() async {
+    try {
+      final preferences = await _preferencesRepository.chargerPreferences();
+      if (!mounted) return;
+
+      final themeMode = switch (preferences['theme']) {
+        'dark' => ThemeMode.dark,
+        'light' => ThemeMode.light,
+        _ => null,
+      };
+      if (themeMode != null) {
+        widget.themeMode.value = themeMode;
+      }
+
+      if (_selectionModifiee) return;
+      final filiereEnregistree = preferences['filiere'];
+      final catalogue = DonneesExemplePlanning.filieresEtGroupes;
+      if (filiereEnregistree == null ||
+          !catalogue.containsKey(filiereEnregistree)) {
+        return;
+      }
+
+      final semestres = catalogue[filiereEnregistree]!;
+      final semestreEnregistre = preferences['semestre'];
+      final semestre =
+          semestreEnregistre != null &&
+              semestres.containsKey(semestreEnregistre)
+          ? semestreEnregistre
+          : semestres.keys.first;
+      final groupes = semestres[semestre]!;
+      final groupeEnregistre = preferences['groupe'];
+
+      setState(() {
+        _filiere = filiereEnregistree;
+        _semestre = semestre;
+        _groupe = groupeEnregistre != null && groupes.contains(groupeEnregistre)
+            ? groupeEnregistre
+            : groupes.first;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible de charger les préférences : $error'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _continuer() async {
+    try {
+      await _preferencesRepository.sauvegarderSelection(
+        filiere: _filiere,
+        semestre: _semestre,
+        groupe: _groupe,
+      );
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PlanningScreen(
+            filiere: _filiere,
+            semestre: _semestre,
+            groupe: _groupe,
+            themeMode: widget.themeMode,
+            notificationsEnabled: widget.notificationsEnabled,
+            repository: widget.planningRepository,
+            adminAuthorizer: widget.adminAuthorizer,
+            preferencesRepository: _preferencesRepository,
+            onAjouter: widget.onAjouter,
+            onModifier: widget.onModifier,
+            onSupprimer: widget.onSupprimer,
+            onRappelChanged: widget.onRappelChanged,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible d’enregistrer la sélection : $error'),
+        ),
+      );
+    }
+  }
 
   List<String> get _filieres =>
       DonneesExemplePlanning.filieresEtGroupes.keys.toList();
@@ -82,6 +194,7 @@ class _SelectionScreenState extends State<SelectionScreen> {
                   .toList(),
               onChanged: (value) {
                 if (value != null) {
+                  _selectionModifiee = true;
                   setState(() {
                     _filiere = value;
                     _semestre = _semestres.first;
@@ -109,6 +222,7 @@ class _SelectionScreenState extends State<SelectionScreen> {
                   .toList(),
               onChanged: (value) {
                 if (value != null) {
+                  _selectionModifiee = true;
                   setState(() {
                     _semestre = value;
                     _groupe = _groupes.first;
@@ -134,7 +248,10 @@ class _SelectionScreenState extends State<SelectionScreen> {
                   .map((g) => DropdownMenuItem(value: g, child: Text(g)))
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _groupe = value);
+                if (value != null) {
+                  _selectionModifiee = true;
+                  setState(() => _groupe = value);
+                }
               },
             ),
             const SizedBox(height: 36),
@@ -148,20 +265,7 @@ class _SelectionScreenState extends State<SelectionScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PlanningScreen(
-                        filiere: _filiere,
-                        semestre: _semestre,
-                        groupe: _groupe,
-                        themeMode: widget.themeMode,
-                        notificationsEnabled: widget.notificationsEnabled,
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _continuer,
                 child: const Text(
                   'CONTINUER',
                   style: TextStyle(

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'admin_screen.dart';
 import '../models/seance.dart';
+import 'admin_screen.dart';
+import 'integration_contracts.dart';
 
 class ParametresScreen extends StatelessWidget {
   const ParametresScreen({
@@ -10,16 +11,22 @@ class ParametresScreen extends StatelessWidget {
     required this.notificationsEnabled,
     required this.seancesParJour,
     required this.onSeancesUpdated,
+    this.authorizer,
+    this.preferencesRepository,
+    this.onAjouter,
+    this.onModifier,
+    this.onSupprimer,
   });
 
   final ValueNotifier<ThemeMode> themeMode;
   final ValueNotifier<bool> notificationsEnabled;
   final Map<int, List<Seance>> seancesParJour;
   final VoidCallback onSeancesUpdated;
-
-  static const _codeAdmin = 'FSO-ADMIN-2026';
-
-  bool _verifierCodeAdmin(String codeSaisi) => codeSaisi.trim() == _codeAdmin;
+  final AdminAuthorizer? authorizer;
+  final PreferencesRepository? preferencesRepository;
+  final AjouterSeanceCallback? onAjouter;
+  final ModifierSeanceCallback? onModifier;
+  final SupprimerSeanceCallback? onSupprimer;
 
   Future<void> _afficherContact(BuildContext context) {
     return showDialog<void>(
@@ -46,7 +53,20 @@ class ParametresScreen extends StatelessWidget {
       builder: (_) => const _CodeAdminDialog(),
     );
     if (!context.mounted || codeSaisi == null) return;
-    if (!_verifierCodeAdmin(codeSaisi)) {
+    final adminAuthorizer = authorizer ?? const LocalAdminAuthorizer();
+    final bool codeValide;
+    try {
+      codeValide = await adminAuthorizer.verifierCode(codeSaisi);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de vérifier le code : $error')),
+      );
+      return;
+    }
+
+    if (!context.mounted) return;
+    if (!codeValide) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Code incorrect')));
       return;
@@ -57,6 +77,9 @@ class ParametresScreen extends StatelessWidget {
         builder: (_) => AdminScreen(
           seancesParJour: seancesParJour,
           onMiseAJour: onSeancesUpdated,
+          onAjouter: onAjouter,
+          onModifier: onModifier,
+          onSupprimer: onSupprimer,
         ),
       ),
     );
@@ -76,9 +99,8 @@ class ParametresScreen extends StatelessWidget {
               title: const Text('Mode sombre'),
               subtitle: Text(mode == ThemeMode.dark ? 'Activé' : 'Désactivé'),
               value: mode == ThemeMode.dark,
-              onChanged: (enabled) {
-                themeMode.value = enabled ? ThemeMode.dark : ThemeMode.light;
-              },
+              onChanged: (enabled) =>
+                  _changerTheme(context, enabled ? 'dark' : 'light'),
             ),
           ),
           ValueListenableBuilder<bool>(
@@ -108,6 +130,19 @@ class ParametresScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _changerTheme(BuildContext context, String mode) async {
+    themeMode.value = mode == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    final repository = preferencesRepository ?? InMemoryPreferencesRepository();
+    try {
+      await repository.sauvegarderTheme(mode);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible d’enregistrer le thème : $error')),
+      );
+    }
   }
 }
 

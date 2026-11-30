@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/seance.dart';
+import 'integration_contracts.dart';
 
 class DetailSeanceScreen extends StatefulWidget {
   const DetailSeanceScreen({
@@ -9,12 +10,14 @@ class DetailSeanceScreen extends StatefulWidget {
     required this.filiere,
     required this.semestre,
     required this.groupe,
+    this.onRappelChanged,
   });
 
   final Seance seance;
   final String filiere;
   final String semestre;
   final String groupe;
+  final RappelChangedCallback? onRappelChanged;
 
   @override
   State<DetailSeanceScreen> createState() => _DetailSeanceScreenState();
@@ -71,19 +74,7 @@ class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
             title: const Text('Rappel 15 min avant'),
             value: _rappelActif,
             activeThumbColor: colors.primary,
-            onChanged: (value) {
-              setState(() => _rappelActif = value);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    value
-                        ? 'Option de rappel activée'
-                        : 'Option de rappel désactivée',
-                  ),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
+            onChanged: _changerRappel,
             tileColor: colors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -91,6 +82,29 @@ class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _changerRappel(bool value) async {
+    try {
+      await widget.onRappelChanged?.call(seance: widget.seance, actif: value);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de modifier le rappel : $error')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _rappelActif = value);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          value ? 'Option de rappel activée' : 'Option de rappel désactivée',
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'integration_contracts.dart';
+
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({
     super.key,
@@ -8,13 +10,21 @@ class ProfilScreen extends StatelessWidget {
     required this.groupe,
     required this.onOpenSettings,
     required this.onChangeSelection,
+    this.adminAuthorizer,
+    this.preferencesRepository,
   });
 
   final String filiere;
   final String semestre;
   final String groupe;
-  final VoidCallback onOpenSettings;
+  final void Function(
+    AdminAuthorizer? authorizer,
+    PreferencesRepository? preferencesRepository,
+  )
+  onOpenSettings;
   final VoidCallback onChangeSelection;
+  final AdminAuthorizer? adminAuthorizer;
+  final PreferencesRepository? preferencesRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +78,8 @@ class ProfilScreen extends StatelessWidget {
                 title: const Text('Paramètres'),
                 subtitle: const Text('Thème, notifications, contact et admin'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: onOpenSettings,
+                onTap: () =>
+                    onOpenSettings(adminAuthorizer, preferencesRepository),
               ),
               const Divider(height: 1),
               ListTile(
