@@ -1,6 +1,8 @@
 import '../data/donnees_exemple_planning.dart';
 import '../models/seance.dart';
 
+typedef PlanningCatalogue = Map<String, Map<String, List<String>>>;
+
 abstract interface class PlanningRepository {
   Future<Map<int, List<Seance>>> charger({
     required String filiere,
@@ -9,8 +11,22 @@ abstract interface class PlanningRepository {
   });
 }
 
-class LocalPlanningRepository implements PlanningRepository {
+abstract interface class CatalogueRepository {
+  Future<PlanningCatalogue> chargerCatalogue();
+}
+
+class LocalPlanningRepository
+    implements PlanningRepository, CatalogueRepository {
   const LocalPlanningRepository();
+
+  @override
+  Future<PlanningCatalogue> chargerCatalogue() async => {
+    for (final filiere in DonneesExemplePlanning.filieresEtGroupes.entries)
+      filiere.key: {
+        for (final semestre in filiere.value.entries)
+          semestre.key: List<String>.of(semestre.value),
+      },
+  };
 
   @override
   Future<Map<int, List<Seance>>> charger({
@@ -77,6 +93,13 @@ class LocalAdminAuthorizer implements AdminAuthorizer {
   @override
   Future<bool> verifierCode(String code) async =>
       _codeAttendu.isNotEmpty && code.trim() == _codeAttendu;
+}
+
+class SheetManagedAdminAuthorizer implements AdminAuthorizer {
+  const SheetManagedAdminAuthorizer();
+
+  @override
+  Future<bool> verifierCode(String code) async => false;
 }
 
 typedef AjouterSeanceCallback = Future<void> Function({

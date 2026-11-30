@@ -10,6 +10,7 @@ class SelectionScreen extends StatefulWidget {
     required this.themeMode,
     required this.notificationsEnabled,
     this.planningRepository,
+    this.catalogueRepository,
     this.preferencesRepository,
     this.adminAuthorizer,
     this.onAjouter,
@@ -21,6 +22,7 @@ class SelectionScreen extends StatefulWidget {
   final ValueNotifier<ThemeMode> themeMode;
   final ValueNotifier<bool> notificationsEnabled;
   final PlanningRepository? planningRepository;
+  final CatalogueRepository? catalogueRepository;
   final PreferencesRepository? preferencesRepository;
   final AdminAuthorizer? adminAuthorizer;
   final AjouterSeanceCallback? onAjouter;
@@ -34,42 +36,57 @@ class SelectionScreen extends StatefulWidget {
 
 class _SelectionScreenState extends State<SelectionScreen> {
   late final PreferencesRepository _preferencesRepository;
+  late final CatalogueRepository _catalogueRepository;
+  PlanningCatalogue _catalogue = DonneesExemplePlanning.filieresEtGroupes;
   String _filiere = DonneesExemplePlanning.filiere;
   String _semestre = DonneesExemplePlanning.semestre;
   String _groupe = 'G1';
+  bool _catalogueCharge = false;
   bool _selectionModifiee = false;
+  Object? _erreurCatalogue;
 
   @override
   void initState() {
     super.initState();
     _preferencesRepository =
         widget.preferencesRepository ?? InMemoryPreferencesRepository();
-    _restaurerPreferences();
+    _catalogueRepository =
+        widget.catalogueRepository ?? const LocalPlanningRepository();
+    _catalogueCharge = _catalogueRepository is LocalPlanningRepository;
+    _initialiserCatalogue();
   }
 
-  Future<void> _restaurerPreferences() async {
+  Future<void> _initialiserCatalogue() async {
     try {
-      final preferences = await _preferencesRepository.chargerPreferences();
-      if (!mounted) return;
-
-      final themeMode = switch (preferences['theme']) {
-        'dark' => ThemeMode.dark,
-        'light' => ThemeMode.light,
-        _ => null,
-      };
-      if (themeMode != null) {
-        widget.themeMode.value = themeMode;
+      final catalogue = await _catalogueRepository.chargerCatalogue();
+      if (catalogue.isEmpty ||
+          catalogue.values.any(
+            (semestres) =>
+                semestres.isEmpty ||
+                semestres.values.any((groupes) => groupes.isEmpty),
+          )) {
+        throw StateError('Le catalogue ne contient aucun groupe disponible.');
       }
 
-      if (_selectionModifiee) return;
+      Map<String, String?> preferences = {};
+      try {
+        preferences = await _preferencesRepository.chargerPreferences();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Impossible de charger les préférences : $error'),
+            ),
+          );
+        }
+      }
+
       final filiereEnregistree = preferences['filiere'];
-      final catalogue = DonneesExemplePlanning.filieresEtGroupes;
-      if (filiereEnregistree == null ||
-          !catalogue.containsKey(filiereEnregistree)) {
-        return;
-      }
-
-      final semestres = catalogue[filiereEnregistree]!;
+      final filiere = filiereEnregistree != null &&
+              catalogue.containsKey(filiereEnregistree)
+          ? filiereEnregistree
+          : catalogue.keys.first;
+      final semestres = catalogue[filiere]!;
       final semestreEnregistre = preferences['semestre'];
       final semestre =
           semestreEnregistre != null &&
@@ -78,21 +95,33 @@ class _SelectionScreenState extends State<SelectionScreen> {
           : semestres.keys.first;
       final groupes = semestres[semestre]!;
       final groupeEnregistre = preferences['groupe'];
+      final themeMode = switch (preferences['theme']) {
+        'dark' => ThemeMode.dark,
+        'light' => ThemeMode.light,
+        _ => null,
+      };
+      if (themeMode != null) widget.themeMode.value = themeMode;
 
+      if (!mounted) return;
       setState(() {
-        _filiere = filiereEnregistree;
-        _semestre = semestre;
-        _groupe = groupeEnregistre != null && groupes.contains(groupeEnregistre)
-            ? groupeEnregistre
-            : groupes.first;
+        _catalogue = catalogue;
+        if (!_selectionModifiee) {
+          _filiere = filiere;
+          _semestre = semestre;
+          _groupe =
+              groupeEnregistre != null && groupes.contains(groupeEnregistre)
+              ? groupeEnregistre
+              : groupes.first;
+        }
+        _catalogueCharge = true;
+        _erreurCatalogue = null;
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Impossible de charger les préférences : $error'),
-        ),
-      );
+      setState(() {
+        _catalogueCharge = true;
+        _erreurCatalogue = error;
+      });
     }
   }
 
@@ -115,6 +144,7 @@ class _SelectionScreenState extends State<SelectionScreen> {
             themeMode: widget.themeMode,
             notificationsEnabled: widget.notificationsEnabled,
             repository: widget.planningRepository,
+            catalogueRepository: _catalogueRepository,
             adminAuthorizer: widget.adminAuthorizer,
             preferencesRepository: _preferencesRepository,
             onAjouter: widget.onAjouter,
@@ -134,18 +164,53 @@ class _SelectionScreenState extends State<SelectionScreen> {
     }
   }
 
-  List<String> get _filieres =>
-      DonneesExemplePlanning.filieresEtGroupes.keys.toList();
+  List<String> get _filieres => _catalogue.keys.toList();
 
-  List<String> get _semestres =>
-      DonneesExemplePlanning.filieresEtGroupes[_filiere]!.keys.toList();
+  List<String> get _semestres => _catalogue[_filiere]!.keys.toList();
 
-  List<String> get _groupes =>
-      DonneesExemplePlanning.filieresEtGroupes[_filiere]![_semestre]!;
+  List<String> get _groupes => _catalogue[_filiere]![_semestre]!;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+
+    if (!_catalogueCharge) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_erreurCatalogue != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Impossible de charger les filières et groupes.'),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$_erreurCatalogue',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () {
+                      setState(() {
+                        _catalogueCharge = false;
+                        _erreurCatalogue = null;
+                      });
+                      _initialiserCatalogue();
+                    },
+                    child: const Text('Réessayer'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(

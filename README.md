@@ -8,6 +8,11 @@ Le code est structuré en trois dossiers distincts :
 * `domain`: logique métier de l'application.
 * `presentation` : écrans et composants visuels.
 
+## Back-end local
+Le service Go lit les emplois du temps depuis une feuille Google Sheets et conserve une copie de cache dans SQLite. Les responsables modifient la feuille; l'API est en lecture seule.
+
+Consultez [`backend/README.md`](./backend/README.md) pour configurer la feuille, le compte de service et le lancement local. Aucun fichier de credentials Google ne doit être ajouté au dépôt.
+
 ## Aperçu de la maquette version 1 :
 
 <img width="780" height="1688" alt="1 · Profil" src="https://github.com/user-attachments/assets/ff2fd121-95d8-40f5-8b39-c6cb108f867c" />
