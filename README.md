@@ -8,6 +8,13 @@ Le code est structuré en trois dossiers distincts :
 * `domain`: logique métier de l'application.
 * `presentation` : écrans et composants visuels.
 
-## Aperçu de la base (`main`)
+## Aperçu de la maquette version 1 :
 
-<img width="955" height="1016" alt="Capture d&#39;écran 2026-11-26 141808" src="https://github.com/user-attachments/assets/d8496896-c878-4f07-927d-3e2a6c5f5288" />
+<img width="780" height="1688" alt="1 · Profil" src="https://github.com/user-attachments/assets/ff2fd121-95d8-40f5-8b39-c6cb108f867c" />
+<img width="780" height="1688" alt="4 · Notifications" src="https://github.com/user-attachments/assets/01745234-2c40-41c1-a037-344bf38c6423" />
+<img width="780" height="1688" alt="3 · Détail séance" src="https://github.com/user-attachments/assets/d0c0249c-a6a8-4d97-a860-7243ec13f24c" />
+<img width="780" height="1688" alt="2 · Planning" src="https://github.com/user-attachments/assets/87eb77f7-a90b-490f-af06-23f4a18ef274" />
+
+
+
+
