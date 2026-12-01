@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
-
-@immutable
+/// Une séance de l'emploi du temps (cours, TD ou TP).
 class Seance {
   const Seance({
     this.id,

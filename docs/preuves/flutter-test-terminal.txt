@@ -1,0 +1,39 @@
+﻿Date: 2026-12-02 02:33:08 +00:00
+Commande: flutter test --reporter expanded
+00:00 +0: loading <workspace>/test/api_planning_repository_test.dart
+00:00 +0: <workspace>/test/api_planning_repository_test.dart: Authentifie les écritures et transmet la sélection au backend
+00:00 +1: <workspace>/test/api_planning_repository_test.dart: Refuse une écriture avant authentification admin
+00:00 +2: <workspace>/test/widget_test.dart: Le modèle de séance se sérialise pour SQLite
+00:00 +3: <workspace>/test/widget_test.dart: Affiche la sélection centrée sans cadre
+00:02 +4: <workspace>/test/widget_test.dart: Le libellé de filière ne répète pas semestre et groupe
+00:02 +5: <workspace>/test/widget_test.dart: Contient les TP de démonstration séparés par groupe
+00:02 +6: <workspace>/test/widget_test.dart: Les séances de bêta durent une heure trente
+00:02 +7: <workspace>/test/widget_test.dart: Charge les cours importés avec les groupes et le samedi
+00:02 +8: <workspace>/test/widget_test.dart: La grille affiche le samedi et les horaires importés
+00:03 +9: <workspace>/test/widget_test.dart: Les semestres et groupes suivent la filière choisie
+00:05 +10: <workspace>/test/widget_test.dart: Ouvre le planning étudiant en lecture seule
+00:05 +11: <workspace>/test/widget_test.dart: Les filtres d’accueil affichent les séances par type
+00:06 +12: <workspace>/test/widget_test.dart: Affiche le TP du groupe choisi dans la grille
+00:07 +13: <workspace>/test/widget_test.dart: Affiche un état vide si la semaine n’a pas de séance
+00:07 +14: <workspace>/test/widget_test.dart: Affiche le profil et ouvre ses paramètres
+00:07 +15: <workspace>/test/widget_test.dart: Le thème et les notifications peuvent être modifiés
+00:08 +16: <workspace>/test/widget_test.dart: Le thème et la sélection sont retrouvés au redémarrage
+00:08 +17: <workspace>/test/widget_test.dart: L’accès administrateur demande le code temporaire
+00:10 +18: <workspace>/test/widget_test.dart: Une séance supprimée par l’admin le reste après redémarrage
+00:12 +19: <workspace>/test/widget_test.dart: L’admin modifie une salle : alerte et historique
+00:13 +20: <workspace>/test/widget_test.dart: Le centre de notifications affiche l’historique réel
+00:13 +21: <workspace>/test/widget_test.dart: Le rappel d’une séance se programme depuis son détail
+00:13 +22: <workspace>/test/widget_test.dart: Règles du planning Les horaires qui se chevauchent sont détectés
+00:13 +23: <workspace>/test/widget_test.dart: Règles du planning Changer puis rétablir la salle efface l’alerte
+00:13 +24: <workspace>/test/widget_test.dart: Règles des rappels Le prochain rappel tombe 15 min avant le début
+00:13 +25: <workspace>/test/widget_test.dart: Règles des rappels Un rappel déjà passé aujourd’hui saute à la semaine suivante
+00:13 +26: <workspace>/test/widget_test.dart: Règles des rappels La clé du rappel ignore la salle et l’id est stable
+00:13 +27: <workspace>/test/widget_test.dart: Providers Les notifications demandent une permission avant activation
+00:13 +28: <workspace>/test/widget_test.dart: Providers Le planning enregistre chaque modification et refuse un conflit
+00:13 +29: <workspace>/test/widget_test.dart: Providers Une erreur d’écriture laisse le planning inchangé
+00:13 +30: <workspace>/test/widget_test.dart: Providers Le rappel est refusé hors téléphone ou sans permission
+00:13 +31: <workspace>/test/widget_test.dart: Providers Un changement de salle crée une alerte et garde le rappel
+00:13 +32: <workspace>/test/widget_test.dart: Providers La sélection et les alertes sont relues après sauvegarde
+00:13 +33: All tests passed!
+
+Code de sortie: 0

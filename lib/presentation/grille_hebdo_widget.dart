@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/donnees_exemple_planning.dart';
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
+import '../domain/regles/regles_planning.dart';
 
 class GrilleHebdoWidget extends StatelessWidget {
   const GrilleHebdoWidget({
@@ -13,19 +13,21 @@ class GrilleHebdoWidget extends StatelessWidget {
   final Map<int, List<Seance>> seancesParJour;
   final ValueChanged<Seance> onSeanceTap;
 
-  static const List<String> _jours = [
-    'Lundi',
-    'Mardi',
-    'Mercredi',
-    'Jeudi',
-    'Vendredi',
+  static const double _hauteurSeance = 115;
+
+  List<Seance> _seancesPour(int jourIndex, String creneau) => [
+    for (final seance in seancesParJour[jourIndex] ?? const <Seance>[])
+      if (seance.horaire == creneau) seance,
   ];
 
-  Seance? _seancePour(int jourIndex, String creneau) {
-    for (final seance in seancesParJour[jourIndex] ?? const <Seance>[]) {
-      if (seance.horaire == creneau) return seance;
+  /// La ligne s'agrandit si un jour a plusieurs séances sur ce créneau.
+  double _hauteurLigne(String creneau) {
+    var maximum = 1;
+    for (var jour = 0; jour < joursSemaine.length; jour++) {
+      final nombre = _seancesPour(jour, creneau).length;
+      if (nombre > maximum) maximum = nombre;
     }
-    return null;
+    return maximum * _hauteurSeance;
   }
 
   @override
@@ -39,6 +41,7 @@ class GrilleHebdoWidget extends StatelessWidget {
         ),
       );
     }
+    final creneaux = creneauxAAfficher(seancesParJour);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -47,7 +50,7 @@ class GrilleHebdoWidget extends StatelessWidget {
             : 820.0;
         const largeurColonneHeure = 120.0;
         final largeurColonneJour =
-            (largeurTotale - largeurColonneHeure) / _jours.length;
+            (largeurTotale - largeurColonneHeure) / joursSemaine.length;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -60,17 +63,17 @@ class GrilleHebdoWidget extends StatelessWidget {
                   Row(
                     children: [
                       _celluleEntete('Horaire', largeurColonneHeure, colors),
-                      for (final jour in _jours)
+                      for (final jour in joursSemaine)
                         _celluleEntete(jour, largeurColonneJour, colors),
                     ],
                   ),
-                  for (final creneau in DonneesExemplePlanning.creneaux)
+                  for (final creneau in creneaux)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
                           width: largeurColonneHeure,
-                          height: 115,
+                          height: _hauteurLigne(creneau),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
@@ -89,13 +92,14 @@ class GrilleHebdoWidget extends StatelessWidget {
                         ),
                         for (
                           var jourIndex = 0;
-                          jourIndex < _jours.length;
+                          jourIndex < joursSemaine.length;
                           jourIndex++
                         )
-                          _celluleSeance(
+                          _cellule(
                             context,
-                            _seancePour(jourIndex, creneau),
+                            _seancesPour(jourIndex, creneau),
                             largeurColonneJour,
+                            _hauteurLigne(creneau),
                           ),
                       ],
                     ),
@@ -127,74 +131,107 @@ class GrilleHebdoWidget extends StatelessWidget {
     );
   }
 
-  Widget _celluleSeance(BuildContext context, Seance? seance, double largeur) {
+  Widget _cellule(
+    BuildContext context,
+    List<Seance> seances,
+    double largeur,
+    double hauteur,
+  ) {
     final colors = Theme.of(context).colorScheme;
     return Container(
       width: largeur,
-      height: 115,
+      height: hauteur,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: seance == null
+      child: seances.isEmpty
           ? Center(
               child: Text(
                 '—',
                 style: TextStyle(color: colors.onSurfaceVariant),
               ),
             )
-          : Material(
-              color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => onSeanceTap(seance),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            seance.type,
-                            style: TextStyle(
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                            ),
-                          ),
-                          if (seance.ancienneSalle?.isNotEmpty ?? false)
-                            const Icon(Icons.warning_amber_rounded, size: 14),
-                        ],
+          : Column(
+              children: [
+                for (final seance in seances)
+                  Expanded(child: _tuile(colors, seance)),
+              ],
+            ),
+    );
+  }
+
+  Widget _tuile(ColorScheme colors, Seance seance) {
+    final modifiee = salleModifiee(seance);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: modifiee
+            ? colors.errorContainer
+            : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => onSeanceTap(seance),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      seance.type,
+                      style: TextStyle(
+                        color: modifiee
+                            ? colors.onErrorContainer
+                            : colors.onSurface,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
                       ),
-                      Text(
-                        seance.matiere,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          color: colors.onSurface,
-                        ),
+                    ),
+                    if (modifiee)
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 14,
+                        color: colors.onErrorContainer,
+                        semanticLabel: 'Salle modifiée',
                       ),
-                      Text(
-                        '${seance.salle} · ${seance.enseignant}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
+                  ],
+                ),
+                Flexible(
+                  child: Text(
+                    seance.matiere,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: modifiee
+                          ? colors.onErrorContainer
+                          : colors.onSurface,
+                    ),
                   ),
                 ),
-              ),
+                Text(
+                  '${seance.salle} · ${seance.enseignant}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: modifiee
+                        ? colors.onErrorContainer
+                        : colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }

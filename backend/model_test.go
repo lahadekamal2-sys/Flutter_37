@@ -19,6 +19,21 @@ func TestParseSheetRows(t *testing.T) {
 	}
 }
 
+func TestParseSheetRowsAllowsSaturday(t *testing.T) {
+	header := []interface{}{"id", "filiere", "semestre", "groupe", "jour", "type", "matiere", "enseignant", "debut", "fin", "salle", "ancienneSalle", "date"}
+	values := [][]interface{}{
+		header,
+		{1, "IA", "S1", "Tous", 5, "Cours", "Langue", "A definir", "08:00", "10:00", "Amphi A", "", ""},
+	}
+	sessions, err := parseSheetRows(values)
+	if err != nil {
+		t.Fatalf("parseSheetRows rejected Saturday: %v", err)
+	}
+	if len(sessions) != 1 || sessions[0].Jour != 5 {
+		t.Fatalf("expected one Saturday session, got %+v", sessions)
+	}
+}
+
 func TestParseSheetRowsRejectsInvalidTimeAndDuplicateIDs(t *testing.T) {
 	header := []interface{}{"id", "filiere", "semestre", "groupe", "jour", "type", "matiere", "enseignant", "debut", "fin", "salle", "ancienneSalle", "date"}
 	tests := []struct {
@@ -45,6 +60,13 @@ func TestParseSheetRowsRejectsInvalidTimeAndDuplicateIDs(t *testing.T) {
 			rows: [][]interface{}{
 				header,
 				{1, "IA", "S5", "G1", 0, "CM", "Math", "Prof", "08:00", "10:00", "A", "", "2026-12-01"},
+			},
+		},
+		{
+			name: "Sunday is unsupported",
+			rows: [][]interface{}{
+				header,
+				{1, "IA", "S5", "G1", 6, "CM", "Math", "Prof", "08:00", "10:00", "A", "", ""},
 			},
 		},
 	}

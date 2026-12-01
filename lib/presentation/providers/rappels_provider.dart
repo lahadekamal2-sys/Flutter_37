@@ -1,0 +1,229 @@
+import 'package:flutter/foundation.dart';
+
+import '../../domain/entities/alerte.dart';
+import '../../domain/entities/seance.dart';
+import '../../domain/entities/selection.dart';
+import '../../domain/regles/regles_planning.dart';
+import '../../domain/regles/regles_rappels.dart';
+import '../../domain/repositories.dart';
+
+/// Rappels programmés, alertes et historique.
+class RappelsProvider extends ChangeNotifier {
+  RappelsProvider({
+    required this._preferences,
+    required ServiceNotifications notifications,
+    this._horloge = DateTime.now,
+  }) : _service = notifications;
+
+  static const idTest = 999999999;
+  static const _tailleHistorique = 50;
+
+  final PreferencesRepository _preferences;
+  final ServiceNotifications _service;
+  final DateTime Function() _horloge;
+
+  Set<String> _rappels = {};
+  List<Alerte> _alertes = [];
+  bool _actives = false;
+  Future<void>? _lecture;
+
+  bool get disponible => _service.disponible;
+  bool get actives => _actives;
+  int get nombreRappels => _rappels.length;
+
+  /// Les plus récentes en premier.
+  List<Alerte> get alertes => List.unmodifiable(_alertes);
+
+  Future<void> charger() => _lecture ??= _lire();
+
+  Future<void> _lire() async {
+    final reglages = await _preferences.chargerReglages();
+    _actives = reglages.notificationsActives ?? false;
+    _rappels = await _preferences.chargerRappels();
+    _alertes = await _preferences.chargerAlertes();
+    notifyListeners();
+  }
+
+  bool estActif(Selection selection, int jour, Seance seance) =>
+      _rappels.contains(cleRappel(selection, jour, seance));
+
+  Future<void> basculer({
+    required Selection selection,
+    required int jour,
+    required Seance seance,
+    required bool actif,
+  }) async {
+    await charger();
+    final cle = cleRappel(selection, jour, seance);
+    if (actif) {
+      await _verifierEnvoiPossible();
+      await _programmer(cle, jour, seance);
+      _rappels.add(cle);
+      await _ajouterAlerte(
+        'Rappel activé',
+        '${seance.matiere} · ${joursSemaine[jour]} ${seance.horaire}',
+      );
+    } else {
+      await _annuler(cle);
+      _rappels.remove(cle);
+    }
+    await _preferences.sauvegarderRappels(_rappels);
+    notifyListeners();
+  }
+
+  /// Reprogramme les rappels d'un planning et oublie ceux des séances
+  /// supprimées. À appeler après chaque chargement ou modification.
+  Future<void> synchroniser(
+    Selection selection,
+    Map<int, List<Seance>> planning,
+  ) async {
+    await charger();
+    final presentes = {
+      for (final journee in planning.entries)
+        for (final seance in journee.value)
+          cleRappel(selection, journee.key, seance): (journee.key, seance),
+    };
+    final concernes = _rappels
+        .where((cle) => cle.startsWith('${selection.cle}|'))
+        .toList();
+    for (final cle in concernes) {
+      await _annuler(cle);
+      final trouvee = presentes[cle];
+      if (trouvee == null) {
+        _rappels.remove(cle);
+      } else if (_actives) {
+        await _programmer(cle, trouvee.$1, trouvee.$2);
+      }
+    }
+    await _preferences.sauvegarderRappels(_rappels);
+    notifyListeners();
+  }
+
+  /// Garde le rappel d'une séance modifiée et signale un changement de salle.
+  Future<void> suivreModification({
+    required Selection selection,
+    required int ancienJour,
+    required Seance ancienne,
+    required int nouveauJour,
+    required Seance nouvelle,
+  }) async {
+    await charger();
+    final ancienneCle = cleRappel(selection, ancienJour, ancienne);
+    if (_rappels.contains(ancienneCle)) {
+      await _annuler(ancienneCle);
+      _rappels
+        ..remove(ancienneCle)
+        ..add(cleRappel(selection, nouveauJour, nouvelle));
+      await _preferences.sauvegarderRappels(_rappels);
+      notifyListeners();
+    }
+    if (ancienne.salle != nouvelle.salle) {
+      final titre = 'Changement de salle';
+      final texte =
+          '${nouvelle.matiere} (${selection.groupe}), '
+          '${joursSemaine[nouveauJour]} ${nouvelle.horaire} : '
+          '${ancienne.salle} → ${nouvelle.salle}';
+      await _ajouterAlerte(titre, texte);
+      notifyListeners();
+      if (_actives && disponible && await _service.demanderPermission()) {
+        await _service.afficher(
+          id: idNotification(cleRappel(selection, nouveauJour, nouvelle), 9),
+          titre: titre,
+          texte: texte,
+        );
+      }
+    }
+  }
+
+  Future<void> definirActives(bool actives) async {
+    await charger();
+    if (actives) await _verifierPermission();
+    await _preferences.sauvegarderNotificationsActives(actives);
+    _actives = actives;
+    notifyListeners();
+    if (!actives) await _service.annulerTout();
+  }
+
+  /// Envoie immédiatement une notification pour vérifier l'autorisation.
+  Future<void> envoyerTest() async {
+    await charger();
+    await _verifierEnvoiPossible();
+    await _service.afficher(
+      id: idTest,
+      titre: 'Test des notifications',
+      texte: 'Les notifications de l’emploi du temps fonctionnent.',
+    );
+    await _ajouterAlerte('Test envoyé', 'Notification de test affichée.');
+    notifyListeners();
+  }
+
+  Future<void> viderHistorique() async {
+    await charger();
+    _alertes = [];
+    notifyListeners();
+    await _preferences.sauvegarderAlertes(_alertes);
+  }
+
+  Future<void> _verifierEnvoiPossible() async {
+    if (!_actives) {
+      throw const RappelImpossible(
+        'Activez d’abord les notifications dans les paramètres.',
+      );
+    }
+    await _verifierPermission();
+  }
+
+  Future<void> _verifierPermission() async {
+    if (!disponible) {
+      throw const RappelImpossible(
+        'Les rappels nécessitent un téléphone Android ou iOS.',
+      );
+    }
+    if (!await _service.demanderPermission()) {
+      throw const RappelImpossible(
+        'Autorisez les notifications dans les réglages du téléphone.',
+      );
+    }
+  }
+
+  Future<void> _programmer(String cle, int jour, Seance seance) async {
+    final dates = prochainsRappels(
+      jour: jour,
+      horaire: seance.horaire,
+      maintenant: _horloge(),
+    );
+    for (var semaine = 0; semaine < dates.length; semaine++) {
+      await _service.programmer(
+        id: idNotification(cle, semaine),
+        titre: 'Dans 15 min : ${seance.matiere}',
+        // La salle est celle connue au moment de la programmation ; la liste
+        // est renouvelée après chaque modification.
+        texte: '${seance.type} · ${seance.horaire} · ${seance.salle}',
+        quand: dates[semaine],
+      );
+    }
+  }
+
+  Future<void> _annuler(String cle) async {
+    for (var semaine = 0; semaine < semainesProgrammees; semaine++) {
+      await _service.annuler(idNotification(cle, semaine));
+    }
+  }
+
+  Future<void> _ajouterAlerte(String titre, String detail) async {
+    _alertes = [
+      Alerte(titre: titre, detail: detail, date: _horloge()),
+      ..._alertes,
+    ].take(_tailleHistorique).toList();
+    await _preferences.sauvegarderAlertes(_alertes);
+  }
+}
+
+class RappelImpossible implements Exception {
+  const RappelImpossible(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/donnees_exemple_planning.dart';
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
+import '../domain/regles/regles_planning.dart';
 
 class AjouterSeanceScreen extends StatefulWidget {
   const AjouterSeanceScreen({super.key, this.seanceInitiale});
@@ -18,7 +18,6 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   late final TextEditingController _enseignantController;
   late final TextEditingController _salleController;
 
-  static const _jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
   static const _types = {
     'CM': 'Cours magistral (CM)',
     'Cours': 'Cours',
@@ -29,14 +28,11 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   late String _type;
   late String _horaire;
 
-  List<String> get _horaires {
-    final horaires = DonneesExemplePlanning.creneaux;
-    final horaireInitial = widget.seanceInitiale?.value.horaire;
-    if (horaireInitial == null || horaires.contains(horaireInitial)) {
-      return horaires;
-    }
-    return [...horaires, horaireInitial];
-  }
+  /// Les horaires proposés, plus celui de la séance modifiée s'il diffère.
+  List<String> get _horaires => <String>{
+    ...creneauxProposes,
+    ?widget.seanceInitiale?.value.horaire,
+  }.toList()..sort();
 
   @override
   void initState() {
@@ -49,9 +45,11 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
     _salleController = TextEditingController(text: initiale?.value.salle);
     _jourIndex =
         initiale?.key ??
-        (DateTime.now().weekday <= 5 ? DateTime.now().weekday - 1 : 0);
+        (DateTime.now().weekday <= joursSemaine.length
+            ? DateTime.now().weekday - 1
+            : 0);
     _type = initiale?.value.type ?? _types.keys.first;
-    _horaire = initiale?.value.horaire ?? DonneesExemplePlanning.creneaux.first;
+    _horaire = initiale?.value.horaire ?? creneauxProposes.first;
   }
 
   @override
@@ -68,14 +66,18 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
     final ancienne = widget.seanceInitiale?.value;
     final nouvelleSalle = _salleController.text.trim();
     final seance = Seance(
+      id: ancienne?.id,
+      filiere: ancienne?.filiere ?? '',
+      semestre: ancienne?.semestre ?? '',
+      groupe: ancienne?.groupe ?? '',
+      jour: _jourIndex,
+      date: ancienne?.date,
       type: _type,
       matiere: _matiereController.text.trim(),
       enseignant: _enseignantController.text.trim(),
       horaire: _horaire,
       salle: nouvelleSalle,
-      ancienneSalle: ancienne != null && ancienne.salle != nouvelleSalle
-          ? ancienne.salle
-          : ancienne?.ancienneSalle,
+      ancienneSalle: ancienneSalleApresModification(ancienne, nouvelleSalle),
     );
     Navigator.of(context).pop(MapEntry(_jourIndex, seance));
   }
@@ -106,9 +108,11 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
               initialValue: _jourIndex,
               decoration: const InputDecoration(labelText: 'Jour'),
               items: List.generate(
-                _jours.length,
-                (index) =>
-                    DropdownMenuItem(value: index, child: Text(_jours[index])),
+                joursSemaine.length,
+                (index) => DropdownMenuItem(
+                  value: index,
+                  child: Text(joursSemaine[index]),
+                ),
               ),
               onChanged: (value) {
                 if (value != null) setState(() => _jourIndex = value);

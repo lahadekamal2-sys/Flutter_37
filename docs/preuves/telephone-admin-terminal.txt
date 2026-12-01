@@ -1,0 +1,11 @@
+﻿Date: 2026-12-02 02:34:39 +00:00
+Commande: flutter test --device-id [identifiant masque; A059] --no-uninstall --dart-define-from-file=.env integration_test/app_smoke_test.dart
+00:00 +0: loading <workspace>/integration_test/app_smoke_test.dart
+Running Gradle task 'assembleDebug'...                             42,1s
+√ Built build\app\outputs\flutter-apk\app-debug.apk
+Installing build\app\outputs\flutter-apk\app-debug.apk...           7,3s
+00:00 +0: L’application ouvre la sélection puis le planning
+00:05 +1: (tearDownAll)
+00:06 +1: All tests passed!
+
+Code de sortie: 0

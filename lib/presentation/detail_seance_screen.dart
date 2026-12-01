@@ -1,35 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/seance.dart';
-import 'integration_contracts.dart';
+import '../domain/entities/seance.dart';
+import '../domain/entities/selection.dart';
+import '../domain/regles/regles_planning.dart';
+import '../domain/regles/regles_rappels.dart';
+import 'providers/rappels_provider.dart';
+import 'widgets/alerte_salle.dart';
 
-class DetailSeanceScreen extends StatefulWidget {
+class DetailSeanceScreen extends StatelessWidget {
   const DetailSeanceScreen({
     super.key,
+    required this.selection,
+    required this.jour,
     required this.seance,
-    required this.filiere,
-    required this.semestre,
-    required this.groupe,
-    this.onRappelChanged,
   });
 
+  final Selection selection;
+  final int jour;
   final Seance seance;
-  final String filiere;
-  final String semestre;
-  final String groupe;
-  final RappelChangedCallback? onRappelChanged;
-
-  @override
-  State<DetailSeanceScreen> createState() => _DetailSeanceScreenState();
-}
-
-class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
-  bool _rappelActif = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final seance = widget.seance;
+    final rappelActif = context.watch<RappelsProvider>().estActif(
+      selection,
+      jour,
+      seance,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Détail de la séance')),
@@ -50,20 +48,23 @@ class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
                 Divider(color: colors.outlineVariant, height: 24),
                 _ligneInfo(context, 'Enseignant', seance.enseignant),
                 Divider(color: colors.outlineVariant, height: 24),
-                _ligneInfo(context, 'Horaire', seance.horaire),
-                Divider(color: colors.outlineVariant, height: 24),
                 _ligneInfo(
                   context,
-                  'Salle',
-                  seance.ancienneSalle == null
-                      ? seance.salle
-                      : '${seance.salle} (anciennement ${seance.ancienneSalle})',
+                  'Horaire',
+                  '${joursSemaine[jour]} · ${seance.horaire}',
                 ),
+                Divider(color: colors.outlineVariant, height: 24),
+                _ligneInfo(context, 'Salle', seance.salle),
+                if (salleModifiee(seance)) ...[
+                  const SizedBox(height: 8),
+                  AlerteSalle(seance: seance),
+                ],
                 Divider(color: colors.outlineVariant, height: 24),
                 _ligneInfo(
                   context,
                   'Filière · Semestre · Groupe',
-                  '${widget.filiere} · ${widget.semestre} · ${widget.groupe}',
+                  '${selection.filiere} · ${selection.semestre} · '
+                      '${selection.groupe}',
                 ),
               ],
             ),
@@ -72,9 +73,9 @@ class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
           SwitchListTile(
             secondary: const Icon(Icons.notifications_none),
             title: const Text('Rappel 15 min avant'),
-            value: _rappelActif,
+            value: rappelActif,
             activeThumbColor: colors.primary,
-            onChanged: _changerRappel,
+            onChanged: (valeur) => _changerRappel(context, valeur),
             tileColor: colors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -86,27 +87,25 @@ class _DetailSeanceScreenState extends State<DetailSeanceScreen> {
     );
   }
 
-  Future<void> _changerRappel(bool value) async {
+  Future<void> _changerRappel(BuildContext context, bool actif) async {
+    final messager = ScaffoldMessenger.of(context);
+    var message = actif
+        ? 'Rappel programmé 15 min avant, pour les '
+              '$semainesProgrammees prochaines semaines'
+        : 'Rappel désactivé';
     try {
-      await widget.onRappelChanged?.call(seance: widget.seance, actif: value);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible de modifier le rappel : $error')),
+      await context.read<RappelsProvider>().basculer(
+        selection: selection,
+        jour: jour,
+        seance: seance,
+        actif: actif,
       );
-      return;
+    } on RappelImpossible catch (error) {
+      message = error.message;
+    } catch (error) {
+      message = 'Impossible de modifier le rappel : $error';
     }
-
-    if (!mounted) return;
-    setState(() => _rappelActif = value);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          value ? 'Option de rappel activée' : 'Option de rappel désactivée',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    messager.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _ligneInfo(BuildContext context, String label, String valeur) {
