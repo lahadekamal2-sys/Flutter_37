@@ -31,6 +31,7 @@ class _AdminScreenState extends State<AdminScreen> {
     'Mercredi',
     'Jeudi',
     'Vendredi',
+    'Samedi',
   ];
 
   int get _totalSeances => widget.seancesParJour.values.fold(

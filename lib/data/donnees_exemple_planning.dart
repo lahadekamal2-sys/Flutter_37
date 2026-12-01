@@ -1,4 +1,5 @@
 import '../models/seance.dart';
+import 'cours_importes.dart';
 
 class DonneesExemplePlanning {
   static const filiere = 'IA — Intelligence artificielle';
@@ -7,7 +8,7 @@ class DonneesExemplePlanning {
   static const groupes = ['G1', 'G2', 'G3', 'G4'];
   static const creneaux = ['08:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'];
 
-  static const filieresEtGroupes = <String, Map<String, List<String>>>{
+  static const _filieresEtGroupesDemo = <String, Map<String, List<String>>>{
     filiere: {
       'S5': ['G1', 'G2', 'G3', 'G4'],
       'S6': ['G1', 'G2'],
@@ -21,6 +22,37 @@ class DonneesExemplePlanning {
       'S5': ['G1', 'G2', 'G3'],
     },
   };
+
+  static final filieresEtGroupes = _construireCatalogue();
+
+  static Map<String, Map<String, List<String>>> _construireCatalogue() {
+    final groupes = <String, Map<String, Set<String>>>{};
+    for (final filiere in _filieresEtGroupesDemo.entries) {
+      groupes[filiere.key] = {
+        for (final semestre in filiere.value.entries)
+          semestre.key: semestre.value.toSet(),
+      };
+    }
+    for (final cours in CoursImportes.toutes) {
+      groupes
+          .putIfAbsent(cours.filiere, () => {})
+          .putIfAbsent(cours.semestre, () => <String>{})
+          .addAll(cours.groupes);
+    }
+    return {
+      for (final filiere in groupes.entries)
+        filiere.key: {
+          for (final semestre in filiere.value.entries)
+            semestre.key: _groupesAffichables(semestre.value),
+        },
+    };
+  }
+
+  static List<String> _groupesAffichables(Set<String> groupes) {
+    final sections = groupes.where((groupe) => groupe != 'Tous').toList()
+      ..sort();
+    return sections.isEmpty ? const ['Tous'] : sections;
+  }
 
   static const _matieresParFiliereEtSemestre =
       <String, Map<String, List<String>>>{
@@ -213,6 +245,13 @@ class DonneesExemplePlanning {
     required String semestre,
     required String groupe,
   }) {
+    final seancesImportees = CoursImportes.pour(
+      filiere: filiere,
+      semestre: semestre,
+      groupe: groupe,
+    );
+    if (seancesImportees.isNotEmpty) return seancesImportees;
+
     if (filiere == DonneesExemplePlanning.filiere &&
         semestre == DonneesExemplePlanning.semestre) {
       return seancesParGroupe[groupe] ?? const <int, List<Seance>>{};

@@ -10,9 +10,8 @@ class ApiPlanningRepository
     implements PlanningRepository, CatalogueRepository {
   ApiPlanningRepository({
     required String baseUrl,
-    http.Client? client,
-  }) : _baseUri = Uri.tryParse(baseUrl.trim()),
-       _client = client;
+    this._client,
+  }) : _baseUri = Uri.tryParse(baseUrl.trim());
 
   final Uri? _baseUri;
   final http.Client? _client;
@@ -70,7 +69,7 @@ class ApiPlanningRepository
     for (final entry in rawSchedule.entries) {
       final day = int.tryParse(entry.key);
       final sessions = entry.value;
-      if (day == null || day < 0 || day > 4 || sessions is! List) {
+      if (day == null || day < 0 || day > 5 || sessions is! List) {
         throw const FormatException('Schedule API returned an invalid weekday');
       }
       schedule[day] = sessions.map((session) {

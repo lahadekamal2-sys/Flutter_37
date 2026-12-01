@@ -18,7 +18,14 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   late final TextEditingController _enseignantController;
   late final TextEditingController _salleController;
 
-  static const _jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+  static const _jours = [
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+  ];
   static const _types = {
     'CM': 'Cours magistral (CM)',
     'Cours': 'Cours',
@@ -30,12 +37,31 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   late String _horaire;
 
   List<String> get _horaires {
-    final horaires = DonneesExemplePlanning.creneaux;
+    final horaires = <String>{
+      ...DonneesExemplePlanning.creneaux,
+      '08:00 - 09:00',
+      '09:00 - 10:00',
+      '09:00 - 12:00',
+      '10:00 - 11:00',
+      '10:00 - 12:00',
+      '10:00 - 13:00',
+      '12:00 - 13:00',
+      '12:00 - 14:00',
+      '14:00 - 15:00',
+      '14:00 - 16:00',
+      '15:00 - 17:00',
+      '16:00 - 17:00',
+      '16:00 - 18:00',
+      '17:00 - 19:00',
+      '18:00 - 19:00',
+    }.toList()
+      ..sort();
     final horaireInitial = widget.seanceInitiale?.value.horaire;
-    if (horaireInitial == null || horaires.contains(horaireInitial)) {
-      return horaires;
+    if (horaireInitial != null) {
+      horaires.add(horaireInitial);
+      horaires.sort();
     }
-    return [...horaires, horaireInitial];
+    return horaires;
   }
 
   @override

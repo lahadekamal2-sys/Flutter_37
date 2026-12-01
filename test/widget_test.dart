@@ -63,6 +63,93 @@ void main() {
     );
   });
 
+  test('Charge les cours importés avec les groupes et le samedi', () {
+    final coursBiologie = DonneesExemplePlanning.seancesPour(
+      filiere: 'BG-B-LBS(S)+ LEE (S5)',
+      semestre: 'S5',
+      groupe: 'A',
+    );
+    final coursSectionC = DonneesExemplePlanning.seancesPour(
+      filiere: 'BG-Biologie-Géologie',
+      semestre: 'S1',
+      groupe: 'C',
+    );
+
+    expect(
+      DonneesExemplePlanning.filieresEtGroupes['BG-B-LBS(S)+ LEE (S5)']!['S5'],
+      containsAll(['A', 'B']),
+    );
+    expect(
+      DonneesExemplePlanning.filieresEtGroupes['BG-Biologie-Géologie']!['S1'],
+      contains('C'),
+    );
+    expect(
+      coursBiologie[5]!.singleWhere(
+        (seance) => seance.horaire == '08:00 - 10:00',
+      ).matiere,
+      'Langue étrangère Anglais',
+    );
+    expect(
+      coursBiologie[0]!.any((seance) => seance.matiere == 'Immunologie'),
+      isFalse,
+    );
+    expect(
+      coursBiologie[5]!
+          .singleWhere((seance) => seance.horaire == '08:00 - 10:00')
+          .enseignant,
+      'À définir',
+    );
+    expect(
+      coursBiologie[1]!.any(
+        (seance) =>
+            seance.type == 'TD' && seance.matiere.startsWith('TD fictif'),
+      ),
+      isTrue,
+    );
+    expect(
+      coursBiologie[3]!.any(
+        (seance) =>
+            seance.type == 'TP' && seance.matiere.startsWith('TP fictif'),
+      ),
+      isTrue,
+    );
+    expect(
+      coursSectionC[0]!
+          .singleWhere((seance) => seance.horaire == '10:00 - 12:00')
+          .matiere,
+      'Géologie générale',
+    );
+  });
+
+  testWidgets('La grille affiche le samedi et les horaires importés', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GrilleHebdoWidget(
+            seancesParJour: {
+              5: [
+                Seance(
+                  type: 'Cours',
+                  horaire: '09:00 - 10:00',
+                  matiere: 'Cours du samedi',
+                  enseignant: 'A definir',
+                  salle: 'Amphi A',
+                ),
+              ],
+            },
+            onSeanceTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Samedi'), findsOneWidget);
+    expect(find.text('09:00 - 10:00'), findsOneWidget);
+    expect(find.text('Cours du samedi'), findsOneWidget);
+  });
+
   testWidgets('Les semestres et groupes suivent la filière choisie', (
     WidgetTester tester,
   ) async {

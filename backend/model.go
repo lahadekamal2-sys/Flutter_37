@@ -67,8 +67,8 @@ func parseSheetRows(values [][]interface{}) ([]Session, error) {
 		seenIDs[id] = struct{}{}
 
 		day, err := strconv.Atoi(cell("jour"))
-		if err != nil || day < 0 || day > 4 {
-			return nil, fmt.Errorf("row %d: jour must be an integer from 0 (Monday) to 4 (Friday)", rowNumber)
+		if err != nil || day < 0 || day > 5 {
+			return nil, fmt.Errorf("row %d: jour must be an integer from 0 (Monday) to 5 (Saturday)", rowNumber)
 		}
 		start, err := time.Parse("15:04", cell("debut"))
 		if err != nil {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'data/api_planning_repository.dart';
 import 'presentation/app_theme.dart';
@@ -8,7 +9,9 @@ import 'presentation/selection_screen.dart';
 const _useDemoData = bool.fromEnvironment('USE_DEMO_DATA', defaultValue: true);
 const _scheduleApiUrl = String.fromEnvironment('SCHEDULE_API_URL');
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('fr_FR');
   runApp(const MonApp());
 }
 
@@ -49,6 +52,7 @@ class _MonAppState extends State<MonApp> {
   @override
   void initState() {
     super.initState();
+    initializeDateFormatting('fr_FR');
     _planningRepository = widget.planningRepository ??
         (_useDemoData
             ? const LocalPlanningRepository()

@@ -23,7 +23,14 @@ class AccueilScreen extends StatefulWidget {
 }
 
 class _AccueilScreenState extends State<AccueilScreen> {
-  static const _jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+  static const _jours = [
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+  ];
   static const _filtres = ['Tous', 'Cours', 'TD', 'TP'];
 
   String _filtreSelectionne = _filtres.first;

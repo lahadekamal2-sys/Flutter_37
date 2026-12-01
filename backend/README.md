@@ -26,7 +26,7 @@ Each non-empty row represents one session. At least one valid session row is
 required so an accidentally cleared sheet cannot erase the last good cache:
 
 - `id`: unique positive integer; keep it stable when editing a row.
-- `jour`: `0` Monday through `4` Friday.
+- `jour`: `0` Monday through `5` Saturday.
 - `debut` and `fin`: 24-hour `HH:MM`; end must be later than start.
 - `date`: leave blank. Dated exceptions are not supported by the current
   Flutter calendar integration; adding a date would otherwise make a

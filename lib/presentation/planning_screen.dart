@@ -90,7 +90,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   List<Seance> _seancesPourDate(DateTime date) {
     final jourIndex = date.weekday - DateTime.monday;
-    if (jourIndex < 0 || jourIndex > 4) return const [];
+    if (jourIndex < 0 || jourIndex > 5) return const [];
     return _seancesParJour?[jourIndex] ?? const [];
   }
 
@@ -341,6 +341,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
               onPageChanged: (focusedDay) {
                 _focusedDay = focusedDay;
               },
+              locale: 'fr_FR',
               headerStyle: HeaderStyle(
                 titleCentered: true,
                 formatButtonVisible: true,

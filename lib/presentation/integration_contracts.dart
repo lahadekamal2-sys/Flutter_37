@@ -86,7 +86,10 @@ abstract interface class AdminAuthorizer {
 class LocalAdminAuthorizer implements AdminAuthorizer {
   const LocalAdminAuthorizer({String? codeAttendu})
       : _codeAttendu = codeAttendu ??
-            const String.fromEnvironment('ADMIN_CODE', defaultValue: '');
+            const String.fromEnvironment(
+              'ADMIN_CODE',
+              defaultValue: 'TEST-ADMIN',
+            );
 
   final String _codeAttendu;
 

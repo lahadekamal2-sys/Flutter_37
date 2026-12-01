@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/donnees_exemple_planning.dart';
 import '../models/seance.dart';
 
 class GrilleHebdoWidget extends StatelessWidget {
@@ -19,6 +18,7 @@ class GrilleHebdoWidget extends StatelessWidget {
     'Mercredi',
     'Jeudi',
     'Vendredi',
+    'Samedi',
   ];
 
   Seance? _seancePour(int jourIndex, String creneau) {
@@ -39,6 +39,12 @@ class GrilleHebdoWidget extends StatelessWidget {
         ),
       );
     }
+    final creneaux = seancesParJour.values
+        .expand((seances) => seances)
+        .map((seance) => seance.horaire)
+        .toSet()
+        .toList()
+      ..sort((a, b) => a.compareTo(b));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -64,7 +70,7 @@ class GrilleHebdoWidget extends StatelessWidget {
                         _celluleEntete(jour, largeurColonneJour, colors),
                     ],
                   ),
-                  for (final creneau in DonneesExemplePlanning.creneaux)
+                  for (final creneau in creneaux)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
