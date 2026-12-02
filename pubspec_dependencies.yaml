@@ -1,0 +1,6 @@
+# Add these dependencies to the existing pubspec.yaml using:
+# flutter pub add provider
+# flutter pub add flutter_local_notifications
+dependencies:
+  provider: any
+  flutter_local_notifications: any
