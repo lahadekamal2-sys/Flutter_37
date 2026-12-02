@@ -1,4 +1,4 @@
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
 import 'cours_importes.dart';
 
 class DonneesExemplePlanning {
@@ -6,7 +6,6 @@ class DonneesExemplePlanning {
   static const anneeUniversitaire = '2026/2027';
   static const semestre = 'S5';
   static const groupes = ['G1', 'G2', 'G3', 'G4'];
-  static const creneaux = ['08:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'];
 
   static const _filieresEtGroupesDemo = <String, Map<String, List<String>>>{
     filiere: {
@@ -85,12 +84,12 @@ class DonneesExemplePlanning {
         },
       };
 
-  static const Map<String, Map<int, List<Seance>>> seancesParGroupe = {
+  static final Map<String, Map<int, List<Seance>>> seancesParGroupe = {
     'G1': {
       0: [
         Seance(
           type: 'CM',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Programmation orientée objet',
           enseignant: 'Pr. Amrani',
           salle: 'Amphi A',
@@ -99,16 +98,17 @@ class DonneesExemplePlanning {
       1: [
         Seance(
           type: 'TD',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Bases de données',
           enseignant: 'Pr. Bennis',
-          salle: 'Salle 12',
+          salle: 'Salle 14',
+          ancienneSalle: 'Salle 12',
         ),
       ],
       2: [
         Seance(
           type: 'TP',
-          horaire: '16:00 - 18:00',
+          horaire: CoursImportes.horaireBeta('16:00'),
           matiere: 'Développement Web',
           enseignant: 'Pr. Alaoui',
           salle: 'Salle Info 2',
@@ -117,7 +117,7 @@ class DonneesExemplePlanning {
       4: [
         Seance(
           type: 'TP',
-          horaire: '08:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: 'Développement Mobile',
           enseignant: 'Pr. Serraj',
           salle: 'Salle non précisée',
@@ -128,7 +128,7 @@ class DonneesExemplePlanning {
       0: [
         Seance(
           type: 'CM',
-          horaire: '08:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: 'Réseaux informatiques',
           enseignant: 'Pr. Idrissi',
           salle: 'Amphi B',
@@ -137,16 +137,17 @@ class DonneesExemplePlanning {
       1: [
         Seance(
           type: 'TD',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Programmation orientée objet',
           enseignant: 'Pr. Amrani',
-          salle: 'Salle 8',
+          salle: 'Salle 9',
+          ancienneSalle: 'Salle 8',
         ),
       ],
       3: [
         Seance(
           type: 'TP',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Développement Web',
           enseignant: 'Pr. Alaoui',
           salle: 'Salle Info 3',
@@ -155,7 +156,7 @@ class DonneesExemplePlanning {
       4: [
         Seance(
           type: 'TP',
-          horaire: '16:00 - 18:00',
+          horaire: CoursImportes.horaireBeta('16:00'),
           matiere: 'Développement Mobile',
           enseignant: 'Pr. Serrhini',
           salle: 'Salle non précisée',
@@ -166,7 +167,7 @@ class DonneesExemplePlanning {
       0: [
         Seance(
           type: 'CM',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Bases de données',
           enseignant: 'Pr. Bennis',
           salle: 'Amphi A',
@@ -175,16 +176,17 @@ class DonneesExemplePlanning {
       1: [
         Seance(
           type: 'TD',
-          horaire: '08:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: 'Réseaux informatiques',
           enseignant: 'Pr. Idrissi',
-          salle: 'Salle 6',
+          salle: 'Salle 7',
+          ancienneSalle: 'Salle 6',
         ),
       ],
       2: [
         Seance(
           type: 'TP',
-          horaire: '16:00 - 18:00',
+          horaire: CoursImportes.horaireBeta('16:00'),
           matiere: 'Développement Web',
           enseignant: 'Pr. Alaoui',
           salle: 'Salle Info 1',
@@ -193,7 +195,7 @@ class DonneesExemplePlanning {
       4: [
         Seance(
           type: 'TP',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Développement Mobile',
           enseignant: 'Pr. Serraj',
           salle: 'Salle non précisée',
@@ -204,7 +206,7 @@ class DonneesExemplePlanning {
       0: [
         Seance(
           type: 'CM',
-          horaire: '08:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: 'Programmation orientée objet',
           enseignant: 'Pr. Amrani',
           salle: 'Amphi B',
@@ -213,16 +215,17 @@ class DonneesExemplePlanning {
       1: [
         Seance(
           type: 'TD',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: 'Bases de données',
           enseignant: 'Pr. Bennis',
-          salle: 'Salle 10',
+          salle: 'Salle 11',
+          ancienneSalle: 'Salle 10',
         ),
       ],
       3: [
         Seance(
           type: 'TP',
-          horaire: '08:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: 'Développement Web',
           enseignant: 'Pr. Alaoui',
           salle: 'Salle Info 4',
@@ -231,7 +234,7 @@ class DonneesExemplePlanning {
       2: [
         Seance(
           type: 'TP',
-          horaire: '16:00 - 18:00',
+          horaire: CoursImportes.horaireBeta('16:00'),
           matiere: 'Développement Mobile',
           enseignant: 'Pr. Serrhini',
           salle: 'Salle non précisée',
@@ -265,7 +268,7 @@ class DonneesExemplePlanning {
       0: [
         Seance(
           type: 'CM',
-          horaire: '08:00 - 10:00',
+          horaire: CoursImportes.horaireBeta('08:00'),
           matiere: matieres[0],
           enseignant: 'Enseignant',
           salle: 'Amphi ${numeroGroupe == 1 ? 'A' : 'B'}',
@@ -274,7 +277,7 @@ class DonneesExemplePlanning {
       1: [
         Seance(
           type: 'TD',
-          horaire: '10:00 - 12:00',
+          horaire: CoursImportes.horaireBeta('10:00'),
           matiere: matieres[1],
           enseignant: 'Enseignant',
           salle: 'Salle ${numeroGroupe + 5}',
@@ -283,7 +286,7 @@ class DonneesExemplePlanning {
       3: [
         Seance(
           type: 'TP',
-          horaire: '14:00 - 16:00',
+          horaire: CoursImportes.horaireBeta('14:00'),
           matiere: matieres[2],
           enseignant: 'Enseignant',
           salle: 'Salle Info $numeroGroupe',
@@ -291,11 +294,4 @@ class DonneesExemplePlanning {
       ],
     };
   }
-
-  static const List<Map<String, String>> notifications = [
-    {
-      'titre': 'Rappel de séance',
-      'detail': 'TP Développement Mobile avec Pr. Serraj vendredi de 08:00 à 12:00. Salle non précisée.',
-    },
-  ];
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
+import '../domain/regles/regles_planning.dart';
+import 'widgets/alerte_salle.dart';
 
 class AccueilScreen extends StatefulWidget {
   const AccueilScreen({
@@ -23,14 +25,6 @@ class AccueilScreen extends StatefulWidget {
 }
 
 class _AccueilScreenState extends State<AccueilScreen> {
-  static const _jours = [
-    'Lundi',
-    'Mardi',
-    'Mercredi',
-    'Jeudi',
-    'Vendredi',
-    'Samedi',
-  ];
   static const _filtres = ['Tous', 'Cours', 'TD', 'TP'];
 
   String _filtreSelectionne = _filtres.first;
@@ -67,39 +61,32 @@ class _AccueilScreenState extends State<AccueilScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Card(
-          color: colors.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.waving_hand_outlined,
-                  size: 38,
-                  color: colors.onPrimaryContainer,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Bienvenue',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.waving_hand_outlined, size: 38, color: colors.primary),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bienvenue',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.bold,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${widget.filiere} · ${widget.semestre} · ${widget.groupe}',
-                        style: TextStyle(color: colors.onPrimaryContainer),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${widget.filiere} · ${widget.semestre} · ${widget.groupe}',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 24),
@@ -185,9 +172,18 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 5),
-                  child: Text(
-                    '${_jours[entry.key]} · ${entry.value.horaire}\n'
-                    '${entry.value.enseignant} · ${entry.value.salle}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${joursSemaine[entry.key]} · ${entry.value.horaire}\n'
+                        '${entry.value.enseignant} · ${entry.value.salle}',
+                      ),
+                      if (salleModifiee(entry.value)) ...[
+                        const SizedBox(height: 6),
+                        AlerteSalle(seance: entry.value),
+                      ],
+                    ],
                   ),
                 ),
                 isThreeLine: true,

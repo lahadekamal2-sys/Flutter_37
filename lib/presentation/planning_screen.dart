@@ -1,161 +1,89 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
+import '../domain/entities/selection.dart';
+import '../domain/regles/regles_planning.dart';
 import 'accueil_screen.dart';
 import 'detail_seance_screen.dart';
 import 'grille_hebdo_widget.dart';
-import 'integration_contracts.dart';
 import 'notifications_screen.dart';
 import 'parametres_screen.dart';
 import 'profil_screen.dart';
+import 'providers/planning_provider.dart';
+import 'providers/rappels_provider.dart';
+import 'providers/reglages_provider.dart';
 import 'selection_screen.dart';
-
-typedef PlanningParJour = Map<int, List<Seance>>;
+import 'widgets/alerte_salle.dart';
 
 class PlanningScreen extends StatefulWidget {
-  const PlanningScreen({
-    super.key,
-    required this.filiere,
-    required this.semestre,
-    required this.groupe,
-    required this.themeMode,
-    required this.notificationsEnabled,
-    this.repository,
-    this.catalogueRepository,
-    this.adminAuthorizer,
-    this.preferencesRepository,
-    this.onAjouter,
-    this.onModifier,
-    this.onSupprimer,
-    this.onRappelChanged,
-  });
-
-  final String filiere;
-  final String semestre;
-  final String groupe;
-  final ValueNotifier<ThemeMode> themeMode;
-  final ValueNotifier<bool> notificationsEnabled;
-  final PlanningRepository? repository;
-  final CatalogueRepository? catalogueRepository;
-  final AdminAuthorizer? adminAuthorizer;
-  final PreferencesRepository? preferencesRepository;
-  final AjouterSeanceCallback? onAjouter;
-  final ModifierSeanceCallback? onModifier;
-  final SupprimerSeanceCallback? onSupprimer;
-  final RappelChangedCallback? onRappelChanged;
+  const PlanningScreen({super.key});
 
   @override
   State<PlanningScreen> createState() => _PlanningScreenState();
 }
 
 class _PlanningScreenState extends State<PlanningScreen> {
-  late final PlanningRepository _repository;
-  late final PreferencesRepository _preferencesRepository;
-  late final AdminAuthorizer _adminAuthorizer;
-  late Future<PlanningParJour> _planningFuture;
-  PlanningParJour? _seancesParJour;
   CalendarFormat _calendarFormat = CalendarFormat.week;
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   bool? _modeGrille;
   int _ongletSelectionne = 0;
+  late final Selection _selection;
 
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? const LocalPlanningRepository();
-    _preferencesRepository =
-        widget.preferencesRepository ?? InMemoryPreferencesRepository();
-    _adminAuthorizer = widget.adminAuthorizer ?? const LocalAdminAuthorizer();
-    _planningFuture = _chargerPlanning();
+    _selection = context.read<ReglagesProvider>().selection!;
+    // Un provider ne peut pas prévenir ses écouteurs pendant la construction.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
   }
 
-  Future<PlanningParJour> _chargerPlanning() {
-    return Future.sync(
-      () => _repository.charger(
-        filiere: widget.filiere,
-        semestre: widget.semestre,
-        groupe: widget.groupe,
-      ),
-    );
-  }
-
-  void _reessayerChargement() {
-    setState(() {
-      _seancesParJour = null;
-      _planningFuture = _chargerPlanning();
-    });
-  }
-
-  List<Seance> _seancesPourDate(DateTime date) {
-    final jourIndex = date.weekday - DateTime.monday;
-    if (jourIndex < 0 || jourIndex > 5) return const [];
-    return _seancesParJour?[jourIndex] ?? const [];
+  Future<void> _charger() async {
+    if (!mounted) return;
+    final planning = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
+    await planning.charger(_selection);
+    if (planning.erreur != null || planning.selection != _selection) return;
+    try {
+      await rappels.synchroniser(_selection, planning.seances);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Rappels non reprogrammés : $error')),
+      );
+    }
   }
 
   void _afficherDetail(Seance seance) {
+    final jour = context.read<PlanningProvider>().jourDe(seance);
+    if (jour == null) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => DetailSeanceScreen(
+          selection: _selection,
+          jour: jour,
           seance: seance,
-          filiere: widget.filiere,
-          semestre: widget.semestre,
-          groupe: widget.groupe,
-          onRappelChanged: widget.onRappelChanged,
         ),
       ),
     );
   }
 
-  void _ouvrirParametres({
-    AdminAuthorizer? authorizer,
-    PreferencesRepository? preferencesRepository,
-  }) {
-    final seancesParJour = _seancesParJour;
-    if (seancesParJour == null) return;
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ParametresScreen(
-          themeMode: widget.themeMode,
-          notificationsEnabled: widget.notificationsEnabled,
-          seancesParJour: seancesParJour,
-          authorizer: authorizer ?? _adminAuthorizer,
-          preferencesRepository:
-              preferencesRepository ?? _preferencesRepository,
-          onSeancesUpdated: () {
-            if (mounted) setState(() {});
-          },
-          onAjouter: widget.onAjouter,
-          onModifier: widget.onModifier,
-          onSupprimer: widget.onSupprimer,
-        ),
-      ),
-    );
+  void _ouvrirParametres() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ParametresScreen()));
   }
 
   void _changerSelection() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => SelectionScreen(
-          themeMode: widget.themeMode,
-          notificationsEnabled: widget.notificationsEnabled,
-          planningRepository: _repository,
-          catalogueRepository: widget.catalogueRepository,
-          preferencesRepository: _preferencesRepository,
-          adminAuthorizer: _adminAuthorizer,
-          onAjouter: widget.onAjouter,
-          onModifier: widget.onModifier,
-          onSupprimer: widget.onSupprimer,
-          onRappelChanged: widget.onRappelChanged,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const SelectionScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final planning = context.watch<PlanningProvider>();
     final afficherGrille =
         _modeGrille ?? MediaQuery.sizeOf(context).width > 900;
 
@@ -165,7 +93,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
           _ongletSelectionne == 0
               ? 'Accueil'
               : _ongletSelectionne == 1
-              ? '${widget.filiere.split(' — ').first} · ${widget.semestre} · ${widget.groupe}'
+              ? '${_selection.filiere.split(' — ').first} · '
+                    '${_selection.semestre} · ${_selection.groupe}'
               : 'Profil',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
@@ -186,9 +115,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => NotificationsScreen(
-                      enabled: widget.notificationsEnabled.value,
-                    ),
+                    builder: (_) => const NotificationsScreen(),
                   ),
                 );
               },
@@ -196,28 +123,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
           ],
         ],
       ),
-      body: FutureBuilder<PlanningParJour>(
-        future: _planningFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return _buildErreurChargement(snapshot.error);
-          }
-          final seancesSource = snapshot.data;
-          if (seancesSource == null) {
-            return _buildErreurChargement(
-              StateError('Le dépôt a renvoyé un planning vide.'),
-            );
-          }
-          _seancesParJour ??= {
-            for (final entry in seancesSource.entries)
-              entry.key: List<Seance>.of(entry.value),
-          };
-          return _buildContenuPlanning(afficherGrille);
-        },
-      ),
+      body: planning.selection != _selection || planning.chargement
+          ? const Center(child: CircularProgressIndicator())
+          : planning.erreur != null
+          ? _buildErreurChargement(planning.erreur)
+          : _buildContenuPlanning(planning, afficherGrille),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _ongletSelectionne,
         onDestinationSelected: (index) =>
@@ -263,51 +173,39 @@ class _PlanningScreenState extends State<PlanningScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _reessayerChargement,
-              child: const Text('Réessayer'),
-            ),
+            FilledButton(onPressed: _charger, child: const Text('Réessayer')),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildContenuPlanning(bool afficherGrille) {
-    final seancesParJour = _seancesParJour!;
+  Widget _buildContenuPlanning(PlanningProvider planning, bool afficherGrille) {
     if (_ongletSelectionne == 1) {
       return afficherGrille
           ? GrilleHebdoWidget(
-              seancesParJour: seancesParJour,
+              seancesParJour: planning.seances,
               onSeanceTap: _afficherDetail,
             )
-          : _buildCalendrier();
+          : _buildCalendrier(planning);
     }
     if (_ongletSelectionne == 2) {
       return ProfilScreen(
-        filiere: widget.filiere,
-        semestre: widget.semestre,
-        groupe: widget.groupe,
-        onOpenSettings: (authorizer, preferencesRepository) =>
-            _ouvrirParametres(
-              authorizer: authorizer,
-              preferencesRepository: preferencesRepository,
-            ),
+        selection: _selection,
+        onOpenSettings: _ouvrirParametres,
         onChangeSelection: _changerSelection,
-        adminAuthorizer: _adminAuthorizer,
-        preferencesRepository: _preferencesRepository,
       );
     }
     return AccueilScreen(
-      filiere: widget.filiere,
-      semestre: widget.semestre,
-      groupe: widget.groupe,
-      seancesParJour: seancesParJour,
+      filiere: _selection.filiere,
+      semestre: _selection.semestre,
+      groupe: _selection.groupe,
+      seancesParJour: planning.seances,
       onSeanceTap: _afficherDetail,
     );
   }
 
-  Widget _buildCalendrier() {
+  Widget _buildCalendrier(PlanningProvider planning) {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
@@ -328,7 +226,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 CalendarFormat.week: 'Semaine',
               },
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              eventLoader: _seancesPourDate,
+              eventLoader: planning.seancesPourDate,
               onDaySelected: (selectedDay, focusedDay) {
                 setState(() {
                   _selectedDay = selectedDay;
@@ -388,14 +286,14 @@ class _PlanningScreenState extends State<PlanningScreen> {
             ),
           ),
         ),
-        Expanded(child: _buildSeancesDuJour()),
+        Expanded(child: _buildSeancesDuJour(planning)),
       ],
     );
   }
 
-  Widget _buildSeancesDuJour() {
+  Widget _buildSeancesDuJour(PlanningProvider planning) {
     final colors = Theme.of(context).colorScheme;
-    final seances = _seancesPourDate(_selectedDay);
+    final seances = planning.seancesPourDate(_selectedDay);
     if (seances.isEmpty) {
       return Center(
         child: Column(
@@ -422,14 +320,14 @@ class _PlanningScreenState extends State<PlanningScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final seance = seances[index];
-        final salleModifiee = seance.ancienneSalle?.isNotEmpty ?? false;
+        final modifiee = salleModifiee(seance);
 
         return Card(
           color: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: salleModifiee ? colors.error : colors.outlineVariant,
+              color: modifiee ? colors.error : colors.outlineVariant,
             ),
           ),
           child: InkWell(
@@ -455,14 +353,6 @@ class _PlanningScreenState extends State<PlanningScreen> {
                         style: TextStyle(color: colors.onSurfaceVariant),
                       ),
                       const Spacer(),
-                      if (salleModifiee)
-                        const Text(
-                          'SALLE MODIFIÉE',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
                       Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
                     ],
                   ),
@@ -482,6 +372,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       fontSize: 13,
                     ),
                   ),
+                  if (modifiee) ...[
+                    const SizedBox(height: 8),
+                    AlerteSalle(seance: seance),
+                  ],
                 ],
               ),
             ),

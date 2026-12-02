@@ -1,84 +1,121 @@
-# Local schedule API
+# Backend de l'emploi du temps
 
-This service reads schedule rows from a Google Sheet and keeps a last-known-good
-copy in SQLite. Google Sheets is the source of truth; SQLite is only a local
-cache. The API is read-only. Manage schedule data in the sheet, not through the
-prototype admin editor in the Flutter app.
+Le backend Go sert les données actuellement utilisées par l'application et les
+stocke dans SQLite. Le JSON intégré est le jeu initial : le fichier SQLite
+devient la source de vérité dès que le serveur a démarré. Les modifications de
+l'administrateur sont persistées dans SQLite et restent présentes après un
+redémarrage.
 
-## Requirements
+Le jeu initial est exporté à partir des données Flutter actuelles. Il inclut
+donc les valeurs de démonstration déjà présentes (par exemple les enseignants
+fictifs et les horaires bêta) ; il ne constitue pas encore le jeu officiel de
+la faculté.
 
-- Go 1.23 or newer.
-- A Google Cloud project with the Google Sheets API enabled.
-- A Google service account with **Viewer** access to the schedule spreadsheet.
+**État : bêta locale, pas production.** Aucun serveur de production ni jeu de
+données officiel n’est configuré par ces fichiers.
 
-The service account credentials are server-side only. Never put its JSON key in
-the Flutter app, repository, or a public folder. Store it outside the repository
-and set `GOOGLE_APPLICATION_CREDENTIALS` to its absolute path.
+## Préparer et démarrer
 
-## Prepare the spreadsheet
+Prérequis : Go 1.23 ou plus récent. La commande d'export nécessite aussi le SDK
+Flutter du dépôt.
 
-Create a tab named `Schedules`, with these exact headers in row 1:
-
-| id | filiere | semestre | groupe | jour | type | matiere | enseignant | debut | fin | salle | ancienneSalle | date |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-
-Each non-empty row represents one session. At least one valid session row is
-required so an accidentally cleared sheet cannot erase the last good cache:
-
-- `id`: unique positive integer; keep it stable when editing a row.
-- `jour`: `0` Monday through `5` Saturday.
-- `debut` and `fin`: 24-hour `HH:MM`; end must be later than start.
-- `date`: leave blank. Dated exceptions are not supported by the current
-  Flutter calendar integration; adding a date would otherwise make a
-  one-time session appear every week.
-- `ancienneSalle`: leave blank unless the session's room changed.
-- Other fields must be non-empty.
-
-The header names are case-insensitive. Values are trimmed. Invalid rows reject
-the refresh, preserving the previous SQLite cache instead of replacing it with
-partial or malformed data.
-
-## Configure and run
-
-1. Create a Google Cloud service account and enable the Sheets API.
-2. Share the spreadsheet with the service account email as a Viewer.
-3. Copy `.env.example` to a private environment file, update `GOOGLE_SHEET_ID`,
-   and set the service-account JSON path. The sheet ID is the value between
-   `/d/` and `/edit` in its URL.
-4. Export the variables into your shell (for example, `set -a; source .env; set
-   +a` in Bash), then run:
+1. Depuis la racine du dépôt, régénérer le JSON après toute modification des
+   données Flutter :
 
    ```sh
-   go mod tidy
+   dart run backend/scripts/export_backend_seed.dart
+   ```
+
+   Cette commande produit `backend/data/schedules.json`. Le serveur ne réimporte
+   ce fichier que si sa base SQLite est vide. Pour recommencer avec le JSON,
+   arrêter le serveur et déplacer/supprimer uniquement le fichier défini par
+   `DATABASE_PATH`.
+2. Depuis le dossier `backend`, configurer `PORT`, `DATABASE_PATH`,
+   `ADMIN_CODE` et `CORS_ALLOWED_ORIGINS` dans l'environnement du processus.
+   `.env.example` est un aide-mémoire : le serveur Go ne charge pas
+   automatiquement les fichiers `.env`. En local, ces variables peuvent être
+   définies dans la session PowerShell :
+
+   ```powershell
+   $env:PORT = "8080"
+   $env:DATABASE_PATH = ".\data\schedules.db"
+   $env:ADMIN_CODE = "<secret aleatoire de 16 caracteres minimum>"
+   $env:CORS_ALLOWED_ORIGINS = "*"
+   ```
+
+   En production, définir le code admin dans le gestionnaire de secrets de
+   l'hébergeur et remplacer `*` par les origines réellement autorisées.
+   Ne jamais placer le secret dans Flutter ni le committer.
+3. Toujours depuis `backend`, démarrer et vérifier :
+
+   ```sh
    go test ./...
    go run .
    ```
 
-The API listens on port 8080 by default. It checks Google Sheets at most once
-every 30 seconds. If Google Sheets is temporarily unavailable and a valid cache
-exists, it serves the cached schedule with `X-Schedule-Data-Stale: true`. If
-there is no cache, it returns an error instead of pretending the schedule was
-loaded.
+La base SQLite est créée sous `backend/data/schedules.db` par défaut. Garder ce
+fichier sur un disque persistant pour conserver les changements. L'API écoute
+sur le port `8080` par défaut. Une base existante est conservée au redémarrage ;
+le serveur ne réécrase pas les données administrées avec le JSON initial.
 
 ## API
 
-- `GET /healthz` — process health.
-- `GET /api/v1/catalog` — programs, semesters, and groups found in the sheet.
-- `GET /api/v1/schedules?filiere=...&semestre=...&groupe=...` — sessions grouped
-  by weekday. The response has a `seancesParJour` object keyed by weekday index
-  (`0` to `4`), with each session serialized using the Flutter `Seance` field
-  names.
+- `GET /healthz` — état du processus.
+- `GET /api/v1/catalog` — filières, semestres et groupes présents.
+- `GET /api/v1/schedules?filiere=...&semestre=...&groupe=...` — séances par
+  jour (`0` lundi à `5` samedi).
+- `POST /api/v1/admin/session` avec `{"code":"..."}` — vérifie le code admin et
+  retourne un jeton Bearer valable huit heures.
+- `PUT /api/v1/schedules` — remplace les séances du groupe sélectionné. Une
+  requête valide doit contenir au moins une séance. Les horaires doivent être
+  en `HH:MM - HH:MM` et les séances datées ne sont pas encore prises en charge.
 
-Only read requests are implemented. The service account is granted Viewer
-access, and CORS is configurable through `CORS_ALLOWED_ORIGINS`. The wildcard
-example is intended for local development; set explicit origins for a hosted
-deployment. CORS is not authentication. API reads are public; do not put
-student-private information or credentials in the spreadsheet.
+Les lectures sont publiques ; les écritures exigent le jeton Bearer obtenu à la
+connexion admin. Utiliser HTTPS en production (par exemple derrière un proxy
+TLS), limiter `CORS_ALLOWED_ORIGINS` aux origines nécessaires et garder le code
+admin uniquement dans l'environnement du serveur. CORS ne remplace pas
+l'authentification.
 
-## Connect the Flutter app
+Avant une exposition publique, compléter et démontrer les contrôles suivants :
 
-The app stays in its current demo-data mode by default. To use this API, run a
-Flutter build with:
+- limitation des tentatives sur `POST /api/v1/admin/session` (dans l’API ou au
+  proxy) ;
+- détection des chevauchements de séances côté serveur, pas seulement dans
+  l’interface Flutter ;
+- stockage SQLite sur volume persistant, sauvegarde automatique et essai de
+  restauration sur une base isolée ;
+- gestion TLS, allowlist CORS et secrets dans l’environnement de l’hébergeur.
+
+Ne pas utiliser le code local de démonstration Flutter comme code du serveur.
+Le backend refuse un `ADMIN_CODE` de moins de 16 caractères.
+
+## Preuves de recette avant production
+
+À effectuer en staging avec le jeu de données validé, puis archiver les
+résultats sans y inclure de secret :
+
+1. `go test ./...` et `go vet ./...` réussissent.
+2. `GET /healthz` retourne `200` derrière l’URL HTTPS publique.
+3. Le téléphone charge le catalogue et le planning via cette URL.
+4. Une connexion admin erronée est refusée ; une connexion autorisée permet
+   d’ajouter, modifier et supprimer une séance. Les erreurs et conflits sont
+   rejetés par le serveur.
+5. Après redémarrage du serveur, les modifications restent présentes.
+6. Une sauvegarde SQLite est restaurée dans un environnement isolé et les
+   données restaurées sont vérifiées.
+
+Exemple de contrôle de santé, en remplaçant l’hôte par celui du staging :
+
+```sh
+curl.exe --fail --show-error https://<hote-staging>/healthz
+```
+
+Ne jamais mettre un vrai code admin, jeton Bearer, URL privée ou copie de base
+contenant des données personnelles dans les rapports ou captures partagés.
+
+## Connecter Flutter
+
+Exemple pour l'émulateur Android standard :
 
 ```sh
 flutter run \
@@ -86,25 +123,12 @@ flutter run \
   --dart-define=SCHEDULE_API_URL=http://10.0.2.2:8080
 ```
 
-`10.0.2.2` reaches the host machine from the standard Android emulator. Use
-`http://localhost:8080` for an iOS simulator or local desktop/web run. A physical
-device needs the host computer's LAN IP and both devices on the same network.
-Accept the iOS local-network permission when prompted. Android permits cleartext
-HTTP only in debug builds; use HTTPS when hosting the API or building a release.
+Utiliser `http://localhost:8080` sur un simulateur iOS ou un poste local. Un
+téléphone physique doit utiliser l'adresse LAN de l'ordinateur hébergeant le
+backend et être sur le même réseau. En production, exposer le service derrière
+un proxy TLS et configurer une URL HTTPS.
 
-The in-app admin editor is disabled in API mode because its callbacks do not
-write to this read-only API. Do not configure a client-side admin secret;
-authorized staff edit the Google Sheet directly.
-
-The Flutter selection screen loads its program/semester/group choices from the
-catalog endpoint in API mode. A combination appears only if at least one
-schedule row uses it; keep a row for each group that should be selectable.
-
-## Free deployment caveat
-
-Local development and the Google Sheets API can be used without a paid hosting
-plan, subject to Google's current quotas and policies. A hosted Go server needs
-an always-available host and persistent disk for the SQLite cache. Many free
-hosting tiers sleep or delete local files, so confirm their current storage and
-availability limits before relying on them. The service is designed to be
-portable; use managed durable storage or back up the sheet if deploying it.
+L'écran admin demande le code au backend ; le code n'est pas compilé dans
+l'application. Les modifications sont envoyées à l'API avant d'être confirmées
+dans l'interface. La copie locale de Flutter sert uniquement de cache hors
+ligne de lecture.

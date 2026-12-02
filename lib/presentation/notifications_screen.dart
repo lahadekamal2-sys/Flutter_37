@@ -1,61 +1,110 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
-import '../data/donnees_exemple_planning.dart';
+import 'providers/rappels_provider.dart';
 
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, required this.enabled});
+  const NotificationsScreen({super.key});
 
-  final bool enabled;
+  Future<void> _tester(BuildContext context) async {
+    final messager = ScaffoldMessenger.of(context);
+    var message = 'Notification de test envoyée';
+    try {
+      await context.read<RappelsProvider>().envoyerTest();
+    } on RappelImpossible catch (error) {
+      message = error.message;
+    } catch (error) {
+      message = 'Impossible de programmer le test : $error';
+    }
+    messager.showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final notifications = enabled
-        ? DonneesExemplePlanning.notifications
-        : const <Map<String, String>>[];
+    final rappels = context.watch<RappelsProvider>();
+    final alertes = rappels.alertes;
+    final format = DateFormat('dd/MM HH:mm');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
-      body: !enabled
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          if (alertes.isNotEmpty)
+            IconButton(
+              tooltip: 'Vider l’historique',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: () =>
+                  context.read<RappelsProvider>().viderHistorique(),
+            ),
+        ],
+      ),
+      body: !rappels.actives
           ? const Center(
               child: Text('Notifications désactivées dans les paramètres'),
             )
-          : notifications.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.notifications_none,
-                    size: 48,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Aucune notification',
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            )
-          : ListView.separated(
+          : ListView(
               padding: const EdgeInsets.all(16),
-              itemCount: notifications.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final notification = notifications[index];
-                return Card(
+              children: [
+                Card(
                   color: colors.surface,
                   child: ListTile(
-                    leading: Icon(
-                      Icons.notifications_none,
-                      color: colors.onSurfaceVariant,
+                    leading: const Icon(Icons.alarm_on_outlined),
+                    title: Text('${rappels.nombreRappels} rappel(s) actif(s)'),
+                    subtitle: const Text(
+                      'Ouvrez une séance pour activer son rappel.',
                     ),
-                    title: Text(notification['titre']!),
-                    subtitle: Text(notification['detail']!),
+                    trailing: TextButton(
+                      onPressed: () => _tester(context),
+                      child: const Text('Tester'),
+                    ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(height: 12),
+                if (alertes.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.notifications_none,
+                          size: 48,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Aucune notification',
+                          style: TextStyle(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final alerte in alertes)
+                    Card(
+                      color: colors.surface,
+                      child: ListTile(
+                        leading: Icon(
+                          alerte.titre == 'Changement de salle'
+                              ? Icons.warning_amber_rounded
+                              : Icons.notifications_none,
+                          color: alerte.titre == 'Changement de salle'
+                              ? colors.error
+                              : colors.onSurfaceVariant,
+                        ),
+                        title: Text(alerte.titre),
+                        subtitle: Text(alerte.detail),
+                        trailing: Text(
+                          format.format(alerte.date),
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
             ),
     );
   }

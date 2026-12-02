@@ -1,97 +1,57 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
+import '../domain/regles/regles_planning.dart';
 import 'ajouter_seance_screen.dart';
-import 'integration_contracts.dart';
+import 'providers/planning_provider.dart';
+import 'providers/rappels_provider.dart';
+import 'widgets/alerte_salle.dart';
 
 class AdminScreen extends StatefulWidget {
-  const AdminScreen({
-    super.key,
-    required this.seancesParJour,
-    required this.onMiseAJour,
-    this.onAjouter,
-    this.onModifier,
-    this.onSupprimer,
-  });
-
-  final Map<int, List<Seance>> seancesParJour;
-  final VoidCallback onMiseAJour;
-  final AjouterSeanceCallback? onAjouter;
-  final ModifierSeanceCallback? onModifier;
-  final SupprimerSeanceCallback? onSupprimer;
+  const AdminScreen({super.key});
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  static const List<String> _jours = [
-    'Lundi',
-    'Mardi',
-    'Mercredi',
-    'Jeudi',
-    'Vendredi',
-    'Samedi',
-  ];
-
-  int get _totalSeances => widget.seancesParJour.values.fold(
-    0,
-    (total, seances) => total + seances.length,
-  );
-
-  int get _sallesModifiees => widget.seancesParJour.values
-      .expand((seances) => seances)
-      .where((seance) => seance.ancienneSalle?.isNotEmpty ?? false)
-      .length;
-
-  Future<void> _modifierSeance(
-    int jourIndex,
-    int seanceIndex,
-    Seance seance,
-  ) async {
+  Future<void> _modifierSeance(int jourIndex, Seance seance) async {
+    final planning = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
+    final selection = planning.selection;
     final resultat = await Navigator.of(context).push<MapEntry<int, Seance>>(
       MaterialPageRoute(
         builder: (_) =>
             AjouterSeanceScreen(seanceInitiale: MapEntry(jourIndex, seance)),
       ),
     );
-    if (!mounted || resultat == null) return;
-
-    final seancesDuJour = widget.seancesParJour[jourIndex];
-    if (seancesDuJour == null || seanceIndex >= seancesDuJour.length) return;
+    if (!mounted || resultat == null || selection == null) return;
 
     try {
-      await widget.onModifier?.call(
+      await planning.modifier(
         ancienJour: jourIndex,
-        ancienneSeance: seance,
+        ancienne: seance,
         nouveauJour: resultat.key,
-        nouvelleSeance: resultat.value,
+        nouvelle: resultat.value,
       );
+      await rappels.suivreModification(
+        selection: selection,
+        ancienJour: jourIndex,
+        ancienne: seance,
+        nouveauJour: resultat.key,
+        nouvelle: resultat.value,
+      );
+      await rappels.synchroniser(selection, planning.seances);
     } catch (error) {
       _afficherErreur('Impossible de modifier la séance', error);
-      return;
     }
-
-    if (!mounted) return;
-    setState(() {
-      if (resultat.key == jourIndex) {
-        seancesDuJour[seanceIndex] = resultat.value;
-      } else {
-        seancesDuJour.removeAt(seanceIndex);
-        if (seancesDuJour.isEmpty) widget.seancesParJour.remove(jourIndex);
-        widget.seancesParJour
-            .putIfAbsent(resultat.key, () => [])
-            .add(resultat.value);
-      }
-    });
-    widget.onMiseAJour();
   }
 
-  Future<void> _confirmerSuppression(
-    int jourIndex,
-    int seanceIndex,
-    Seance seance,
-  ) async {
+  Future<void> _confirmerSuppression(int jourIndex, Seance seance) async {
+    final planning = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
+    final selection = planning.selection;
     final confirmer = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -109,49 +69,36 @@ class _AdminScreenState extends State<AdminScreen> {
         ],
       ),
     );
-
-    if (!mounted || confirmer != true) return;
+    if (!mounted || confirmer != true || selection == null) return;
 
     try {
-      await widget.onSupprimer?.call(jour: jourIndex, seance: seance);
+      await planning.supprimer(jourIndex, seance);
+      await rappels.synchroniser(selection, planning.seances);
     } catch (error) {
       _afficherErreur('Impossible de supprimer la séance', error);
       return;
     }
     if (!mounted) return;
-
-    setState(() {
-      final seances = widget.seancesParJour[jourIndex];
-      if (seances == null || seanceIndex >= seances.length) return;
-      seances.removeAt(seanceIndex);
-      if (seances.isEmpty) widget.seancesParJour.remove(jourIndex);
-    });
-    widget.onMiseAJour();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Séance « ${seance.matiere} » supprimée')),
     );
   }
 
   Future<void> _ajouterSeance() async {
+    final planning = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
+    final selection = planning.selection;
     final resultat = await Navigator.of(context).push<MapEntry<int, Seance>>(
       MaterialPageRoute(builder: (_) => const AjouterSeanceScreen()),
     );
-    if (!mounted || resultat == null) return;
+    if (!mounted || resultat == null || selection == null) return;
 
     try {
-      await widget.onAjouter?.call(jour: resultat.key, seance: resultat.value);
+      await planning.ajouter(resultat.key, resultat.value);
+      await rappels.synchroniser(selection, planning.seances);
     } catch (error) {
       _afficherErreur('Impossible d’ajouter la séance', error);
-      return;
     }
-    if (!mounted) return;
-
-    setState(() {
-      widget.seancesParJour
-          .putIfAbsent(resultat.key, () => [])
-          .add(resultat.value);
-    });
-    widget.onMiseAJour();
   }
 
   void _afficherErreur(String message, Object error) {
@@ -163,6 +110,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final planning = context.watch<PlanningProvider>();
     return Scaffold(
       appBar: AppBar(title: const Text('Administration')),
       floatingActionButton: FloatingActionButton.extended(
@@ -178,36 +126,43 @@ class _AdminScreenState extends State<AdminScreen> {
           Row(
             children: [
               Expanded(
-                child: _carteStat('Séances actives', '$_totalSeances', colors),
+                child: _carteStat(
+                  'Séances actives',
+                  '${planning.totalSeances}',
+                  colors,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _carteStat(
                   'Salles modifiées',
-                  '$_sallesModifiees',
+                  '${planning.totalSallesModifiees}',
                   colors,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 20),
-          for (var jourIndex = 0; jourIndex < _jours.length; jourIndex++)
-            ..._construireSeancesDuJour(jourIndex),
+          for (var jourIndex = 0; jourIndex < joursSemaine.length; jourIndex++)
+            ..._construireSeancesDuJour(planning, jourIndex),
         ],
       ),
     );
   }
 
-  List<Widget> _construireSeancesDuJour(int jourIndex) {
+  List<Widget> _construireSeancesDuJour(
+    PlanningProvider planning,
+    int jourIndex,
+  ) {
     final colors = Theme.of(context).colorScheme;
-    final seances = widget.seancesParJour[jourIndex] ?? const <Seance>[];
+    final seances = planning.seances[jourIndex] ?? const <Seance>[];
     if (seances.isEmpty) return const [];
 
     return [
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          _jours[jourIndex].toUpperCase(),
+          joursSemaine[jourIndex].toUpperCase(),
           style: TextStyle(
             color: colors.onSurfaceVariant,
             fontWeight: FontWeight.bold,
@@ -215,10 +170,7 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         ),
       ),
-      ...seances.asMap().entries.map((entry) {
-        final index = entry.key;
-        final seance = entry.value;
-
+      ...seances.map((seance) {
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
@@ -248,13 +200,17 @@ class _AdminScreenState extends State<AdminScreen> {
                         fontSize: 12,
                       ),
                     ),
+                    if (salleModifiee(seance)) ...[
+                      const SizedBox(height: 6),
+                      AlerteSalle(seance: seance),
+                    ],
                   ],
                 ),
               ),
               IconButton(
                 tooltip: 'Modifier la séance',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _modifierSeance(jourIndex, index, seance),
+                onPressed: () => _modifierSeance(jourIndex, seance),
               ),
               IconButton(
                 tooltip: 'Supprimer la séance',
@@ -262,8 +218,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   Icons.delete_outline,
                   color: colors.onSurfaceVariant,
                 ),
-                onPressed: () =>
-                    _confirmerSuppression(jourIndex, index, seance),
+                onPressed: () => _confirmerSuppression(jourIndex, seance),
               ),
             ],
           ),

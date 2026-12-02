@@ -25,6 +25,17 @@ func (service *ScheduleService) Sessions(ctx context.Context) ([]Session, bool, 
 	service.mu.Lock()
 	defer service.mu.Unlock()
 
+	if service.source == nil {
+		sessions, err := service.store.Sessions()
+		if err != nil {
+			return nil, false, err
+		}
+		if len(sessions) == 0 {
+			return nil, false, fmt.Errorf("SQLite schedule database is empty")
+		}
+		return sessions, false, nil
+	}
+
 	if time.Now().Before(service.nextRefresh) {
 		cached, err := service.store.Sessions()
 		if err != nil {
@@ -59,4 +70,13 @@ func (service *ScheduleService) Sessions(ctx context.Context) ([]Session, bool, 
 	}
 	service.stale = true
 	return cached, true, nil
+}
+
+func (service *ScheduleService) ReplaceSelection(
+	filiere, semestre, groupe string,
+	sessions []Session,
+) error {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	return service.store.ReplaceSelection(filiere, semestre, groupe, sessions)
 }

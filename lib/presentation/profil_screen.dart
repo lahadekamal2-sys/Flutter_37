@@ -1,30 +1,18 @@
 import 'package:flutter/material.dart';
 
-import 'integration_contracts.dart';
+import '../domain/entities/selection.dart';
 
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({
     super.key,
-    required this.filiere,
-    required this.semestre,
-    required this.groupe,
+    required this.selection,
     required this.onOpenSettings,
     required this.onChangeSelection,
-    this.adminAuthorizer,
-    this.preferencesRepository,
   });
 
-  final String filiere;
-  final String semestre;
-  final String groupe;
-  final void Function(
-    AdminAuthorizer? authorizer,
-    PreferencesRepository? preferencesRepository,
-  )
-  onOpenSettings;
+  final Selection selection;
+  final VoidCallback onOpenSettings;
   final VoidCallback onChangeSelection;
-  final AdminAuthorizer? adminAuthorizer;
-  final PreferencesRepository? preferencesRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -52,19 +40,19 @@ class ProfilScreen extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.school_outlined),
                 title: const Text('Filière'),
-                subtitle: Text(filiere),
+                subtitle: Text(selection.filiere),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
                 title: const Text('Semestre'),
-                subtitle: Text(semestre),
+                subtitle: Text(selection.semestre),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.groups_outlined),
                 title: const Text('Groupe'),
-                subtitle: Text(groupe),
+                subtitle: Text(selection.groupe),
               ),
             ],
           ),
@@ -78,8 +66,7 @@ class ProfilScreen extends StatelessWidget {
                 title: const Text('Paramètres'),
                 subtitle: const Text('Thème, notifications, contact et admin'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () =>
-                    onOpenSettings(adminAuthorizer, preferencesRepository),
+                onTap: onOpenSettings,
               ),
               const Divider(height: 1),
               ListTile(

@@ -13,33 +13,31 @@ import (
 )
 
 func main() {
-	sheetID := strings.TrimSpace(os.Getenv("GOOGLE_SHEET_ID"))
-	if sheetID == "" {
-		log.Fatal("GOOGLE_SHEET_ID must be set")
+	adminCode := strings.TrimSpace(os.Getenv("ADMIN_CODE"))
+	if len(adminCode) < 16 {
+		log.Fatal("ADMIN_CODE must contain at least 16 characters")
 	}
 	ctx := context.Background()
-	source, err := NewGoogleSheetSource(
-		ctx,
-		sheetID,
-		os.Getenv("GOOGLE_SHEET_RANGE"),
-		os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-	)
-	if err != nil {
-		log.Fatalf("configure Google Sheets source: %v", err)
-	}
 	store, err := OpenSQLiteStore(os.Getenv("DATABASE_PATH"))
 	if err != nil {
 		log.Fatalf("configure SQLite cache: %v", err)
 	}
 	defer store.Close()
+	if err := seedSQLiteStore(store); err != nil {
+		log.Fatalf("load initial schedule data: %v", err)
+	}
 
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
 	}
 	server := &http.Server{
-		Addr:              ":" + port,
-		Handler:           NewAPI(NewScheduleService(source, store), os.Getenv("CORS_ALLOWED_ORIGINS")).Handler(),
+		Addr: ":" + port,
+		Handler: NewAPI(
+			NewScheduleService(nil, store),
+			os.Getenv("CORS_ALLOWED_ORIGINS"),
+			adminCode,
+		).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

@@ -1,4 +1,4 @@
-import '../models/seance.dart';
+import '../domain/entities/seance.dart';
 
 const _donneesCours = r'''
 Filiere;Semestre;Jour;Heure Debut;Heure Fin;Matiere;Salle/Amphi
@@ -266,6 +266,18 @@ class CoursImporte {
 }
 
 class CoursImportes {
+  static const _debutStandardParDebutSource = {
+    '08:00': '08:15',
+    '09:00': '10:00',
+    '10:00': '10:00',
+    '12:00': '11:45',
+    '14:00': '14:15',
+    '15:00': '16:00',
+    '16:00': '16:00',
+    '17:00': '17:45',
+    '18:00': '17:45',
+  };
+
   static const _jours = {
     'Lundi': 0,
     'Mardi': 1,
@@ -277,40 +289,60 @@ class CoursImportes {
 
   static final List<CoursImporte> toutes = _charger();
 
+  static String horaireBeta(String heureDebutSource) {
+    final debut = _debutStandardParDebutSource[heureDebutSource];
+    if (debut == null) {
+      throw FormatException('Heure de début inconnue: $heureDebutSource');
+    }
+
+    final morceaux = debut.split(':').map(int.parse).toList();
+    final finEnMinutes = morceaux[0] * 60 + morceaux[1] + 90;
+    final fin =
+        '${(finEnMinutes ~/ 60).toString().padLeft(2, '0')}:'
+        '${(finEnMinutes % 60).toString().padLeft(2, '0')}';
+    return '$debut - $fin';
+  }
+
   static List<CoursImporte> _charger() {
     final lignes = _donneesCours.trim().split(RegExp(r'\r?\n'));
-    return lignes.skip(1).map((ligne) {
-      final colonnes = ligne.split(';').map((valeur) => valeur.trim()).toList();
-      if (colonnes.length != 7) {
-        throw FormatException('Ligne de cours invalide: $ligne');
-      }
-      final jour = _jours[colonnes[2]];
-      if (jour == null) {
-        throw FormatException('Jour invalide dans la ligne: $ligne');
-      }
-      final matiereBrute = colonnes[5];
-      final prefixeGroupe = RegExp(r'^(A\+B|A|B|C):?\s+(.+)$')
-          .firstMatch(matiereBrute);
-      final groupe = prefixeGroupe?.group(1);
-      final matiere = prefixeGroupe?.group(2)?.trim() ?? matiereBrute;
-      final groupes = switch (groupe) {
-        'A+B' => const ['A', 'B'],
-        'A' => const ['A'],
-        'B' => const ['B'],
-        'C' => const ['C'],
-        _ => const ['Tous'],
-      };
+    return lignes
+        .skip(1)
+        .map((ligne) {
+          final colonnes = ligne
+              .split(';')
+              .map((valeur) => valeur.trim())
+              .toList();
+          if (colonnes.length != 7) {
+            throw FormatException('Ligne de cours invalide: $ligne');
+          }
+          final jour = _jours[colonnes[2]];
+          if (jour == null) {
+            throw FormatException('Jour invalide dans la ligne: $ligne');
+          }
+          final matiereBrute = colonnes[5];
+          final prefixeGroupe = RegExp(r'^(A\+B|A|B|C):?\s+(.+)$')
+              .firstMatch(matiereBrute);
+          final groupe = prefixeGroupe?.group(1);
+          final matiere = prefixeGroupe?.group(2)?.trim() ?? matiereBrute;
+          final groupes = switch (groupe) {
+            'A+B' => const ['A', 'B'],
+            'A' => const ['A'],
+            'B' => const ['B'],
+            'C' => const ['C'],
+            _ => const ['Tous'],
+          };
 
-      return CoursImporte(
-        filiere: _normaliserFiliere(colonnes[0]),
-        semestre: colonnes[1],
-        groupes: groupes,
-        jour: jour,
-        horaire: '${colonnes[3]} - ${colonnes[4]}',
-        matiere: matiere,
-        salle: colonnes[6],
-      );
-    }).toList(growable: false);
+          return CoursImporte(
+            filiere: _normaliserFiliere(colonnes[0]),
+            semestre: colonnes[1],
+            groupes: groupes,
+            jour: jour,
+            horaire: horaireBeta(colonnes[3]),
+            matiere: matiere,
+            salle: colonnes[6],
+          );
+        })
+        .toList(growable: false);
   }
 
   static String _normaliserFiliere(String filiere) => switch (filiere) {
@@ -347,7 +379,7 @@ class CoursImportes {
         semestre: semestre,
         groupes: [groupe],
         jour: 1,
-        horaire: '14:00 - 16:00',
+        horaire: horaireBeta('14:00'),
         matiere: 'TD fictif - $matiereBase',
         salle: 'Salle TD fictive',
         type: 'TD',
@@ -357,7 +389,7 @@ class CoursImportes {
         semestre: semestre,
         groupes: [groupe],
         jour: 3,
-        horaire: '14:00 - 16:00',
+        horaire: horaireBeta('14:00'),
         matiere: 'TP fictif - $matiereBase',
         salle: 'Labo TP fictif',
         type: 'TP',

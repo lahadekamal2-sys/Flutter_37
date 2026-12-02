@@ -1,32 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/seance.dart';
+import '../domain/repositories.dart';
 import 'admin_screen.dart';
-import 'integration_contracts.dart';
+import 'providers/planning_provider.dart';
+import 'providers/rappels_provider.dart';
+import 'providers/reglages_provider.dart';
 
 class ParametresScreen extends StatelessWidget {
-  const ParametresScreen({
-    super.key,
-    required this.themeMode,
-    required this.notificationsEnabled,
-    required this.seancesParJour,
-    required this.onSeancesUpdated,
-    this.authorizer,
-    this.preferencesRepository,
-    this.onAjouter,
-    this.onModifier,
-    this.onSupprimer,
-  });
-
-  final ValueNotifier<ThemeMode> themeMode;
-  final ValueNotifier<bool> notificationsEnabled;
-  final Map<int, List<Seance>> seancesParJour;
-  final VoidCallback onSeancesUpdated;
-  final AdminAuthorizer? authorizer;
-  final PreferencesRepository? preferencesRepository;
-  final AjouterSeanceCallback? onAjouter;
-  final ModifierSeanceCallback? onModifier;
-  final SupprimerSeanceCallback? onSupprimer;
+  const ParametresScreen({super.key});
 
   Future<void> _afficherContact(BuildContext context) {
     return showDialog<void>(
@@ -48,13 +30,11 @@ class ParametresScreen extends StatelessWidget {
   }
 
   Future<void> _demanderAccesAdmin(BuildContext context) async {
-    final adminAuthorizer = authorizer ?? const LocalAdminAuthorizer();
-    if (adminAuthorizer is SheetManagedAdminAuthorizer) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Les séances sont administrées dans Google Sheets.'),
-        ),
-      );
+    final adminAuthorizer = context.read<AdminAuthorizer>();
+    final motif = adminAuthorizer.motifIndisponibilite;
+    if (motif != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(motif)));
       return;
     }
 
@@ -81,46 +61,33 @@ class ParametresScreen extends StatelessWidget {
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AdminScreen(
-          seancesParJour: seancesParJour,
-          onMiseAJour: onSeancesUpdated,
-          onAjouter: onAjouter,
-          onModifier: onModifier,
-          onSupprimer: onSupprimer,
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const AdminScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
+    final sombre = context.watch<ReglagesProvider>().themeSombre;
+    final actives = context.watch<RappelsProvider>().actives;
     return Scaffold(
       appBar: AppBar(title: const Text('Paramètres')),
       body: ListView(
         children: [
           const _SectionTitre('Préférences'),
-          ValueListenableBuilder<ThemeMode>(
-            valueListenable: themeMode,
-            builder: (context, mode, _) => SwitchListTile(
-              secondary: const Icon(Icons.dark_mode_outlined),
-              title: const Text('Mode sombre'),
-              subtitle: Text(mode == ThemeMode.dark ? 'Activé' : 'Désactivé'),
-              value: mode == ThemeMode.dark,
-              onChanged: (enabled) =>
-                  _changerTheme(context, enabled ? 'dark' : 'light'),
-            ),
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: const Text('Mode sombre'),
+            subtitle: Text(sombre ? 'Activé' : 'Désactivé'),
+            value: sombre,
+            onChanged: (valeur) => _changerTheme(context, valeur),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: notificationsEnabled,
-            builder: (context, enabled, _) => SwitchListTile(
-              secondary: const Icon(Icons.notifications_outlined),
-              title: const Text('Notifications'),
-              subtitle: const Text('Activer les rappels de séance'),
-              value: enabled,
-              onChanged: (value) => notificationsEnabled.value = value,
-            ),
+          SwitchListTile(
+            key: const ValueKey('notifications-setting'),
+            secondary: const Icon(Icons.notifications_outlined),
+            title: const Text('Notifications'),
+            subtitle: const Text('Activer les rappels de séance'),
+            value: actives,
+            onChanged: (valeur) => _changerNotifications(context, valeur),
           ),
           const Divider(),
           const _SectionTitre('Aide et accès'),
@@ -141,15 +108,30 @@ class ParametresScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _changerTheme(BuildContext context, String mode) async {
-    themeMode.value = mode == 'dark' ? ThemeMode.dark : ThemeMode.light;
-    final repository = preferencesRepository ?? InMemoryPreferencesRepository();
+  Future<void> _changerTheme(BuildContext context, bool sombre) async {
     try {
-      await repository.sauvegarderTheme(mode);
+      await context.read<ReglagesProvider>().changerTheme(sombre: sombre);
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Impossible d’enregistrer le thème : $error')),
+      );
+    }
+  }
+
+  Future<void> _changerNotifications(BuildContext context, bool actives) async {
+    final rappels = context.read<RappelsProvider>();
+    final planning = context.read<PlanningProvider>();
+    try {
+      await rappels.definirActives(actives);
+      final selection = planning.selection;
+      if (actives && selection != null) {
+        await rappels.synchroniser(selection, planning.seances);
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de modifier les rappels : $error')),
       );
     }
   }
@@ -181,6 +163,8 @@ class _CodeAdminDialogState extends State<_CodeAdminDialog> {
         obscureText: true,
         decoration: const InputDecoration(
           labelText: 'Code d’accès',
+          helperText:
+              'Saisissez la valeur seule, sans ADMIN_CODE= ni guillemets.',
           border: OutlineInputBorder(),
         ),
         onSubmitted: (value) => Navigator.pop(context, value),
