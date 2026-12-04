@@ -34,11 +34,17 @@ abstract interface class PlanningRepository implements SourcePlanning {
 }
 
 class Reglages {
-  const Reglages({this.selection, this.themeSombre, this.notificationsActives});
+  const Reglages({
+    this.selection,
+    this.themeSombre,
+    this.notificationsActives,
+    this.rappelMinutes = 15,
+  });
 
   final Selection? selection;
   final bool? themeSombre;
   final bool? notificationsActives;
+  final int rappelMinutes;
 }
 
 abstract interface class PreferencesRepository {
@@ -46,6 +52,7 @@ abstract interface class PreferencesRepository {
   Future<void> sauvegarderSelection(Selection selection);
   Future<void> sauvegarderTheme({required bool sombre});
   Future<void> sauvegarderNotificationsActives(bool actives);
+  Future<void> sauvegarderRappelMinutes(int minutes);
   Future<Set<String>> chargerRappels();
   Future<void> sauvegarderRappels(Set<String> rappels);
   Future<List<Alerte>> chargerAlertes();

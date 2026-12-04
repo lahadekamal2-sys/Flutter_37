@@ -5,7 +5,16 @@ import '../entities/seance.dart';
 import '../entities/selection.dart';
 import 'regles_planning.dart';
 
+const dureesRappelMinutes = [5, 15, 30];
 const avanceRappel = Duration(minutes: 15);
+
+/// Convertit une préférence autorisée en durée ; toute autre valeur est refusée.
+Duration avanceRappelPour(int minutes) {
+  if (!dureesRappelMinutes.contains(minutes)) {
+    throw ArgumentError.value(minutes, 'minutes', 'Valeur attendue : 5, 15 ou 30.');
+  }
+  return Duration(minutes: minutes);
+}
 
 /// Nombre de semaines programmées à l'avance. La liste est renouvelée à
 /// chaque ouverture du planning.
@@ -31,7 +40,9 @@ List<DateTime> prochainsRappels({
   required String horaire,
   required DateTime maintenant,
   int nombre = semainesProgrammees,
+  int avanceMinutes = 15,
 }) {
+  final avance = avanceRappelPour(avanceMinutes);
   final heures = lireHoraire(horaire);
   if (heures == null || jour < 0 || jour > 6) return const [];
   final ecart = (jour + 1 - maintenant.weekday + 7) % 7;
@@ -44,7 +55,7 @@ List<DateTime> prochainsRappels({
       maintenant.month,
       maintenant.day + ecart + 7 * semaine,
       0,
-      heures.debut - avanceRappel.inMinutes,
+      heures.debut - avance.inMinutes,
     );
     if (rappel.isAfter(maintenant)) rappels.add(rappel);
   }
