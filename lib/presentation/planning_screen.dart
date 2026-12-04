@@ -11,6 +11,7 @@ import 'grille_hebdo_widget.dart';
 import 'notifications_screen.dart';
 import 'parametres_screen.dart';
 import 'profil_screen.dart';
+import 'recherche_seances_delegate.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'providers/reglages_provider.dart';
@@ -101,6 +102,17 @@ class _PlanningScreenState extends State<PlanningScreen> {
         centerTitle: true,
         actions: [
           if (_ongletSelectionne < 2) ...[
+            IconButton(
+              tooltip: 'Rechercher une séance',
+              icon: const Icon(Icons.search),
+              onPressed: () => showSearch<Seance?>(
+                context: context,
+                delegate: RechercheSeancesDelegate(
+                  planning: planning.seances,
+                  onSelection: _afficherDetail,
+                ),
+              ),
+            ),
             if (_ongletSelectionne == 1)
               IconButton(
                 tooltip: afficherGrille ? 'Vue calendrier' : 'Vue semaine',

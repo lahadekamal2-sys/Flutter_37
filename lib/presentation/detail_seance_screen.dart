@@ -23,11 +23,8 @@ class DetailSeanceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final rappelActif = context.watch<RappelsProvider>().estActif(
-      selection,
-      jour,
-      seance,
-    );
+    final rappels = context.watch<RappelsProvider>();
+    final rappelActif = rappels.estActif(selection, jour, seance);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Détail de la séance')),
@@ -72,7 +69,7 @@ class DetailSeanceScreen extends StatelessWidget {
           const SizedBox(height: 20),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_none),
-            title: const Text('Rappel 15 min avant'),
+            title: Text('Rappel ${rappels.rappelMinutes} min avant'),
             value: rappelActif,
             activeThumbColor: colors.primary,
             onChanged: (valeur) => _changerRappel(context, valeur),
@@ -89,12 +86,13 @@ class DetailSeanceScreen extends StatelessWidget {
 
   Future<void> _changerRappel(BuildContext context, bool actif) async {
     final messager = ScaffoldMessenger.of(context);
+    final rappels = context.read<RappelsProvider>();
     var message = actif
-        ? 'Rappel programmé 15 min avant, pour les '
+        ? 'Rappel programmé ${rappels.rappelMinutes} min avant, pour les '
               '$semainesProgrammees prochaines semaines'
         : 'Rappel désactivé';
     try {
-      await context.read<RappelsProvider>().basculer(
+      await rappels.basculer(
         selection: selection,
         jour: jour,
         seance: seance,

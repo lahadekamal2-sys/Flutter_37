@@ -68,7 +68,8 @@ class ParametresScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sombre = context.watch<ReglagesProvider>().themeSombre;
-    final actives = context.watch<RappelsProvider>().actives;
+    final rappels = context.watch<RappelsProvider>();
+    final actives = rappels.actives;
     return Scaffold(
       appBar: AppBar(title: const Text('Paramètres')),
       body: ListView(
@@ -88,6 +89,25 @@ class ParametresScreen extends StatelessWidget {
             subtitle: const Text('Activer les rappels de séance'),
             value: actives,
             onChanged: (valeur) => _changerNotifications(context, valeur),
+          ),
+          ListTile(
+            leading: const Icon(Icons.alarm_outlined),
+            title: const Text('Avance du rappel'),
+            subtitle: const Text('Délai avant le début de la séance'),
+            trailing: DropdownButton<int>(
+              key: const ValueKey('rappel-advance-setting'),
+              value: rappels.rappelMinutes,
+              items: const [
+                DropdownMenuItem(value: 5, child: Text('5 min')),
+                DropdownMenuItem(value: 15, child: Text('15 min')),
+                DropdownMenuItem(value: 30, child: Text('30 min')),
+              ],
+              onChanged: (minutes) {
+                if (minutes != null) {
+                  _changerAvanceRappel(context, minutes);
+                }
+              },
+            ),
           ),
           const Divider(),
           const _SectionTitre('Aide et accès'),
@@ -115,6 +135,26 @@ class ParametresScreen extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Impossible d’enregistrer le thème : $error')),
+      );
+    }
+  }
+
+  Future<void> _changerAvanceRappel(
+    BuildContext context,
+    int minutes,
+  ) async {
+    final rappels = context.read<RappelsProvider>();
+    final planning = context.read<PlanningProvider>();
+    try {
+      await rappels.definirAvanceMinutes(minutes);
+      final selection = planning.selection;
+      if (selection != null && rappels.actives) {
+        await rappels.synchroniser(selection, planning.seances);
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de modifier le délai : $error')),
       );
     }
   }

@@ -10,10 +10,12 @@ import '../../domain/repositories.dart';
 /// Rappels programmés, alertes et historique.
 class RappelsProvider extends ChangeNotifier {
   RappelsProvider({
-    required this._preferences,
+    required PreferencesRepository preferences,
     required ServiceNotifications notifications,
-    this._horloge = DateTime.now,
-  }) : _service = notifications;
+    DateTime Function()? horloge,
+  }) : _preferences = preferences,
+       _service = notifications,
+       _horloge = horloge ?? DateTime.now;
 
   static const idTest = 999999999;
   static const _tailleHistorique = 50;
@@ -25,10 +27,12 @@ class RappelsProvider extends ChangeNotifier {
   Set<String> _rappels = {};
   List<Alerte> _alertes = [];
   bool _actives = false;
+  int _rappelMinutes = 15;
   Future<void>? _lecture;
 
   bool get disponible => _service.disponible;
   bool get actives => _actives;
+  int get rappelMinutes => _rappelMinutes;
   int get nombreRappels => _rappels.length;
 
   /// Les plus récentes en premier.
@@ -39,6 +43,9 @@ class RappelsProvider extends ChangeNotifier {
   Future<void> _lire() async {
     final reglages = await _preferences.chargerReglages();
     _actives = reglages.notificationsActives ?? false;
+    _rappelMinutes = dureesRappelMinutes.contains(reglages.rappelMinutes)
+        ? reglages.rappelMinutes
+        : 15;
     _rappels = await _preferences.chargerRappels();
     _alertes = await _preferences.chargerAlertes();
     notifyListeners();
@@ -111,9 +118,13 @@ class RappelsProvider extends ChangeNotifier {
     final ancienneCle = cleRappel(selection, ancienJour, ancienne);
     if (_rappels.contains(ancienneCle)) {
       await _annuler(ancienneCle);
+      final nouvelleCle = cleRappel(selection, nouveauJour, nouvelle);
       _rappels
         ..remove(ancienneCle)
-        ..add(cleRappel(selection, nouveauJour, nouvelle));
+        ..add(nouvelleCle);
+      // Les notifications déjà programmées contiennent l'ancienne salle.
+      // Les recréer garantit que les prochaines affichent la salle actuelle.
+      if (_actives) await _programmer(nouvelleCle, nouveauJour, nouvelle);
       await _preferences.sauvegarderRappels(_rappels);
       notifyListeners();
     }
@@ -123,14 +134,22 @@ class RappelsProvider extends ChangeNotifier {
           '${nouvelle.matiere} (${selection.groupe}), '
           '${joursSemaine[nouveauJour]} ${nouvelle.horaire} : '
           '${ancienne.salle} → ${nouvelle.salle}';
-      await _ajouterAlerte(titre, texte);
-      notifyListeners();
-      if (_actives && disponible && await _service.demanderPermission()) {
-        await _service.afficher(
-          id: idNotification(cleRappel(selection, nouveauJour, nouvelle), 9),
-          titre: titre,
-          texte: texte,
-        );
+      final derniereAlerteIdentique = _alertes.any(
+        (alerte) =>
+            alerte.titre == titre &&
+            alerte.detail == texte &&
+            _horloge().difference(alerte.date).inSeconds.abs() <= 60,
+      );
+      if (!derniereAlerteIdentique) {
+        await _ajouterAlerte(titre, texte);
+        notifyListeners();
+        if (_actives && disponible && await _service.demanderPermission()) {
+          await _service.afficher(
+            id: idNotification(cleRappel(selection, nouveauJour, nouvelle), 9),
+            titre: titre,
+            texte: texte,
+          );
+        }
       }
     }
   }
@@ -142,6 +161,16 @@ class RappelsProvider extends ChangeNotifier {
     _actives = actives;
     notifyListeners();
     if (!actives) await _service.annulerTout();
+  }
+
+  /// Modifie l'avance des rappels ; la synchronisation suivante les reprogramme.
+  Future<void> definirAvanceMinutes(int minutes) async {
+    await charger();
+    avanceRappelPour(minutes);
+    if (_rappelMinutes == minutes) return;
+    _rappelMinutes = minutes;
+    await _preferences.sauvegarderRappelMinutes(minutes);
+    notifyListeners();
   }
 
   /// Envoie immédiatement une notification pour vérifier l'autorisation.
@@ -191,11 +220,12 @@ class RappelsProvider extends ChangeNotifier {
       jour: jour,
       horaire: seance.horaire,
       maintenant: _horloge(),
+      avanceMinutes: _rappelMinutes,
     );
     for (var semaine = 0; semaine < dates.length; semaine++) {
       await _service.programmer(
         id: idNotification(cle, semaine),
-        titre: 'Dans 15 min : ${seance.matiere}',
+        titre: 'Dans $_rappelMinutes min : ${seance.matiere}',
         // La salle est celle connue au moment de la programmation ; la liste
         // est renouvelée après chaque modification.
         texte: '${seance.type} · ${seance.horaire} · ${seance.salle}',

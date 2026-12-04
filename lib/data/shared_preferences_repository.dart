@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/entities/alerte.dart';
 import '../domain/entities/selection.dart';
 import '../domain/repositories.dart';
+import '../domain/regles/regles_rappels.dart';
 
 /// Réglages, rappels et historique conservés sur l'appareil.
 class SharedPreferencesRepository implements PreferencesRepository {
@@ -24,6 +25,10 @@ class SharedPreferencesRepository implements PreferencesRepository {
           : Selection(filiere: filiere, semestre: semestre, groupe: groupe),
       themeSombre: stockage.getBool('themeSombre'),
       notificationsActives: stockage.getBool('notificationsActives'),
+      rappelMinutes: stockage.getInt('rappelMinutes') != null &&
+              dureesRappelMinutes.contains(stockage.getInt('rappelMinutes'))
+          ? stockage.getInt('rappelMinutes')!
+          : 15,
     );
   }
 
@@ -43,6 +48,12 @@ class SharedPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> sauvegarderNotificationsActives(bool actives) async {
     await (await _stockage).setBool('notificationsActives', actives);
+  }
+
+  @override
+  Future<void> sauvegarderRappelMinutes(int minutes) async {
+    avanceRappelPour(minutes);
+    await (await _stockage).setInt('rappelMinutes', minutes);
   }
 
   @override
