@@ -4,7 +4,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../domain/entities/selection.dart';
 import 'accueil_screen.dart';
 import 'app_theme.dart';
 import 'langues.dart';
@@ -12,6 +11,9 @@ import 'notifications_screen.dart';
 import 'parametres_screen.dart';
 import 'planning_screen.dart';
 import 'profil_screen.dart';
+import '../domain/entities/selection.dart';
+import '../domain/regles/regles_planning.dart';
+import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'providers/reglages_provider.dart';
 import 'widgets/fso_logo_mark.dart';
@@ -28,11 +30,67 @@ class FsoShell extends StatefulWidget {
   State<FsoShell> createState() => _FsoShellState();
 }
 
-class _FsoShellState extends State<FsoShell> {
+class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
   static const double seuilBureau = 860;
   static const double largeurLaterale = 246;
 
   int _onglet = 0;
+  Selection? _selectionChargee;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Le planning doit être chargé dès l'ouverture de la coquille : les
+    // tuiles « Aujourd'hui » s'appuient sur les données locales.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _synchroniser());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final selection = context.read<ReglagesProvider>().selection;
+    if (selection != null && selection != _selectionChargee) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _synchroniser());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_synchroniser());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Recharge les données locales et resynchronise les rappels (fiche §4 —
+  /// pull-to-refresh de l'accueil ; mêmes règles au démarrage).
+  Future<void> _synchroniser() async {
+    if (!mounted) return;
+    final selection = context.read<ReglagesProvider>().selection;
+    if (selection == null) return;
+    _selectionChargee = selection;
+    final planning = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
+    final ancien = copierPlanning(planning.seances);
+    await planning.charger(selection);
+    if (planning.erreur != null || planning.selection != selection) return;
+    try {
+      await rappels.enregistrerModifications(
+        selection: selection,
+        ancien: ancien,
+        nouveau: planning.seances,
+      );
+      await rappels.synchroniser(selection, planning.seances);
+    } catch (_) {
+      // Les rappels sont renouvelés à la prochaine ouverture.
+    }
+  }
 
   void _allerVers(int onglet) => setState(() => _onglet = onglet);
 

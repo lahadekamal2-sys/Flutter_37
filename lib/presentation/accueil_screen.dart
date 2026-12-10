@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
-import '../domain/regles/regles_rappels.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'langues.dart';
@@ -98,7 +97,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
     final planning = context.watch<PlanningProvider>();
     final seancesDuJour = [
       for (final seance in planning.seances[_jourActuel] ?? const <Seance>[])

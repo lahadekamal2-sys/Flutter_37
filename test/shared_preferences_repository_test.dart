@@ -32,7 +32,7 @@ void main() {
     const repository = SharedPreferencesRepository();
 
     await expectLater(
-      repository.sauvegarderRappelMinutes(10),
+      repository.sauvegarderRappelMinutes(7),
       throwsArgumentError,
     );
   });
