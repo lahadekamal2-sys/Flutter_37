@@ -5,23 +5,22 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 
-/// Splash UMP — fiche technique §2.
+/// Splash FSO — fiche technique §2.
 ///
-/// Séquence exacte sur 1650 ms, cliquable pour passer immédiatement :
-/// 0→34 % montée du mortier avec rebond, 34→60 % cascade des lettres U M P
-/// (80 ms d'écart), 64→80 % trait bleu, 74→92 % sous-titre faculté.
-class UmpSplashAnimation extends StatefulWidget {
-  const UmpSplashAnimation({super.key, required this.onDone});
+/// Montée du mortier avec rebond, puis révélation en cascade de FSO.
+class FsoSplashAnimation extends StatefulWidget {
+  const FsoSplashAnimation({super.key, required this.onDone});
 
   final VoidCallback onDone;
 
   @override
-  State<UmpSplashAnimation> createState() => _UmpSplashAnimationState();
+  State<FsoSplashAnimation> createState() => _FsoSplashAnimationState();
 }
 
-class _UmpSplashAnimationState extends State<UmpSplashAnimation>
+class _FsoSplashAnimationState extends State<FsoSplashAnimation>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final Animation<double> _entreeMortier;
   Timer? _fallbackTimer;
   bool _completed = false;
 
@@ -32,8 +31,12 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
       vsync: this,
       duration: const Duration(milliseconds: 1650),
     )..addStatusListener(_onStatus);
+    _entreeMortier = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0, 0.48, curve: Curves.easeOutCubic),
+    );
     _fallbackTimer = Timer(const Duration(milliseconds: 1820), _finish);
-    _controller.forward();
+    _controller.forward(from: 0);
   }
 
   void _onStatus(AnimationStatus status) {
@@ -64,9 +67,6 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
         ? FsoPalette.splashBackgroundLight
         : FsoPalette.splashBackgroundDark;
     final encre = clair ? FsoPalette.splashCap : FsoPalette.textPrimaryDark;
-    final sousTitre = clair
-        ? FsoPalette.textSecondaryLight
-        : FsoPalette.textSecondaryDark;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -81,7 +81,7 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _mortier(progression, fond, clair),
+                  _mortier(_entreeMortier.value, clair),
                   const SizedBox(height: 20),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -90,10 +90,6 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
                         _lettre(index, progression, encre),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  _trait(progression),
-                  const SizedBox(height: 12),
-                  _sousTitre(progression, sousTitre),
                 ],
               );
             },
@@ -103,16 +99,17 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
     );
   }
 
-  /// 0 % → 34 % : montée de bas en haut avec léger rebond
-  /// (easeOutCubic puis easeOutBack) et rotation -0.28 → +0.12 → 0 rad.
-  Widget _mortier(double progression, Color fond, bool clair) {
-    const finMontee = 0.34;
-    final montee = (progression / finMontee).clamp(0.0, 1.0);
-    final y = lerpDouble(220, 0, Curves.easeOutCubic.transform(montee))!;
-    final echelle = lerpDouble(0.86, 1, Curves.easeOutBack.transform(montee))!;
-    final rotation = montee < 1
-        ? lerpDouble(-0.28, 0.12, montee)!
-        : lerpDouble(0.12, 0, ((progression - 0.34) / 0.10).clamp(0.0, 1.0))!;
+  /// Montée ample, légère bascule et rebond du chapeau dès le premier affichage.
+  Widget _mortier(double progression, bool clair) {
+    final montee = progression.clamp(0.0, 1.0);
+    final rebond = Curves.easeOutBack.transform(montee);
+    final y = lerpDouble(150, 0, rebond)!;
+    final echelle = lerpDouble(0.78, 1, rebond)!;
+    final rotation = lerpDouble(
+      -0.34,
+      0,
+      Curves.easeOutCubic.transform(montee),
+    )!;
 
     return Opacity(
       opacity: (montee * 3).clamp(0.0, 1.0),
@@ -123,8 +120,9 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
           child: Transform.scale(
             scale: echelle,
             child: CustomPaint(
-              size: const Size(104, 104),
-              painter: _GraduationCapPainter(clair: clair, fond: fond),
+              key: const ValueKey('splash-graduation-cap'),
+              size: const Size.square(144),
+              painter: _GraduationCapPainter(clair: clair),
             ),
           ),
         ),
@@ -132,7 +130,7 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
     );
   }
 
-  /// 34 % → 60 % : révélation en cascade, 80 ms d'écart entre les lettres.
+  /// Révélation en cascade de FSO, avec 80 ms d'écart entre les lettres.
   Widget _lettre(int index, double progression, Color encre) {
     const debut = 0.34;
     const pas = 80 / 1650;
@@ -149,7 +147,7 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
               horizontal: lerpDouble(9, 3, courbe)!,
             ),
             child: Text(
-              const ['U', 'M', 'P'][index],
+              const ['F', 'S', 'O'][index],
               style: TextStyle(
                 fontFamily: FsoTypographie.famille,
                 fontSize: 56,
@@ -163,60 +161,38 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
       ),
     );
   }
-
-  /// 64 % → 80 % : déploiement horizontal du trait bleu 58 × 4 px.
-  Widget _trait(double progression) {
-    final t = ((progression - 0.64) / 0.16).clamp(0.0, 1.0);
-    final courbe = Curves.easeOutCubic.transform(t);
-    return Transform.scale(
-      scaleX: courbe,
-      child: Opacity(
-        opacity: courbe,
-        child: Container(
-          width: 58,
-          height: 4,
-          decoration: BoxDecoration(
-            color: FsoPalette.primary,
-            borderRadius: BorderRadius.circular(99),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 74 % → 92 % : fondu du sous-titre faculté.
-  Widget _sousTitre(double progression, Color couleur) {
-    final t = ((progression - 0.74) / 0.18).clamp(0.0, 1.0);
-    final courbe = Curves.easeOutCubic.transform(t);
-    return Opacity(
-      opacity: courbe,
-      child: Transform.translate(
-        offset: Offset(0, lerpDouble(8, 0, courbe)!),
-        child: Text(
-          'Faculté des Sciences · Oujda',
-          style: TextStyle(
-            fontFamily: FsoTypographie.famille,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: couleur,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Mortier universitaire vectoriel : toque noire + gland doré.
 class _GraduationCapPainter extends CustomPainter {
-  const _GraduationCapPainter({required this.clair, required this.fond});
+  const _GraduationCapPainter({required this.clair});
 
   final bool clair;
-  final Color fond;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 64, size.height / 64);
+    final scale = size.shortestSide / 80;
+    canvas.save();
+    canvas.translate(
+      (size.width - 80 * scale) / 2 + 8 * scale,
+      (size.height - 80 * scale) / 2 + 8 * scale,
+    );
+    canvas.scale(scale, scale);
     final toque = clair ? FsoPalette.splashCap : FsoPalette.splashCapDark;
+
+    final calotte = Path()
+      ..moveTo(16, 29)
+      ..lineTo(16, 42)
+      ..cubicTo(16, 47.6, 23.2, 51.5, 32, 51.5)
+      ..cubicTo(40.8, 51.5, 48, 47.6, 48, 42)
+      ..lineTo(48, 29)
+      ..lineTo(32, 37)
+      ..close();
+    canvas.drawPath(
+      calotte,
+      Paint()
+        ..color = clair ? const Color(0xFF303036) : const Color(0xFF202127),
+    );
 
     final plateau = Path()
       ..moveTo(32, 11)
@@ -226,16 +202,6 @@ class _GraduationCapPainter extends CustomPainter {
       ..close();
     canvas.drawShadow(plateau, Colors.black, 8, false);
     canvas.drawPath(plateau, Paint()..color = toque);
-
-    final calotte = Path()
-      ..moveTo(16, 30.5)
-      ..lineTo(16, 43)
-      ..cubicTo(16, 47.6, 23.2, 51.5, 32, 51.5)
-      ..cubicTo(40.8, 51.5, 48, 47.6, 48, 43)
-      ..lineTo(48, 30.5)
-      ..lineTo(32, 38)
-      ..close();
-    canvas.drawPath(calotte, Paint()..color = fond);
 
     final gland = Paint()
       ..color = FsoPalette.splashGold
@@ -252,6 +218,7 @@ class _GraduationCapPainter extends CustomPainter {
       2.3,
       Paint()..color = FsoPalette.splashHighlight,
     );
+    canvas.restore();
   }
 
   @override

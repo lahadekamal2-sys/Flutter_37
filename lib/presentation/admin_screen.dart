@@ -421,14 +421,61 @@ Text _titreCarteAdmin(BuildContext context, String texte) =>
 /// Onglet Aperçu : 4 cartes KPI monochromes (Séances, Filières, Locaux,
 /// Groupes), carte Filières (Nom · X séances), activité récente (6 dernières
 /// entrées du journal).
-class _OngletApercu extends StatelessWidget {
+class _OngletApercu extends StatefulWidget {
   const _OngletApercu();
 
   @override
+  State<_OngletApercu> createState() => _OngletApercuState();
+}
+
+class _OngletApercuState extends State<_OngletApercu>
+    with AutomaticKeepAliveClientMixin<_OngletApercu> {
+  late Future<_VueApercu> _chargement;
+  TabController? _tabController;
+  int? _dernierOnglet;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargement = _charger(context.read<GestionAcademique>());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DefaultTabController.of(context);
+    if (identical(controller, _tabController)) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController = controller;
+    _dernierOnglet = controller.index;
+    controller.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final index = _tabController?.index;
+    if (index == null) return;
+    if (index == 0 && _dernierOnglet != 0) {
+      setState(() {
+        _chargement = _charger(context.read<GestionAcademique>());
+      });
+    }
+    _dernierOnglet = index;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final gestion = context.read<GestionAcademique>();
+    super.build(context);
     return FutureBuilder<_VueApercu>(
-      future: _charger(gestion),
+      future: _chargement,
       builder: (context, instantane) {
         if (!instantane.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -539,13 +586,20 @@ class _OngletApercu extends StatelessWidget {
   }
 
   Future<_VueApercu> _charger(GestionAcademique gestion) async {
-    final catalogue = await gestion.lireCatalogue();
-    final locaux = await gestion.listerLocaux();
-    final journal = await gestion.chargerJournal();
+    final catalogueFuture = gestion.lireCatalogue();
+    final locauxFuture = gestion.listerLocaux();
+    final journalFuture = gestion.chargerJournal();
+    final selectionsFuture = gestion.listerPlannings();
+    final catalogue = await catalogueFuture;
+    final locaux = await locauxFuture;
+    final journal = await journalFuture;
+    final selections = await selectionsFuture;
+    final plannings = await Future.wait(selections.map(gestion.lirePlanning));
     final seancesParFiliere = <String, int>{};
     var totalSeances = 0;
-    for (final selection in await gestion.listerPlannings()) {
-      final planning = await gestion.lirePlanning(selection);
+    for (var index = 0; index < selections.length; index++) {
+      final selection = selections[index];
+      final planning = plannings[index];
       final total = planning.values.fold<int>(
         0,
         (total, seances) => total + seances.length,
@@ -609,10 +663,16 @@ class _OngletFilieres extends StatefulWidget {
   State<_OngletFilieres> createState() => _OngletFilieresState();
 }
 
-class _OngletFilieresState extends State<_OngletFilieres> {
+class _OngletFilieresState extends State<_OngletFilieres>
+    with AutomaticKeepAliveClientMixin<_OngletFilieres> {
   PlanningCatalogue? _catalogue;
   Selection? _source;
   Selection? _cible;
+  TabController? _tabController;
+  int? _dernierOnglet;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -627,7 +687,34 @@ class _OngletFilieresState extends State<_OngletFilieres> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DefaultTabController.of(context);
+    if (identical(controller, _tabController)) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController = controller;
+    _dernierOnglet = controller.index;
+    controller.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final index = _tabController?.index;
+    if (index == null) return;
+    if (index == 1 && _dernierOnglet != 1 && _catalogue != null) {
+      _recharger();
+    }
+    _dernierOnglet = index;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final catalogue = _catalogue;
     if (catalogue == null) {
       return const Center(child: CircularProgressIndicator());
@@ -1032,18 +1119,25 @@ class _OngletFilieresState extends State<_OngletFilieres> {
   }
 }
 
-/// Onglet Séances : sélecteurs de scope, liste par jour, modifier / changer
-/// de salle / annuler-rétablir / supprimer, collisions en temps réel.
+/// Onglet Séances : sélecteurs de scope, liste par jour, ajout et gestion des
+/// séances, collisions en temps réel.
 class _OngletSeances extends StatefulWidget {
   @override
   State<_OngletSeances> createState() => _OngletSeancesState();
 }
 
-class _OngletSeancesState extends State<_OngletSeances> {
+class _OngletSeancesState extends State<_OngletSeances>
+    with AutomaticKeepAliveClientMixin<_OngletSeances> {
   PlanningCatalogue? _catalogue;
   Selection? _scope;
   PlanningParJour? _planning;
   List<Collision>? _collisions;
+  TabController? _tabController;
+  int? _dernierOnglet;
+  int _generationChargement = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -1051,46 +1145,90 @@ class _OngletSeancesState extends State<_OngletSeances> {
     _recharger();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DefaultTabController.of(context);
+    if (identical(controller, _tabController)) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController = controller;
+    _dernierOnglet = controller.index;
+    controller.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final index = _tabController?.index;
+    if (index == null) return;
+    if (index == 2 && _dernierOnglet != 2 && _planning != null) {
+      _recharger();
+    }
+    _dernierOnglet = index;
+  }
+
   Future<void> _recharger() async {
+    final generation = ++_generationChargement;
     final gestion = context.read<GestionAcademique>();
     final planningEtudiant = context.read<PlanningProvider>();
     final catalogue = await gestion.lireCatalogue();
+    if (!mounted || generation != _generationChargement) return;
     _catalogue = catalogue;
-    // Le scope affiché par défaut est celui de l'étudiant courant.
-    if (_scope == null ||
-        !catalogue.containsKey(_scope!.filiere) ||
-        !catalogue[_scope!.filiere]!.containsKey(_scope!.semestre)) {
-      final etudiant = planningEtudiant.selection;
-      if (etudiant != null &&
-          catalogue.containsKey(etudiant.filiere) &&
-          catalogue[etudiant.filiere]!.containsKey(etudiant.semestre)) {
-        _scope = etudiant;
-      } else {
-        final filieres = catalogue.keys.toList()..sort();
-        if (filieres.isEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _scope = null;
-            _planning = {};
-            _collisions = [];
-          });
-          return;
-        }
-        final filiere = filieres.first;
+    Selection? selectionDisponible(Selection? selection) {
+      if (selection == null) return null;
+      final groupes = catalogue[selection.filiere]?[selection.semestre];
+      if (groupes == null || groupes.isEmpty) return null;
+      return Selection(
+        filiere: selection.filiere,
+        semestre: selection.semestre,
+        groupe: groupes.contains(selection.groupe)
+            ? selection.groupe
+            : groupes.first,
+      );
+    }
+
+    // Keep the current scope when possible, but recover if a group was removed.
+    _scope =
+        selectionDisponible(_scope) ??
+        selectionDisponible(planningEtudiant.selection);
+    if (_scope == null) {
+      final filieres = catalogue.keys.toList()..sort();
+      for (final filiere in filieres) {
         final semestres = catalogue[filiere]!.keys.toList()..sort();
-        final groupes = catalogue[filiere]![semestres.first] ?? const [];
-        _scope = Selection(
-          filiere: filiere,
-          semestre: semestres.first,
-          groupe: groupes.isNotEmpty ? groupes.first : '',
-        );
+        for (final semestre in semestres) {
+          final groupes = catalogue[filiere]![semestre] ?? const [];
+          if (groupes.isEmpty) continue;
+          _scope = Selection(
+            filiere: filiere,
+            semestre: semestre,
+            groupe: groupes.first,
+          );
+          break;
+        }
+        if (_scope != null) break;
+      }
+      if (_scope == null) {
+        if (!mounted) return;
+        setState(() {
+          _planning = {};
+          _collisions = [];
+        });
+        return;
       }
     }
     final plannings = <String, PlanningParJour>{};
-    for (final selection in await gestion.listerPlannings()) {
-      plannings[selection.cle] = await gestion.lirePlanning(selection);
+    final selections = await gestion.listerPlannings();
+    final planningsCharges = await Future.wait(
+      selections.map(gestion.lirePlanning),
+    );
+    if (!mounted || generation != _generationChargement) return;
+    for (var index = 0; index < selections.length; index++) {
+      plannings[selections[index].cle] = planningsCharges[index];
     }
-    if (!mounted) return;
     setState(() {
       _planning = plannings[_scope!.cle] ?? {};
       _collisions = detecterCollisions(plannings);
@@ -1099,6 +1237,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final catalogue = _catalogue;
     final planning = _planning;
     if (catalogue == null || planning == null) {
@@ -1110,7 +1249,18 @@ class _OngletSeancesState extends State<_OngletSeances> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_scope != null) _selecteursScope(context, catalogue),
+        if (_scope != null) ...[
+          _selecteursScope(context, catalogue),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _ajouterSeance(context, gestion),
+              icon: const Icon(Icons.add),
+              label: Text(t(context, 'Ajouter une séance')),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         if (_collisions != null && _collisions!.isNotEmpty)
           Padding(
@@ -1389,6 +1539,25 @@ class _OngletSeancesState extends State<_OngletSeances> {
     );
   }
 
+  Future<void> _ajouterSeance(
+    BuildContext context,
+    GestionAcademique gestion,
+  ) async {
+    final scope = _scope;
+    if (scope == null) return;
+    final resultat = await Navigator.of(context).push<MapEntry<int, Seance>>(
+      MaterialPageRoute(builder: (_) => AjouterSeanceScreen(selection: scope)),
+    );
+    if (resultat == null || !context.mounted) return;
+    await _appliquerAjout(
+      context,
+      gestion,
+      scope: scope,
+      jour: resultat.key,
+      nouvelle: resultat.value,
+    );
+  }
+
   Future<void> _modifierSeance(
     BuildContext context,
     int jour,
@@ -1410,6 +1579,40 @@ class _OngletSeancesState extends State<_OngletSeances> {
       nouveauJour: resultat.key,
       nouvelle: resultat.value,
     );
+  }
+
+  Future<void> _appliquerAjout(
+    BuildContext context,
+    GestionAcademique gestion, {
+    required Selection scope,
+    required int jour,
+    required Seance nouvelle,
+  }) async {
+    final messager = ScaffoldMessenger.of(context);
+    final ancien = _planning;
+    if (ancien == null) return;
+    try {
+      final planning = Map<int, List<Seance>>.of(ancien);
+      final occupant = seanceEnConflit([...?planning[jour]], nouvelle.horaire);
+      if (occupant != null) throw ConflitHoraire(occupant);
+      planning[jour] = [...?planning[jour], nouvelle];
+      await _ecrireEtSignaler(
+        context,
+        gestion,
+        scope,
+        ancien,
+        planning,
+        action: 'Ajout séance',
+        cible: '${nouvelle.matiere} · ${scope.groupe}',
+      );
+      await _recharger();
+    } on ConflitHoraire catch (erreur) {
+      messager.showSnackBar(
+        SnackBar(content: Text('Conflit : ${erreur.occupant.matiere}')),
+      );
+    } catch (erreur) {
+      messager.showSnackBar(SnackBar(content: Text('$erreur')));
+    }
   }
 
   Future<void> _changerSalle(
@@ -1613,8 +1816,14 @@ class _OngletLocaux extends StatefulWidget {
   State<_OngletLocaux> createState() => _OngletLocauxState();
 }
 
-class _OngletLocauxState extends State<_OngletLocaux> {
+class _OngletLocauxState extends State<_OngletLocaux>
+    with AutomaticKeepAliveClientMixin<_OngletLocaux> {
   List<LocalSalle>? _locaux;
+  TabController? _tabController;
+  int? _dernierOnglet;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -1629,7 +1838,32 @@ class _OngletLocauxState extends State<_OngletLocaux> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DefaultTabController.of(context);
+    if (identical(controller, _tabController)) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController = controller;
+    _dernierOnglet = controller.index;
+    controller.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final index = _tabController?.index;
+    if (index == null) return;
+    if (index == 3 && _dernierOnglet != 3 && _locaux != null) _recharger();
+    _dernierOnglet = index;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final locaux = _locaux;
     if (locaux == null) {
       return const Center(child: CircularProgressIndicator());
@@ -1796,12 +2030,16 @@ class _OngletSysteme extends StatefulWidget {
   State<_OngletSysteme> createState() => _OngletSystemeState();
 }
 
-class _OngletSystemeState extends State<_OngletSysteme> {
+class _OngletSystemeState extends State<_OngletSysteme>
+    with AutomaticKeepAliveClientMixin<_OngletSysteme> {
   final _titreAnnonce = TextEditingController();
   final _texteAnnonce = TextEditingController();
   final _ancienCode = TextEditingController();
   final _nouveauCode = TextEditingController();
   final _sauvegarde = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
@@ -1815,6 +2053,7 @@ class _OngletSystemeState extends State<_OngletSysteme> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final couleurs = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(16),

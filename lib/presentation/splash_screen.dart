@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) =>
-      UmpSplashAnimation(onDone: _openInitialScreen);
+      FsoSplashAnimation(onDone: _openInitialScreen);
 }
 
 class _DestinationInitiale extends StatelessWidget {

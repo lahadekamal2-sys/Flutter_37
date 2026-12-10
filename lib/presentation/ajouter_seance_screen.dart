@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/entities/seance.dart';
+import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import 'langues.dart';
 
 class AjouterSeanceScreen extends StatefulWidget {
-  const AjouterSeanceScreen({super.key, this.seanceInitiale});
+  const AjouterSeanceScreen({super.key, this.seanceInitiale, this.selection});
 
   final MapEntry<int, Seance>? seanceInitiale;
+  final Selection? selection;
 
   @override
   State<AjouterSeanceScreen> createState() => _AjouterSeanceScreenState();
@@ -70,9 +72,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
     final nouvelleSalle = _salleController.text.trim();
     final seance = Seance(
       id: ancienne?.id,
-      filiere: ancienne?.filiere ?? '',
-      semestre: ancienne?.semestre ?? '',
-      groupe: ancienne?.groupe ?? '',
+      filiere: ancienne?.filiere ?? widget.selection?.filiere ?? '',
+      semestre: ancienne?.semestre ?? widget.selection?.semestre ?? '',
+      groupe: ancienne?.groupe ?? widget.selection?.groupe ?? '',
       jour: _jourIndex,
       date: ancienne?.date,
       type: _type,
@@ -88,7 +90,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
 
   String? _champObligatoire(String? valeur) {
     if (valeur == null || valeur.trim().isEmpty) {
-      return 'Ce champ est obligatoire';
+      return t(context, 'Ce champ est obligatoire');
     }
     return null;
   }
@@ -99,8 +101,8 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
       appBar: AppBar(
         title: Text(
           widget.seanceInitiale == null
-              ? 'Ajouter une séance'
-              : 'Modifier une séance',
+              ? t(context, 'Ajouter une séance')
+              : t(context, 'Modifier une séance'),
         ),
       ),
       body: Form(
@@ -110,12 +112,12 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
           children: [
             DropdownButtonFormField<int>(
               initialValue: _jourIndex,
-              decoration: const InputDecoration(labelText: 'Jour'),
+              decoration: InputDecoration(labelText: t(context, 'Jour')),
               items: List.generate(
                 joursSemaine.length,
                 (index) => DropdownMenuItem(
                   value: index,
-                  child: Text(joursSemaine[index]),
+                  child: Text(t(context, joursSemaine[index])),
                 ),
               ),
               onChanged: (value) {
@@ -125,12 +127,14 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Type de séance'),
+              decoration: InputDecoration(
+                labelText: t(context, 'Type de séance'),
+              ),
               items: _types.entries
                   .map(
                     (type) => DropdownMenuItem(
                       value: type.key,
-                      child: Text(type.value),
+                      child: Text(t(context, type.value)),
                     ),
                   )
                   .toList(),
@@ -141,19 +145,19 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
             const SizedBox(height: 12),
             _champTexte(
               controller: _matiereController,
-              label: 'Matière',
+              label: t(context, 'Matière'),
               validator: _champObligatoire,
             ),
             const SizedBox(height: 12),
             _champTexte(
               controller: _enseignantController,
-              label: 'Enseignant',
+              label: t(context, 'Enseignant'),
               validator: _champObligatoire,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _horaire,
-              decoration: const InputDecoration(labelText: 'Horaire'),
+              decoration: InputDecoration(labelText: t(context, 'Horaire')),
               items: _horaires
                   .map(
                     (creneau) => DropdownMenuItem(
@@ -169,7 +173,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
             const SizedBox(height: 12),
             _champTexte(
               controller: _salleController,
-              label: 'Salle',
+              label: t(context, 'Salle'),
               validator: _champObligatoire,
             ),
             CheckboxListTile(
@@ -191,8 +195,8 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
               onPressed: _enregistrer,
               child: Text(
                 widget.seanceInitiale == null
-                    ? 'Enregistrer'
-                    : 'Enregistrer les modifications',
+                    ? t(context, 'Enregistrer')
+                    : t(context, 'Enregistrer les modifications'),
               ),
             ),
           ],

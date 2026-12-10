@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:table_calendar/table_calendar.dart';
 
 import 'package:emploi_du_temps/app_composition.dart';
 import 'package:emploi_du_temps/data/admin_code.dart';
@@ -28,6 +29,7 @@ import 'package:emploi_du_temps/presentation/providers/planning_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/rappels_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/reglages_provider.dart';
 import 'package:emploi_du_temps/presentation/selection_screen.dart';
+import 'package:emploi_du_temps/presentation/splash_screen.dart';
 import 'package:emploi_du_temps/presentation/ump_splash_animation.dart';
 import 'package:emploi_du_temps/presentation/widgets/fso_logo_mark.dart';
 import 'package:provider/provider.dart';
@@ -165,11 +167,13 @@ class MonApp extends StatelessWidget {
     this.source,
     required this.stockage,
     required this.notifications,
+    this.afficherSplash = false,
   });
 
   final SourcePlanning? source;
   final StockageMemoire stockage;
   final ServiceNotifications notifications;
+  final bool afficherSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +210,9 @@ class MonApp extends StatelessWidget {
           localizationsDelegates: deleguesLocalisation(),
           builder: (context, enfant) =>
               envelopperLangue(context, enfant, reglages.langue),
-          home: reglages.profilMemorise && reglages.selection != null
+          home: afficherSplash
+              ? const SplashScreen()
+              : reglages.profilMemorise && reglages.selection != null
               ? const FsoShell()
               : const SelectionScreen(),
         ),
@@ -220,6 +226,7 @@ Widget _app({
   StockageMemoire? stockage,
   NotificationsEspion? notifications,
   SourcePlanning? source,
+  bool afficherSplash = false,
 }) {
   final memoire = stockage ?? StockageMemoire();
   memoire.catalogueInitial = {
@@ -233,6 +240,7 @@ Widget _app({
     source: source,
     stockage: memoire,
     notifications: notifications ?? NotificationsEspion(),
+    afficherSplash: afficherSplash,
   );
 }
 
@@ -337,7 +345,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(UmpSplashAnimation), findsOneWidget);
+    expect(find.byType(FsoSplashAnimation), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 2000));
     await tester.pump();
 
@@ -556,6 +564,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.text("Section Aujourd'hui"), findsNothing);
     expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
     expect(find.text('Planning'), findsOneWidget);
@@ -573,6 +582,13 @@ void main() {
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
 
+    final calendrier = tester.widget<TableCalendar<Seance>>(
+      find.byType(TableCalendar<Seance>),
+    );
+    final anneeCourante = DateTime.now().year;
+    expect(calendrier.firstDay, DateTime.utc(anneeCourante - 5, 1, 1));
+    expect(calendrier.lastDay, DateTime.utc(anneeCourante + 5, 12, 31));
+    expect(tester.takeException(), isNull);
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(find.textContaining('Données locales'), findsNothing);
     expect(find.textContaining('aucune modification'), findsNothing);
@@ -679,6 +695,21 @@ void main() {
     expect(find.text('Contacter le support'), findsOneWidget);
     expect(find.text('Donner un avis'), findsOneWidget);
     expect(find.textContaining('Recharger'), findsNothing);
+
+    await tester.tap(find.text('Confidentialité & données'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Stockage 100% local'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Donner un avis'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('La langue bascule l\'interface et persiste', (
@@ -783,6 +814,23 @@ void main() {
     );
   });
 
+  testWidgets('Le splash ouvre le planning si le profil est mémorisé', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'selection':
+          '{"filiere":"GI — Génie informatique","semestre":"S3","groupe":"G3"}',
+      'profilMemorise': true,
+    });
+
+    await tester.pumpWidget(_app(afficherSplash: true));
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FsoShell), findsOneWidget);
+    expect(find.byType(SelectionScreen), findsNothing);
+  });
+
   testWidgets('Un profil mémorisé invalide demande une nouvelle sélection', (
     WidgetTester tester,
   ) async {
@@ -796,6 +844,43 @@ void main() {
 
     expect(find.text('CONTINUER'), findsOneWidget);
     expect(find.byTooltip('Rechercher une séance'), findsNothing);
+  });
+
+  testWidgets('Le profil est mémorisé uniquement si l’option est cochée', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const preferences = SharedPreferencesRepository();
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.text('Mémoriser mon profil'), findsOneWidget);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isFalse,
+    );
+
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+    expect((await preferences.chargerReglages()).profilMemorise, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.text('CONTINUER'), findsOneWidget);
+
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+    expect((await preferences.chargerReglages()).profilMemorise, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.text('CONTINUER'), findsNothing);
+    expect(find.text('Bienvenue'), findsOneWidget);
   });
 
   testWidgets('La console admin se configure puis se verrouille', (
@@ -847,6 +932,189 @@ void main() {
     await tester.tap(find.text('Aperçu'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Modification séance'), findsOneWidget);
+  });
+
+  testWidgets('L’admin peut ajouter une séance au groupe actif', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final stockage = StockageMemoire();
+    await tester.pumpWidget(_app(stockage: stockage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+
+    final shellContext = tester.element(find.byType(FsoShell));
+    final planningProvider = Provider.of<PlanningProvider>(
+      shellContext,
+      listen: false,
+    );
+    final scope = planningProvider.selection!;
+    final planningInitial = planningProvider.seances;
+    int? jourLibre;
+    String? horaireLibre;
+    for (
+      var jour = 0;
+      jour < joursSemaine.length && horaireLibre == null;
+      jour++
+    ) {
+      for (final horaire in creneauxProposes) {
+        if (seanceEnConflit(planningInitial[jour] ?? const [], horaire) ==
+            null) {
+          jourLibre = jour;
+          horaireLibre = horaire;
+          break;
+        }
+      }
+    }
+    expect(horaireLibre, isNotNull);
+
+    await _ouvrirConsoleDepuisShell(tester, stockage);
+    await tester.tap(find.text('Séances').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter une séance').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(joursSemaine[jourLibre!]).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(formaterHoraire(horaireLibre!)).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Séance ajoutée par test',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Enseignant test');
+    await tester.enterText(find.byType(TextFormField).at(2), 'Salle test');
+    await tester.tap(find.text('Enregistrer').last);
+    await tester.pumpAndSettle();
+
+    final planningEnregistre = stockage.donnees[scope.cle]!;
+    final seanceAjoutee = planningEnregistre.values
+        .expand((seances) => seances)
+        .singleWhere((seance) => seance.matiere == 'Séance ajoutée par test');
+    expect(seanceAjoutee.groupe, scope.groupe);
+    expect(seanceAjoutee.filiere, scope.filiere);
+    expect(seanceAjoutee.semestre, scope.semestre);
+    expect(seanceAjoutee.horaire, horaireLibre);
+  });
+
+  testWidgets('L’admin refuse une nouvelle séance en conflit', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final stockage = StockageMemoire();
+    await tester.pumpWidget(_app(stockage: stockage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+
+    final shellContext = tester.element(find.byType(FsoShell));
+    final planningProvider = Provider.of<PlanningProvider>(
+      shellContext,
+      listen: false,
+    );
+    final scope = planningProvider.selection!;
+    final seanceExistante = planningProvider.seances.entries
+        .expand(
+          (journee) => [
+            for (final seance in journee.value)
+              if (creneauxProposes.contains(seance.horaire))
+                MapEntry(journee.key, seance),
+          ],
+        )
+        .first;
+
+    await _ouvrirConsoleDepuisShell(tester, stockage);
+    await tester.tap(find.text('Séances').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter une séance').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(joursSemaine[seanceExistante.key]).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text(formaterHoraire(seanceExistante.value.horaire)).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Séance en conflit test',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Enseignant test');
+    await tester.enterText(find.byType(TextFormField).at(2), 'Salle test');
+    await tester.tap(find.text('Enregistrer').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Conflit : ${seanceExistante.value.matiere}'),
+      findsOneWidget,
+    );
+    expect(
+      stockage.donnees[scope.cle]!.values
+          .expand((seances) => seances)
+          .any((seance) => seance.matiere == 'Séance en conflit test'),
+      isFalse,
+    );
+  });
+
+  testWidgets('L’onglet Séances récupère un groupe supprimé', (
+    WidgetTester tester,
+  ) async {
+    final filiere = DonneesExemplePlanning.filieresEtGroupes.entries.firstWhere(
+      (entry) => entry.value.values.any((groupes) => groupes.length > 1),
+    );
+    final semestre = filiere.value.entries.firstWhere(
+      (entry) => entry.value.length > 1,
+    );
+    final groupes = List<String>.of(semestre.value);
+    final selection = Selection(
+      filiere: filiere.key,
+      semestre: semestre.key,
+      groupe: groupes.first,
+    );
+    SharedPreferences.setMockInitialValues({
+      'selection': jsonEncode({
+        'filiere': selection.filiere,
+        'semestre': selection.semestre,
+        'groupe': selection.groupe,
+      }),
+      'profilMemorise': true,
+    });
+    final stockage = StockageMemoire();
+    await tester.pumpWidget(_app(stockage: stockage));
+    await tester.pumpAndSettle();
+    await _ouvrirConsoleDepuisShell(tester, stockage);
+    await tester.tap(find.text('Séances').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filières').first);
+    await tester.pumpAndSettle();
+
+    stockage.catalogueInitial[filiere.key]![semestre.key]!.remove(
+      groupes.first,
+    );
+    final groupeAttendu =
+        stockage.catalogueInitial[filiere.key]![semestre.key]!.first;
+
+    await tester.tap(find.text('Séances').last);
+    await tester.pumpAndSettle();
+    final selecteurGroupe = tester.widget<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>).last,
+    );
+    expect(selecteurGroupe.initialValue, groupeAttendu);
   });
 
   testWidgets('Une séance annulée génère une alerte visible', (
