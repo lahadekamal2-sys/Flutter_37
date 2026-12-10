@@ -264,19 +264,12 @@ class _AccueilScreenState extends State<AccueilScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                t(context, "Section Aujourd'hui"),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            TextButton(
-              onPressed: widget.onVoirSemaine,
-              child: Text(t(context, 'Voir la semaine')),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: widget.onVoirSemaine,
+            child: Text(t(context, 'Voir la semaine')),
+          ),
         ),
         const SizedBox(height: 8),
         if (seancesDuJour.isEmpty)
