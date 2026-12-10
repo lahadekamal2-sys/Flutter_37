@@ -121,7 +121,7 @@ class _FsoSplashAnimationState extends State<FsoSplashAnimation>
             scale: echelle,
             child: CustomPaint(
               key: const ValueKey('splash-graduation-cap'),
-              size: const Size.square(128),
+              size: const Size.square(144),
               painter: _GraduationCapPainter(clair: clair),
             ),
           ),

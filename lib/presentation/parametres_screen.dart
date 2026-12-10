@@ -438,7 +438,6 @@ class ParametresScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                '${t(context, 'Stockage 100% local')} — SQLite. '
                 'Aucun serveur, aucun compte, aucun suivi : toutes les '
                 'données (planning, rappels, alertes, réglages) restent sur '
                 'votre appareil et ne quittent jamais votre téléphone.',
@@ -484,8 +483,6 @@ class ParametresScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      isDismissible: false,
-      enableDrag: false,
       builder: (context) => StatefulBuilder(
         builder: (context, modifier) => SafeArea(
           child: Padding(

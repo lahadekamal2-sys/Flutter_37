@@ -38,7 +38,7 @@ void main() {
 
     final chapeau = find.byKey(const ValueKey('splash-graduation-cap'));
     final peinture = tester.widget<CustomPaint>(chapeau);
-    expect(peinture.size, const Size.square(128));
+    expect(peinture.size, const Size.square(144));
     final debut = tester.getCenter(chapeau);
 
     await tester.pump(const Duration(milliseconds: 350));

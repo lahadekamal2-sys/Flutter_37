@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:table_calendar/table_calendar.dart';
 
 import 'package:emploi_du_temps/app_composition.dart';
 import 'package:emploi_du_temps/data/admin_code.dart';
@@ -28,6 +29,7 @@ import 'package:emploi_du_temps/presentation/providers/planning_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/rappels_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/reglages_provider.dart';
 import 'package:emploi_du_temps/presentation/selection_screen.dart';
+import 'package:emploi_du_temps/presentation/splash_screen.dart';
 import 'package:emploi_du_temps/presentation/ump_splash_animation.dart';
 import 'package:emploi_du_temps/presentation/widgets/fso_logo_mark.dart';
 import 'package:provider/provider.dart';
@@ -165,11 +167,13 @@ class MonApp extends StatelessWidget {
     this.source,
     required this.stockage,
     required this.notifications,
+    this.afficherSplash = false,
   });
 
   final SourcePlanning? source;
   final StockageMemoire stockage;
   final ServiceNotifications notifications;
+  final bool afficherSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +210,9 @@ class MonApp extends StatelessWidget {
           localizationsDelegates: deleguesLocalisation(),
           builder: (context, enfant) =>
               envelopperLangue(context, enfant, reglages.langue),
-          home: reglages.profilMemorise && reglages.selection != null
+          home: afficherSplash
+              ? const SplashScreen()
+              : reglages.profilMemorise && reglages.selection != null
               ? const FsoShell()
               : const SelectionScreen(),
         ),
@@ -220,6 +226,7 @@ Widget _app({
   StockageMemoire? stockage,
   NotificationsEspion? notifications,
   SourcePlanning? source,
+  bool afficherSplash = false,
 }) {
   final memoire = stockage ?? StockageMemoire();
   memoire.catalogueInitial = {
@@ -233,6 +240,7 @@ Widget _app({
     source: source,
     stockage: memoire,
     notifications: notifications ?? NotificationsEspion(),
+    afficherSplash: afficherSplash,
   );
 }
 
@@ -573,6 +581,13 @@ void main() {
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
 
+    final calendrier = tester.widget<TableCalendar<Seance>>(
+      find.byType(TableCalendar<Seance>),
+    );
+    final anneeCourante = DateTime.now().year;
+    expect(calendrier.firstDay, DateTime.utc(anneeCourante - 5, 1, 1));
+    expect(calendrier.lastDay, DateTime.utc(anneeCourante + 5, 12, 31));
+    expect(tester.takeException(), isNull);
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(find.textContaining('Données locales'), findsNothing);
     expect(find.textContaining('aucune modification'), findsNothing);
@@ -679,6 +694,21 @@ void main() {
     expect(find.text('Contacter le support'), findsOneWidget);
     expect(find.text('Donner un avis'), findsOneWidget);
     expect(find.textContaining('Recharger'), findsNothing);
+
+    await tester.tap(find.text('Confidentialité & données'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Stockage 100% local'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Donner un avis'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('La langue bascule l\'interface et persiste', (
@@ -781,6 +811,23 @@ void main() {
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
       ThemeMode.system,
     );
+  });
+
+  testWidgets('Le splash ouvre le planning si le profil est mémorisé', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'selection':
+          '{"filiere":"GI — Génie informatique","semestre":"S3","groupe":"G3"}',
+      'profilMemorise': true,
+    });
+
+    await tester.pumpWidget(_app(afficherSplash: true));
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FsoShell), findsOneWidget);
+    expect(find.byType(SelectionScreen), findsNothing);
   });
 
   testWidgets('Un profil mémorisé invalide demande une nouvelle sélection', (

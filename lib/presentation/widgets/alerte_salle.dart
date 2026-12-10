@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/seance.dart';
+import '../langues.dart';
 
 /// Alerte visuelle : ancienne salle barrée, puis nouvelle salle.
 class AlerteSalle extends StatelessWidget {
@@ -13,8 +14,8 @@ class AlerteSalle extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       label:
-          'Salle modifiée : ${seance.ancienneSalle} remplacée par '
-          '${seance.salle}',
+          '${t(context, 'Salle modifiée :')} ${seance.ancienneSalle} '
+          '${t(context, 'remplacée par')} ${seance.salle}',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -35,7 +36,7 @@ class AlerteSalle extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: 'SALLE MODIFIÉE  '),
+                    TextSpan(text: '${t(context, 'SALLE MODIFIÉE')}  '),
                     TextSpan(
                       text: seance.ancienneSalle,
                       style: const TextStyle(

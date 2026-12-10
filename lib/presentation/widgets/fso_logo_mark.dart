@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../langues.dart';
+
 /// Blason de la faculté en avatar circulaire — fiche §2 (FsoLogoMark) :
 /// fond blanc, bordure fine, aucune répétition décorative.
 class FsoLogoMark extends StatelessWidget {
@@ -23,7 +25,7 @@ class FsoLogoMark extends StatelessWidget {
         child: Image.asset(
           'assets/splash/logo-fso.jpg',
           fit: BoxFit.cover,
-          semanticLabel: 'Logo de la Faculté des Sciences d’Oujda',
+          semanticLabel: t(context, 'Logo de la Faculté des Sciences d’Oujda'),
         ),
       ),
     );
