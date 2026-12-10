@@ -26,7 +26,6 @@ class PlanningProvider extends ChangeNotifier {
   Selection? _selection;
   PlanningParJour _seances = {};
   bool _chargement = false;
-  bool _horsLigne = false;
   Object? _erreur;
   DateTime? _derniereSynchronisation;
   int _demande = 0;
@@ -36,9 +35,6 @@ class PlanningProvider extends ChangeNotifier {
   bool get chargement => _chargement;
   Object? get erreur => _erreur;
   DateTime? get derniereSynchronisation => _derniereSynchronisation;
-  bool get horsLigne => _horsLigne;
-  bool get actualisationAutomatiqueDisponible =>
-      _depot.actualisationAutomatiqueDisponible;
 
   int get totalSeances =>
       _seances.values.fold(0, (total, liste) => total + liste.length);
@@ -63,7 +59,6 @@ class PlanningProvider extends ChangeNotifier {
     _selection = selection;
     if (!memeSelection) {
       _seances = {};
-      _horsLigne = false;
       _derniereSynchronisation = null;
     }
     _chargement = true;
@@ -73,11 +68,9 @@ class PlanningProvider extends ChangeNotifier {
       final planning = await _depot.charger(selection);
       if (demande != _demande) return;
       _seances = planning;
-      _horsLigne = _depot.derniereLectureHorsLigne;
     } catch (error) {
       if (demande != _demande) return;
       _erreur = error;
-      _horsLigne = _depot.derniereLectureHorsLigne;
     }
     if (demande != _demande) return;
     try {
@@ -157,17 +150,9 @@ class PlanningProvider extends ChangeNotifier {
     changement(brouillon);
     final resultat = copierPlanning(brouillon);
     // On enregistre d'abord : en cas d'échec, l'écran ne change pas.
-    try {
-      await _depot.enregistrer(selection, resultat);
-    } on PlanningVersionConflict {
-      if (selection == _selection) await charger(selection);
-      rethrow;
-    }
+    await _depot.enregistrer(selection, resultat);
     if (selection != _selection) return;
     _seances = resultat;
     notifyListeners();
-    if (_depot.actualisationAutomatiqueDisponible) {
-      await charger(selection);
-    }
   }
 }
