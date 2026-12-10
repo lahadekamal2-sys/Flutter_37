@@ -564,6 +564,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.text("Section Aujourd'hui"), findsNothing);
     expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
     expect(find.text('Planning'), findsOneWidget);
