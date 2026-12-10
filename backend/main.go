@@ -14,7 +14,7 @@ import (
 
 func main() {
 	adminCode := strings.TrimSpace(os.Getenv("ADMIN_CODE"))
-	if len(adminCode) < 16 {
+	if adminCode != "" && len(adminCode) < 16 {
 		log.Fatal("ADMIN_CODE must contain at least 16 characters")
 	}
 	ctx := context.Background()
@@ -23,8 +23,14 @@ func main() {
 		log.Fatalf("configure SQLite cache: %v", err)
 	}
 	defer store.Close()
-	if err := seedSQLiteStore(store); err != nil {
-		log.Fatalf("load initial schedule data: %v", err)
+	api, err := NewAPIWithStateStore(
+		NewScheduleService(store),
+		os.Getenv("CORS_ALLOWED_ORIGINS"),
+		adminCode,
+		store,
+	)
+	if err != nil {
+		log.Fatalf("configure application state and admin access: %v", err)
 	}
 
 	port := strings.TrimSpace(os.Getenv("PORT"))
@@ -32,12 +38,8 @@ func main() {
 		port = "8080"
 	}
 	server := &http.Server{
-		Addr: ":" + port,
-		Handler: NewAPI(
-			NewScheduleService(nil, store),
-			os.Getenv("CORS_ALLOWED_ORIGINS"),
-			adminCode,
-		).Handler(),
+		Addr:              ":" + port,
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

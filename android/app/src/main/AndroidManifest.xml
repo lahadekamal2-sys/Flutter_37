@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Rappels à l'heure exacte : usage prévu pour une application d'agenda. -->
@@ -7,7 +8,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32"/>
     <application
-        android:label="emploi_du_temps"
+        android:label="Emploi du temps FSO"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 )
@@ -38,8 +39,20 @@ func TestSQLiteStoreReplacesOneGroupAndKeepsSaturday(t *testing.T) {
 			Enseignant: "Prof", Horaire: "10:00 - 11:30", Salle: "C",
 		},
 	}
-	if err := store.ReplaceSelection("IA", "S5", "G1", updated); err != nil {
+	version, err := store.ReplaceSelection("IA", "S5", "G1", updated, 1)
+	if err != nil {
 		t.Fatalf("ReplaceSelection returned an error: %v", err)
+	}
+	if version != 2 {
+		t.Fatalf("expected updated group version 2, got %d", version)
+	}
+	if actual, err := store.ReplaceSelection("IA", "S5", "G1", updated, 1); err == nil {
+		t.Fatalf("expected stale update conflict, got version %d", actual)
+	} else {
+		var conflict *ScheduleVersionConflictError
+		if !errors.As(err, &conflict) || conflict.CurrentVersion != 2 {
+			t.Fatalf("expected version conflict at 2, got %v", err)
+		}
 	}
 	sessions, err := store.Sessions()
 	if err != nil {
@@ -62,6 +75,7 @@ func TestSQLiteStoreMigratesExistingWeekdayConstraint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open legacy database: %v", err)
 	}
+
 	_, err = db.Exec(`
 		CREATE TABLE schedule_sessions (
 			id INTEGER PRIMARY KEY,
@@ -104,5 +118,82 @@ func TestSQLiteStoreMigratesExistingWeekdayConstraint(t *testing.T) {
 		},
 	}); err != nil {
 		t.Fatalf("migrated store rejected Saturday: %v", err)
+	}
+}
+
+func TestScheduleVersionPersistsAcrossDatabaseReopen(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "version.sqlite")
+	store, err := OpenSQLiteStore(databasePath)
+	if err != nil {
+		t.Fatalf("OpenSQLiteStore returned an error: %v", err)
+	}
+	if err := store.ReplaceSessions([]Session{{
+		ID: 1, Filiere: "IA", Semestre: "S5", Groupe: "G1",
+		Jour: 0, Type: "CM", Matiere: "Math", Enseignant: "Prof",
+		Horaire: "08:00 - 10:00", Salle: "A",
+	}}); err != nil {
+		t.Fatalf("ReplaceSessions returned an error: %v", err)
+	}
+	if _, err := store.ReplaceSelection(
+		"IA",
+		"S5",
+		"G1",
+		[]Session{{
+			ID: 1, Jour: 0, Type: "CM", Matiere: "Math",
+			Enseignant: "Prof", Horaire: "08:00 - 10:00", Salle: "B",
+		}},
+		1,
+	); err != nil {
+		t.Fatalf("ReplaceSelection returned an error: %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("close SQLite store: %v", err)
+	}
+
+	reopened, err := OpenSQLiteStore(databasePath)
+	if err != nil {
+		t.Fatalf("reopen SQLite store: %v", err)
+	}
+	defer reopened.Close()
+	version, err := reopened.SelectionVersion("IA", "S5", "G1")
+	if err != nil {
+		t.Fatalf("SelectionVersion returned an error: %v", err)
+	}
+	if version != 2 {
+		t.Fatalf("expected persisted version 2, got %d", version)
+	}
+}
+
+func TestSQLiteStoreMigratesExistingFrontendStateRevision(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "legacy-state.sqlite")
+	db, err := sql.Open("sqlite", databasePath)
+	if err != nil {
+		t.Fatalf("open legacy database: %v", err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE frontend_app_state (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			payload TEXT NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		INSERT INTO frontend_app_state (id, payload) VALUES (1, '{}');
+	`); err != nil {
+		t.Fatalf("create legacy frontend state schema: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close legacy database: %v", err)
+	}
+
+	store, err := OpenSQLiteStore(databasePath)
+	if err != nil {
+		t.Fatalf("OpenSQLiteStore did not migrate frontend state: %v", err)
+	}
+	defer store.Close()
+	_, revision, found, err := store.LoadFrontendStateRevision()
+	if err != nil || !found {
+		t.Fatalf("expected migrated state, found=%v err=%v", found, err)
+	}
+	if revision != 1 {
+		t.Fatalf("expected migrated revision 1, got %d", revision)
 	}
 }

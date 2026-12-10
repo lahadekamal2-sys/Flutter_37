@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -45,9 +47,27 @@ func OpenSQLiteStore(databasePath string) (*SQLiteStore, error) {
 		);
 		CREATE INDEX IF NOT EXISTS schedule_filter_idx
 			ON schedule_sessions (filiere, semestre, groupe, jour);
+		CREATE TABLE IF NOT EXISTS schedule_versions (
+			filiere TEXT NOT NULL,
+			semestre TEXT NOT NULL,
+			groupe TEXT NOT NULL,
+			version INTEGER NOT NULL CHECK (version >= 1),
+			PRIMARY KEY (filiere, semestre, groupe)
+		);
 		CREATE TABLE IF NOT EXISTS cache_metadata (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS frontend_app_state (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			payload TEXT NOT NULL,
+			revision INTEGER NOT NULL DEFAULT 1,
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		CREATE TABLE IF NOT EXISTS admin_credentials (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			salt BLOB NOT NULL,
+			hash BLOB NOT NULL
 		);
 	`); err != nil {
 		db.Close()
@@ -57,7 +77,63 @@ func OpenSQLiteStore(databasePath string) (*SQLiteStore, error) {
 		db.Close()
 		return nil, err
 	}
-	return &SQLiteStore{db: db}, nil
+	if err := migrateFrontendStateRevision(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	store := &SQLiteStore{db: db}
+	if err := store.initializeScheduleVersions(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+func migrateFrontendStateRevision(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(frontend_app_state)`)
+	if err != nil {
+		return fmt.Errorf("inspect frontend application state schema: %w", err)
+	}
+	defer rows.Close()
+	hasRevision := false
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, dataType string
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return fmt.Errorf("read frontend application state schema: %w", err)
+		}
+		if name == "revision" {
+			hasRevision = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate frontend application state schema: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close frontend application state schema rows: %w", err)
+	}
+	if hasRevision {
+		return nil
+	}
+	if _, err := db.Exec(`
+		ALTER TABLE frontend_app_state
+		ADD COLUMN revision INTEGER NOT NULL DEFAULT 1
+	`); err != nil {
+		return fmt.Errorf("add frontend application state revision: %w", err)
+	}
+	return nil
+}
+
+func (store *SQLiteStore) initializeScheduleVersions() error {
+	_, err := store.db.Exec(`
+		INSERT OR IGNORE INTO schedule_versions (filiere, semestre, groupe, version)
+		SELECT DISTINCT filiere, semestre, groupe, 1 FROM schedule_sessions
+	`)
+	if err != nil {
+		return fmt.Errorf("initialize schedule versions: %w", err)
+	}
+	return nil
 }
 
 func migrateSaturdayConstraint(db *sql.DB) error {
@@ -129,6 +205,159 @@ func (store *SQLiteStore) Close() error {
 	return store.db.Close()
 }
 
+func (store *SQLiteStore) LoadFrontendState() ([]byte, bool, error) {
+	payload, _, found, err := store.LoadFrontendStateRevision()
+	return payload, found, err
+}
+
+func (store *SQLiteStore) LoadFrontendStateRevision() ([]byte, int, bool, error) {
+	var payload string
+	var revision int
+	err := store.db.QueryRow(
+		`SELECT payload, revision FROM frontend_app_state WHERE id = 1`,
+	).Scan(&payload, &revision)
+	if err == sql.ErrNoRows {
+		return nil, 0, false, nil
+	}
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("load frontend application state: %w", err)
+	}
+	return []byte(payload), revision, true, nil
+}
+
+func (store *SQLiteStore) SaveFrontendState(payload []byte) error {
+	if len(payload) > frontendStateLimit {
+		return fmt.Errorf("frontend application state exceeds the size limit")
+	}
+	if !json.Valid(payload) {
+		return fmt.Errorf("frontend application state is not valid JSON")
+	}
+	_, err := store.db.Exec(`
+		INSERT INTO frontend_app_state (id, payload, revision, updated_at)
+		VALUES (1, ?, 1, datetime('now'))
+		ON CONFLICT(id) DO UPDATE SET
+			payload = excluded.payload,
+			revision = frontend_app_state.revision + 1,
+			updated_at = excluded.updated_at
+	`, string(payload))
+	if err != nil {
+		return fmt.Errorf("save frontend application state: %w", err)
+	}
+	return nil
+}
+
+func (store *SQLiteStore) SaveFrontendStateAtRevision(
+	payload []byte,
+	expectedRevision int,
+) (int, error) {
+	if len(payload) > frontendStateLimit {
+		return 0, fmt.Errorf("frontend application state exceeds the size limit")
+	}
+	if !json.Valid(payload) {
+		return 0, fmt.Errorf("frontend application state is not valid JSON")
+	}
+	if expectedRevision < 0 {
+		return 0, fmt.Errorf("frontend application state revision must not be negative")
+	}
+
+	tx, err := store.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("begin frontend state update: %w", err)
+	}
+	defer tx.Rollback()
+
+	if expectedRevision == 0 {
+		result, err := tx.Exec(`
+			INSERT INTO frontend_app_state (id, payload, revision, updated_at)
+			VALUES (1, ?, 1, datetime('now'))
+			ON CONFLICT(id) DO NOTHING
+		`, string(payload))
+		if err != nil {
+			return 0, fmt.Errorf("create frontend application state: %w", err)
+		}
+		inserted, err := result.RowsAffected()
+		if err != nil {
+			return 0, fmt.Errorf("check frontend application state creation: %w", err)
+		}
+		if inserted != 1 {
+			var currentRevision int
+			if err := tx.QueryRow(
+				`SELECT revision FROM frontend_app_state WHERE id = 1`,
+			).Scan(&currentRevision); err != nil {
+				return 0, fmt.Errorf("read frontend application state revision: %w", err)
+			}
+			return currentRevision, &FrontendStateRevisionConflictError{
+				CurrentRevision: currentRevision,
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return 0, fmt.Errorf("commit frontend application state: %w", err)
+		}
+		return 1, nil
+	}
+
+	result, err := tx.Exec(`
+		UPDATE frontend_app_state
+		SET payload = ?, revision = revision + 1, updated_at = datetime('now')
+		WHERE id = 1 AND revision = ?
+	`, string(payload), expectedRevision)
+	if err != nil {
+		return 0, fmt.Errorf("update frontend application state: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("check frontend application state update: %w", err)
+	}
+	if updated != 1 {
+		var currentRevision int
+		if err := tx.QueryRow(
+			`SELECT revision FROM frontend_app_state WHERE id = 1`,
+		).Scan(&currentRevision); err != nil {
+			if err == sql.ErrNoRows {
+				currentRevision = 0
+			} else {
+				return 0, fmt.Errorf("read frontend application state revision: %w", err)
+			}
+		}
+		return currentRevision, &FrontendStateRevisionConflictError{
+			CurrentRevision: currentRevision,
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit frontend application state: %w", err)
+	}
+	return expectedRevision + 1, nil
+}
+
+func (store *SQLiteStore) LoadAdminCredential() ([]byte, []byte, bool, error) {
+	var salt, hash []byte
+	err := store.db.QueryRow(
+		`SELECT salt, hash FROM admin_credentials WHERE id = 1`,
+	).Scan(&salt, &hash)
+	if err == sql.ErrNoRows {
+		return nil, nil, false, nil
+	}
+	if err != nil {
+		return nil, nil, false, fmt.Errorf("load admin credential: %w", err)
+	}
+	return salt, hash, true, nil
+}
+
+func (store *SQLiteStore) SaveAdminCredential(salt, hash []byte) error {
+	if len(salt) != 16 || len(hash) != sha256.Size {
+		return fmt.Errorf("invalid admin credential hash")
+	}
+	_, err := store.db.Exec(`
+		INSERT INTO admin_credentials (id, salt, hash)
+		VALUES (1, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash
+	`, salt, hash)
+	if err != nil {
+		return fmt.Errorf("save admin credential: %w", err)
+	}
+	return nil
+}
+
 func (store *SQLiteStore) ReplaceSessions(sessions []Session) error {
 	tx, err := store.db.Begin()
 	if err != nil {
@@ -159,6 +388,12 @@ func (store *SQLiteStore) ReplaceSessions(sessions []Session) error {
 		}
 	}
 	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO schedule_versions (filiere, semestre, groupe, version)
+		SELECT DISTINCT filiere, semestre, groupe, 1 FROM schedule_sessions
+	`); err != nil {
+		return fmt.Errorf("initialize SQLite schedule versions: %w", err)
+	}
+	if _, err := tx.Exec(`
 		INSERT INTO cache_metadata (key, value)
 		VALUES ('synced_at', datetime('now'))
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value
@@ -171,43 +406,48 @@ func (store *SQLiteStore) ReplaceSessions(sessions []Session) error {
 	return nil
 }
 
-func (store *SQLiteStore) SeedSessions(sessions []Session) error {
-	var count int
-	if err := store.db.QueryRow(`SELECT COUNT(*) FROM schedule_sessions`).Scan(&count); err != nil {
-		return fmt.Errorf("check SQLite seed state: %w", err)
-	}
-	if count > 0 {
-		return nil
-	}
-	if len(sessions) == 0 {
-		return fmt.Errorf("initial schedule dataset is empty")
-	}
-	if err := store.ReplaceSessions(sessions); err != nil {
-		return fmt.Errorf("seed SQLite schedule: %w", err)
-	}
-	return nil
-}
-
 func (store *SQLiteStore) ReplaceSelection(
 	filiere, semestre, groupe string,
 	sessions []Session,
-) error {
+	expectedVersion int,
+) (int, error) {
 	if filiere == "" || semestre == "" || groupe == "" {
-		return fmt.Errorf("filiere, semestre and groupe are required")
+		return 0, fmt.Errorf("filiere, semestre and groupe are required")
 	}
 	if len(sessions) == 0 {
-		return fmt.Errorf("a group must keep at least one schedule session")
+		return 0, fmt.Errorf("a group must keep at least one schedule session")
+	}
+	if expectedVersion < 1 {
+		return 0, fmt.Errorf("version must be at least 1")
 	}
 
 	tx, err := store.db.Begin()
 	if err != nil {
-		return fmt.Errorf("begin SQLite schedule update: %w", err)
+		return 0, fmt.Errorf("begin SQLite schedule update: %w", err)
 	}
 	defer tx.Rollback()
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO schedule_versions (filiere, semestre, groupe, version)
+		VALUES (?, ?, ?, 1)
+	`, filiere, semestre, groupe); err != nil {
+		return 0, fmt.Errorf("initialize group schedule version: %w", err)
+	}
+	var currentVersion int
+	if err := tx.QueryRow(`
+		SELECT version FROM schedule_versions
+		WHERE filiere = ? AND semestre = ? AND groupe = ?
+	`, filiere, semestre, groupe).Scan(&currentVersion); err != nil {
+		return 0, fmt.Errorf("read group schedule version: %w", err)
+	}
+	if currentVersion != expectedVersion {
+		return currentVersion, &ScheduleVersionConflictError{
+			CurrentVersion: currentVersion,
+		}
+	}
 
 	var maxID int
 	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM schedule_sessions`).Scan(&maxID); err != nil {
-		return fmt.Errorf("read next schedule ID: %w", err)
+		return 0, fmt.Errorf("read next schedule ID: %w", err)
 	}
 	seenIDs := make(map[int]struct{}, len(sessions))
 	for index := range sessions {
@@ -216,14 +456,14 @@ func (store *SQLiteStore) ReplaceSelection(
 		session.Semestre = semestre
 		session.Groupe = groupe
 		if err := validateSession(*session); err != nil {
-			return fmt.Errorf("session %d: %w", index+1, err)
+			return 0, fmt.Errorf("session %d: %w", index+1, err)
 		}
 		if session.ID == 0 {
 			maxID++
 			session.ID = maxID
 		} else {
 			if _, duplicate := seenIDs[session.ID]; duplicate {
-				return fmt.Errorf("duplicate session ID %d", session.ID)
+				return 0, fmt.Errorf("duplicate session ID %d", session.ID)
 			}
 			var ownerFiliere, ownerSemestre, ownerGroupe string
 			err := tx.QueryRow(
@@ -231,10 +471,10 @@ func (store *SQLiteStore) ReplaceSelection(
 				session.ID,
 			).Scan(&ownerFiliere, &ownerSemestre, &ownerGroupe)
 			if err != nil && err != sql.ErrNoRows {
-				return fmt.Errorf("check session ID %d: %w", session.ID, err)
+				return 0, fmt.Errorf("check session ID %d: %w", session.ID, err)
 			}
 			if err == nil && (ownerFiliere != filiere || ownerSemestre != semestre || ownerGroupe != groupe) {
-				return fmt.Errorf("session ID %d belongs to another group", session.ID)
+				return 0, fmt.Errorf("session ID %d belongs to another group", session.ID)
 			}
 			if session.ID > maxID {
 				maxID = session.ID
@@ -247,7 +487,7 @@ func (store *SQLiteStore) ReplaceSelection(
 		`DELETE FROM schedule_sessions WHERE filiere = ? AND semestre = ? AND groupe = ?`,
 		filiere, semestre, groupe,
 	); err != nil {
-		return fmt.Errorf("replace old group schedule: %w", err)
+		return 0, fmt.Errorf("replace old group schedule: %w", err)
 	}
 	statement, err := tx.Prepare(`
 		INSERT INTO schedule_sessions (
@@ -256,7 +496,7 @@ func (store *SQLiteStore) ReplaceSelection(
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
-		return fmt.Errorf("prepare SQLite schedule update: %w", err)
+		return 0, fmt.Errorf("prepare SQLite schedule update: %w", err)
 	}
 	defer statement.Close()
 	for _, session := range sessions {
@@ -265,7 +505,30 @@ func (store *SQLiteStore) ReplaceSelection(
 			session.Jour, session.Type, session.Matiere, session.Enseignant,
 			session.Horaire, session.Salle, session.AncienneSalle, session.Date,
 		); err != nil {
-			return fmt.Errorf("save session %d: %w", session.ID, err)
+			return 0, fmt.Errorf("save session %d: %w", session.ID, err)
+		}
+	}
+	result, err := tx.Exec(`
+		UPDATE schedule_versions SET version = version + 1
+		WHERE filiere = ? AND semestre = ? AND groupe = ? AND version = ?
+	`, filiere, semestre, groupe, expectedVersion)
+	if err != nil {
+		return 0, fmt.Errorf("advance group schedule version: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("check group schedule version update: %w", err)
+	}
+	if updated != 1 {
+		var actualVersion int
+		if err := tx.QueryRow(`
+			SELECT version FROM schedule_versions
+			WHERE filiere = ? AND semestre = ? AND groupe = ?
+		`, filiere, semestre, groupe).Scan(&actualVersion); err != nil {
+			return 0, fmt.Errorf("read conflicting group schedule version: %w", err)
+		}
+		return actualVersion, &ScheduleVersionConflictError{
+			CurrentVersion: actualVersion,
 		}
 	}
 	if _, err := tx.Exec(`
@@ -273,12 +536,29 @@ func (store *SQLiteStore) ReplaceSelection(
 		VALUES ('synced_at', datetime('now'))
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value
 	`); err != nil {
-		return fmt.Errorf("update SQLite schedule timestamp: %w", err)
+		return 0, fmt.Errorf("update SQLite schedule timestamp: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit SQLite schedule update: %w", err)
+		return 0, fmt.Errorf("commit SQLite schedule update: %w", err)
 	}
-	return nil
+	return expectedVersion + 1, nil
+}
+
+func (store *SQLiteStore) SelectionVersion(
+	filiere, semestre, groupe string,
+) (int, error) {
+	var version int
+	err := store.db.QueryRow(`
+		SELECT version FROM schedule_versions
+		WHERE filiere = ? AND semestre = ? AND groupe = ?
+	`, filiere, semestre, groupe).Scan(&version)
+	if err == sql.ErrNoRows {
+		return 1, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read group schedule version: %w", err)
+	}
+	return version, nil
 }
 
 func (store *SQLiteStore) Sessions() ([]Session, error) {

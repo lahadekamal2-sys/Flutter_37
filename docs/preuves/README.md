@@ -1,26 +1,31 @@
 # Preuves de validation
 
-Dernière vérification : **2 décembre 2026**. Les journaux et captures présents
-sont conservés dans ce dossier.
+Dernière preuve matérielle archivée : **2 décembre 2026**. Vérification du
+code local : **4 décembre 2026**. Les captures matérielles décrivent un état
+historique; les modifications récentes doivent être revalidées sur appareil.
 
-Le rapport scolaire de **9 pages** sera transmis séparément à l’enseignant.
-Les champs de couverture et la déclaration IA restent à compléter par l’équipe.
+Le rapport scolaire final de **9 pages** est disponible dans ce dossier :
+[`rapport-projet.pdf`](./rapport-projet.pdf). Sa source modifiable est
+[`rapport-projet.html`](./rapport-projet.html). Les champs de couverture sont
+complétés; l’équipe doit confirmer si d’autres outils d’IA ont été utilisés
+avant de transmettre le PDF.
 
 ## Résultats
 
 | Vérification | Résultat |
 | --- | --- |
 | Flutter 3.50.1 / Dart 3.14.0 | Versions archivées dans `preuves/versions-terminal.txt` |
-| `flutter test --reporter expanded` | **33 tests réussis**, code de sortie 0 |
-| `flutter analyze` | Code de sortie 1 : 15 diagnostics d'information sur l'API Material dépréciée, aucune erreur de code signalée |
-| `go test ./...` dans `backend/` | Réussi, code de sortie 0 |
-| `go vet ./...` dans `backend/` | Réussi, code de sortie 0 |
-| Intégration admin sur le téléphone A059 (Android 17 / API 37) | Réussie |
-| Intégration notifications sur le téléphone A059 | Réussie après ajustement du test, sans effacer l'historique |
+| `flutter test` | **56 tests réussis** le 4 décembre 2026, code de sortie 0 |
+| `flutter analyze` | Aucun problème signalé le 4 décembre 2026 |
+| `go test ./...` dans `backend/` | Réussi le 4 décembre 2026, code de sortie 0 |
+| `go vet ./...` dans `backend/` | Réussi le 4 décembre 2026, code de sortie 0 |
+| Build APK Android debug | Réussi le 4 décembre 2026 |
+| Intégration admin sur le téléphone A059 (Android 17 / API 37) | Réussie sur l'ancien parcours local uniquement; à refaire avec le backend |
+| Intégrations sur appareil | Preuves archivées historiques; à refaire après les changements |
 
 ## Journaux de terminal
 
-- [`flutter-test-terminal.txt`](./flutter-test-terminal.txt) : détail des 33 tests Flutter.
+- [`flutter-test-terminal.txt`](./flutter-test-terminal.txt) : journal historique des 33 tests Flutter; le résultat courant de 56 tests n'est pas encore archivé.
 - [`telephone-admin-terminal.txt`](./telephone-admin-terminal.txt) : parcours admin automatisé sur le téléphone.
 - [`telephone-notifications-terminal.txt`](./telephone-notifications-terminal.txt) : essai final des notifications sur le téléphone.
 - [`versions-terminal.txt`](./versions-terminal.txt) : versions Flutter, Dart et Go.
@@ -37,19 +42,18 @@ pas présentés ici comme des journaux consultables.
 - `07-admin-code.png` : écran de demande du code, champ vide.
 - `10-tests-passes-capture-fournie.png` : ancienne capture de terminal fournie précédemment; le journal Flutter courant est `flutter-test-terminal.txt`.
 
-Aucune capture du panneau de notifications Android n'a été archivée. Le test
-sur appareil vérifie l'envoi immédiat par le plugin et le résultat dans
-l'application; le journal d'intégration est la preuve de ce parcours.
+Les anciens tests d’intégration ont réussi sur un téléphone Android A059
+(API 37). Les modifications récentes n'ont pas encore été retestées sur
+appareil.
 
 ## Limites avant publication
 
 Ces résultats valident une bêta locale, pas une version de production. Les
 données doivent encore être validées par la faculté, le backend de production
 HTTPS doit être configuré et testé, et l'application Android doit recevoir
-son identifiant et sa signature de publication définitifs. Le code admin
-injecté par `.env` est réservé au développement et ne doit pas être utilisé
-dans une version publiée.
+son identifiant et sa signature de publication définitifs. L'administration Flutter ne contient plus de code admin local; le test
+historique d'accès admin ne constitue pas une preuve d'authentification
+backend.
 
-Le fichier `.env`, les valeurs secrètes, le chemin du profil Windows et le
-numéro de série du téléphone sont volontairement exclus ou masqués dans ce
-dossier.
+Les valeurs secrètes, le chemin du profil Windows et le numéro de série du
+téléphone sont volontairement exclus ou masqués dans ce dossier.
