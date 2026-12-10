@@ -13,7 +13,6 @@ import 'data/catalogue_stockage.dart';
 import 'data/planning_initial_provisoire.dart';
 import 'data/notifications_locales.dart';
 import 'data/planning_persistant_repository.dart';
-import 'data/polices/chargeur_polices.dart';
 import 'data/shared_preferences_repository.dart';
 import 'data/stockage_planning.dart';
 import 'data/stockage_planning_preferences.dart';
@@ -22,9 +21,6 @@ import 'data/stockage_planning_sqflite.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Polices de la fiche technique (Manrope + IBM Plex Sans Arabic)
-  // embarquées en base64 : aucune dépendance réseau.
-  await chargerPolicesEmbarquees();
   await initializeDateFormatting('fr_FR');
   tzdata.initializeTimeZones();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

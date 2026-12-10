@@ -1,59 +1,75 @@
-# Emploi du temps — FSO
+# Emploi du temps — FSO Oujda
 
 Application mobile Flutter **100 % hors ligne** pour consulter et gérer les
-emplois du temps de la Faculté des Sciences d’Oujda. Aucun serveur distant :
-les données sont embarquées puis stockées localement sur l’appareil.
+emplois du temps de la Faculté des Sciences d'Oujda (Université Mohammed
+Ier). Aucun serveur distant, aucune permission réseau : les données sont
+embarquées puis stockées localement sur l'appareil (SQLite).
 
-## Architecture en couches
-
-- `lib/domain/` : entités (`Seance`, `Selection`, `Alerte`), règles métier
-  (détection de changement de salle, conflits d’horaires) et contrats
-  (`repositories.dart`).
-- `lib/data/` : implémentations concrètes — `StockagePlanningSqflite`
-  (SQLite), `StockagePlanningPreferences` (web/desktop), catalogue,
-  notifications locales et `planning_initial_provisoire.dart` (données de
-  départ embarquées, provisoires et à remplacer par les données officielles).
-- `lib/presentation/` : écrans, widgets et gestion d’état avec `Provider`.
-
-Le paquet `provider` notifie l’UI lors d’un changement de filière, de thème
-ou de salle sans reconstruire toute l’application.
-
-## Fonctionnement hors ligne (offline-first)
-
-1. Au premier lancement, les données initiales de
-   `planning_initial_provisoire.dart` sont écrites dans la base SQLite
-   locale si celle-ci est vide.
-2. Toutes les lectures et écritures (consultation, modifications admin,
-   changements de salle) passent par le stockage local.
-3. La bannière du planning affiche la date de dernière mise à jour locale.
+Implémentée conformément à la **Fiche Technique Complète** — voir
+[`docs/fiche_technique.md`](docs/fiche_technique.md) — après un audit
+d'incohérences documenté dans
+[`docs/diagnostic.md`](docs/diagnostic.md).
 
 ## Fonctionnalités
 
-- Sélection filière → semestre → groupe au premier lancement.
-- Calendrier hebdomadaire interactif (`table_calendar`) et grille horaire.
-- Notifications locales programmées 15 minutes avant la séance
-  (`flutter_local_notifications`, permission Android 13+
-  `POST_NOTIFICATIONS`, reprogrammation après redémarrage).
-- Indicateur visuel (bordure rouge + alerte) pour les salles modifiées.
-- Mode administrateur local protégé par un code fourni à la compilation.
-- Thème clair/sombre/automatique et animations de splash.
+- **Splash UMP** animé 1650 ms (mortier universitaire en `CustomPaint`,
+  cascade U M P, skippable d'un tap).
+- **Sélection** filière → semestre → groupe (tiroirs du bas à coches,
+  cascade de réinitialisation).
+- **Coquille `FsoShell`** responsive : barre basse fondue translucide
+  (< 860 px, flou 16, sans pilule) avec icône calendrier affichant le
+  numéro du jour réel ; barre latérale 246 px sur tablette/bureau.
+- **Aujourd'hui** : tuiles en direct (décompte « En cours · Reste X min »),
+  segment `[Tous | Cours | TD | TP]`, cloche de rappel rapide, carte
+  « Prochaine séance », bandeau rouge si salle modifiée.
+- **Planning** : modes Jour · Grille · Calendrier, recherche instantanée
+  normalisée (matière, enseignant, salle), marqueurs colorés par type,
+  **export `.ics`** (RFC 5545) + résumé copiable.
+- **Alertes typées** (changement de salle, annulation, rétablissement,
+  annonce) plafonnées à 50, filtres, « Voir la séance ».
+- **Rappels** programmés 4 semaines à l'avance, délais 5/10/15/30 min,
+  identifiants **FNV-1a**, clé **sans salle** (un changement de salle garde
+  le rappel), suspension automatique des séances annulées.
+- **Détail** avec bâtiment & capacité et **plan du campus** (`CustomPainter`).
+- **Console d'administration cachée** (appui long sur le blason) :
+  code local **SHA-256 salé**, blocage progressif, verrouillage auto 5 min,
+  5 onglets (Aperçu, Filières & Clonage, Séances, Locaux, Système),
+  détection de collisions en temps réel, journal d'audit, sauvegarde JSON
+  complète.
+- **Trilingue** français / English / العربية avec RTL automatique.
+- Thème clair / sombre / automatique (palette exacte de la fiche).
+- Notifications locales (`flutter_local_notifications`, permission Android
+  13+ `POST_NOTIFICATIONS`, reprogrammation après redémarrage).
+
+## Architecture en couches
+
+- `lib/domain/` : entités (`Seance`, `Selection`, `Alerte`, `LocalSalle`),
+  règles métier pures (horaires, statuts en direct, collisions, export
+  `.ics`, rappels) et contrats (`repositories.dart`).
+- `lib/data/` : implémentations — SQLite v5 (`StockagePlanningSqflite` :
+  plannings, séances, synchronisations, catalogue, locaux, journal), repli
+  SharedPreferences (bureau/web), verrou administrateur (`admin_code.dart`),
+  dépôt d'administration (`admin_repository.dart`), notifications locales,
+  seed de démonstration.
+- `lib/presentation/` : écrans (8), `FsoShell`, design system
+  (`app_theme.dart`), langues (`langues.dart`), widgets partagés et
+  gestion d'état avec `provider`.
+
+## Polices (fiche §1)
+
+`Manrope` + `IBM Plex Sans Arabic` sont référencées partout ; le repli
+système est automatique tant que les TTF ne sont pas embarqués.
+Procédure d'embarquement (2 minutes) : [`docs/polices.md`](docs/polices.md).
 
 ## Développement
 
 ```sh
 flutter pub get
-flutter analyze
-flutter test
-```
-
-Pour lancer l’app avec un code administrateur :
-
-```sh
-flutter run --dart-define=ADMIN_CODE=mon-code
-```
-
-Générer l’APK Android :
-
-```sh
+flutter analyze   # 0 erreur
+flutter test      # 74 tests
 flutter build apk --release
 ```
+
+La console d'administration s'ouvre par un **appui long sur le blason**
+(écran de sélection ou profil) : le code est configuré localement à la
+première ouverture — rien à passer à la compilation.
