@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as legacy_material show Material;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -455,12 +453,9 @@ class _PlanningScreenState extends State<PlanningScreen>
           color: colors.surface,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            // ignore: deprecated_member_use
-            child: MaterialUiCompatibilityBridge(
-              // table_calendar still uses InkWell from package:flutter/material.dart.
-              child: legacy_material.Material(
-                color: Colors.transparent,
-                child: TableCalendar<Seance>(
+            child: Material(
+              color: Colors.transparent,
+              child: TableCalendar<Seance>(
                   firstDay: DateTime.utc(2020, 1, 1),
                   lastDay: DateTime.utc(2100, 12, 31),
                   focusedDay: _focusedDay,
@@ -530,7 +525,6 @@ class _PlanningScreenState extends State<PlanningScreen>
                     ),
                   ),
                 ),
-              ),
             ),
           ),
         ),
