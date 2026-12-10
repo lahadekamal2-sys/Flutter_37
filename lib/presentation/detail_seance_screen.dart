@@ -5,9 +5,15 @@ import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_rappels.dart';
+import 'app_theme.dart';
+import 'langues.dart';
+import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'widgets/alerte_salle.dart';
 
+/// Écran Détail d'une séance — fiche §4 écran 4 : bandeaux d'alerte
+/// conditionnels, en-tête séance, carte d'informations avec bâtiment &
+/// capacité, plan interactif du campus (CustomPainter), bouton rappel.
 class DetailSeanceScreen extends StatelessWidget {
   const DetailSeanceScreen({
     super.key,
@@ -22,61 +28,178 @@ class DetailSeanceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final couleurs = Theme.of(context).colorScheme;
+    final sombre = Theme.of(context).brightness == Brightness.dark;
     final rappels = context.watch<RappelsProvider>();
-    final rappelActif = rappels.estActif(selection, jour, seance);
+    final planning = context.watch<PlanningProvider>();
+    final selectionCourante = planning.selection ?? selection;
+    final rappelActif = rappels.estActif(
+      selectionCourante,
+      jour,
+      seance,
+    );
+    final accent = FsoPalette.couleurType(seance.type, sombre: sombre);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Détail de la séance')),
+      appBar: AppBar(
+        title: Text(t(context, 'Détail de la séance')),
+        actions: [
+          if (!seance.annulee)
+            TextButton.icon(
+              onPressed: () => _changerRappel(context, !rappelActif),
+              icon: Icon(
+                rappelActif
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_none,
+                size: 18,
+              ),
+              label: Text(
+                rappelActif
+                    ? t(context, 'Rappel actif')
+                    : t(context, 'Activer le rappel'),
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+        ],
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         children: [
+          // Bandeau d'alerte conditionnel : annulation d'abord, puis salle.
+          if (seance.annulee) ...[
+            _bandeauAlerte(
+              context,
+              couleur: FsoPalette.redAccent,
+              icone: Icons.block_rounded,
+              texte: t(context, 'Séance annulée'),
+            ),
+            const SizedBox(height: 12),
+          ] else if (salleModifiee(seance)) ...[
+            _bandeauAlerte(
+              context,
+              couleur: FsoPalette.redAccent,
+              icone: Icons.swap_horiz_rounded,
+              texte:
+                  '${t(context, 'Salle modifiée')} · '
+                  '${seance.ancienneSalle} → ${seance.salle}',
+            ),
+            const SizedBox(height: 12),
+          ],
+          // En-tête séance : tag, jour + horaire, module 22 px w800.
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outlineVariant),
+              color: couleurs.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: couleurs.outlineVariant),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ligneInfo(context, 'Matière (${seance.type})', seance.matiere),
-                Divider(color: colors.outlineVariant, height: 24),
-                _ligneInfo(context, 'Enseignant', seance.enseignant),
-                Divider(color: colors.outlineVariant, height: 24),
-                _ligneInfo(
-                  context,
-                  'Horaire',
-                  '${joursSemaine[jour]} · ${seance.horaire}',
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        seance.type,
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${joursSemaine[jour]} · ${seance.horaire}',
+                      style: TextStyle(
+                        color: couleurs.onSurfaceVariant,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: FsoTypographie.chiffresTabulaires,
+                      ),
+                    ),
+                  ],
                 ),
-                Divider(color: colors.outlineVariant, height: 24),
-                _ligneInfo(context, 'Salle', seance.salle),
-                if (salleModifiee(seance)) ...[
-                  const SizedBox(height: 8),
-                  AlerteSalle(seance: seance),
-                ],
-                Divider(color: colors.outlineVariant, height: 24),
-                _ligneInfo(
-                  context,
-                  'Filière · Semestre · Groupe',
-                  '${selection.filiere} · ${selection.semestre} · '
-                      '${selection.groupe}',
+                const SizedBox(height: 12),
+                Text(
+                  seance.matiere,
+                  style: TextStyle(
+                    fontFamily: FsoTypographie.famille,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                    color: seance.annulee ? couleurs.onSurfaceVariant : null,
+                    decoration: seance.annulee
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_none),
-            title: Text('Rappel ${rappels.rappelMinutes} min avant'),
-            value: rappelActif,
-            activeThumbColor: colors.primary,
-            onChanged: (valeur) => _changerRappel(context, valeur),
-            tileColor: colors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: colors.outlineVariant),
+          const SizedBox(height: 14),
+          // Carte d'informations : enseignant, salle compacte, bâtiment.
+          _carteInformations(context),
+          const SizedBox(height: 14),
+          // Plan interactif du campus FSO Oujda (CustomPainter).
+          _planCampus(context),
+          const SizedBox(height: 14),
+          if (!seance.annulee) ...[
+            SwitchListTile(
+              secondary: const Icon(Icons.notifications_none),
+              title: Text(
+                '${t(context, 'Rappel')} ${rappels.rappelMinutes} '
+                '${t(context, 'min avant')}',
+              ),
+              value: rappelActif,
+              activeThumbColor: couleurs.primary,
+              onChanged: (valeur) => _changerRappel(context, valeur),
+              tileColor: couleurs.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: couleurs.outlineVariant),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _bandeauAlerte(
+    BuildContext context, {
+    required Color couleur,
+    required IconData icone,
+    required String texte,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: couleur.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(icone, size: 18, color: couleur),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texte,
+              style: TextStyle(
+                color: couleur,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                fontFeatures: FsoTypographie.chiffresTabulaires,
+              ),
             ),
           ),
         ],
@@ -84,47 +207,270 @@ class DetailSeanceScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _changerRappel(BuildContext context, bool actif) async {
-    final messager = ScaffoldMessenger.of(context);
-    final rappels = context.read<RappelsProvider>();
-    var message = actif
-        ? 'Rappel programmé ${rappels.rappelMinutes} min avant, pour les '
-              '$semainesProgrammees prochaines semaines'
-        : 'Rappel désactivé';
-    try {
-      await rappels.basculer(
-        selection: selection,
-        jour: jour,
-        seance: seance,
-        actif: actif,
-      );
-    } on RappelImpossible catch (error) {
-      message = error.message;
-    } catch (error) {
-      message = 'Impossible de modifier le rappel : $error';
-    }
-    messager.showSnackBar(SnackBar(content: Text(message)));
+  Widget _carteInformations(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final local = LocalisationCampus.pourSalle(seance.salle);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: couleurs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: couleurs.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          _ligne(context, t(context, 'Enseignant'), seance.enseignant),
+          Divider(height: 22, color: couleurs.outlineVariant),
+          _ligne(context, t(context, 'Salle'), seance.salle),
+          Divider(height: 22, color: couleurs.outlineVariant),
+          _ligne(
+            context,
+            t(context, 'Bâtiment & capacité'),
+            '${local.batiment} · ${local.etage} · '
+            '${local.capacite} ${t(context, 'places')}',
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _ligneInfo(BuildContext context, String label, String valeur) {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
+  Widget _planCampus(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final local = LocalisationCampus.pourSalle(seance.salle);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: couleurs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: couleurs.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t(context, 'Plan du campus'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 190,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _PlanCampusPainter(
+                lignes: Theme.of(context).colorScheme.outlineVariant,
+                remplissage: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest,
+                selection: couleurs.primary,
+                texte: couleurs.onSurfaceVariant,
+                batiActif: local.bloc,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${local.batiment} — ${local.etage}',
+            style: TextStyle(
+              color: couleurs.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ligne(BuildContext context, String label, String valeur) {
+    final couleurs = Theme.of(context).colorScheme;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+        SizedBox(
+          width: 148,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: couleurs.onSurfaceVariant,
+              fontSize: 12.5,
+            ),
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          valeur,
-          style: TextStyle(
-            color: colors.onSurface,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Text(
+            valeur,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: couleurs.onSurface,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              fontFeatures: FsoTypographie.chiffresTabulaires,
+            ),
           ),
         ),
       ],
     );
   }
+
+  Future<void> _changerRappel(BuildContext context, bool actif) async {
+    final messager = ScaffoldMessenger.of(context);
+    final rappels = context.read<RappelsProvider>();
+    final planning = context.read<PlanningProvider>();
+    final selectionCourante = planning.selection ?? selection;
+    var message = actif
+        ? '${t(context, 'Rappel activé')} — ${rappels.rappelMinutes} '
+              '${t(context, 'min avant')}, $semainesProgrammees '
+              '${t(context, 'Semaine')}s'
+        : t(context, 'Rappel désactivé');
+    try {
+      await rappels.basculer(
+        selection: selectionCourante,
+        jour: jour,
+        seance: seance,
+        actif: actif,
+      );
+    } on RappelImpossible catch (erreur) {
+      message = erreur.message;
+    } catch (erreur) {
+      message = 'Rappel indisponible : $erreur';
+    }
+    messager.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Localisation schématique d'une salle sur le campus (bloc, étage,
+/// capacité) — fiche §4 écran 4, « Bâtiment & capacité ».
+class LocalisationCampus {
+  const LocalisationCampus({
+    required this.bloc,
+    required this.batiment,
+    required this.etage,
+    required this.capacite,
+  });
+
+  final int bloc;
+  final String batiment;
+  final String etage;
+  final int capacite;
+
+  static final _registre = <RegExp, LocalisationCampus>{
+    RegExp(r'amphi', caseSensitive: false): const LocalisationCampus(
+      bloc: 0,
+      batiment: 'Amphithéâtre',
+      etage: 'RDC',
+      capacite: 300,
+    ),
+    RegExp(r'labo|l[0-9]{1,2}', caseSensitive: false): const LocalisationCampus(
+      bloc: 3,
+      batiment: 'Laboratoires',
+      etage: '1er étage',
+      capacite: 30,
+    ),
+    RegExp(r'bloc\s*[a-e]|salle\s*[a-e]', caseSensitive: false):
+        const LocalisationCampus(
+          bloc: 2,
+          batiment: 'Bloc pédagogique',
+          etage: '1er étage',
+          capacite: 60,
+        ),
+  };
+
+  static const _defaut = LocalisationCampus(
+    bloc: 1,
+    batiment: 'Bloc central',
+    etage: 'RDC',
+    capacite: 40,
+  );
+
+  static LocalisationCampus pourSalle(String salle) {
+    for (final entree in _registre.entries) {
+      if (entree.key.hasMatch(salle)) return entree.value;
+    }
+    return _defaut;
+  }
+}
+
+/// Plan schématique du campus : blocs dessinés, salle de la séance mise en
+/// évidence en accent (CustomPainter, fiche §4 écran 4).
+class _PlanCampusPainter extends CustomPainter {
+  const _PlanCampusPainter({
+    required this.lignes,
+    required this.remplissage,
+    required this.selection,
+    required this.texte,
+    required this.batiActif,
+  });
+
+  final Color lignes;
+  final Color remplissage;
+  final Color selection;
+  final Color texte;
+  final int batiActif;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final peintreFond = Paint()..color = remplissage;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(14)),
+      Paint()..color = lignes.withValues(alpha: 0.25),
+    );
+
+    final blocs = [
+      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.12, rect.width * 0.42, rect.height * 0.30),
+      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.12, rect.width * 0.40, rect.height * 0.30),
+      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.52, rect.width * 0.42, rect.height * 0.34),
+      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.52, rect.width * 0.40, rect.height * 0.34),
+    ];
+    const noms = ['Bloc A', 'Bloc B', 'Labos', 'Bloc C'];
+
+    for (var index = 0; index < blocs.length; index++) {
+      final actif = index == batiActif;
+      final peintre = Paint()
+        ..color = actif ? selection.withValues(alpha: 0.16) : peintreFond.color
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(blocs[index], const Radius.circular(10)),
+        peintre,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(blocs[index], const Radius.circular(10)),
+        Paint()
+          ..color = actif ? selection : lignes
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = actif ? 2 : 1.2,
+      );
+      final peintreTexte = TextPainter(
+        text: TextSpan(
+          text: noms[index],
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
+            color: actif ? selection : texte,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      peintreTexte.paint(
+        canvas,
+        Offset(
+          blocs[index].center.dx - peintreTexte.width / 2,
+          blocs[index].center.dy - peintreTexte.height / 2,
+        ),
+      );
+    }
+
+    // Allée centrale.
+    canvas.drawLine(
+      Offset(rect.width * 0.5, rect.height * 0.08),
+      Offset(rect.width * 0.5, rect.height * 0.92),
+      Paint()
+        ..color = lignes.withValues(alpha: 0.5)
+        ..strokeWidth = 1.4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlanCampusPainter ancien) =>
+      ancien.batiActif != batiActif;
 }

@@ -1,11 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/entities/selection.dart';
+import 'admin_screen.dart';
 import 'app_theme.dart';
-import 'planning_screen.dart';
+import 'fso_shell.dart';
+import 'langues.dart';
 import 'providers/reglages_provider.dart';
-import 'widgets/badge_donnees_provisoires.dart';
+import 'widgets/fso_logo_mark.dart';
 
+/// Écran de sélection du parcours — fiche §4 écran 1 : fond blanc forcé,
+/// logo 88 px avec appui long vers la console d'administration cachée,
+/// bulle université, carte unifiée à sélecteurs en cascade, CTA CONTINUER.
 class SelectionScreen extends StatefulWidget {
   const SelectionScreen({super.key});
 
@@ -17,12 +23,8 @@ class _SelectionScreenState extends State<SelectionScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entryController;
   late final Animation<double> _headerEntry;
-  late final Animation<double> _filiereEntry;
-  late final Animation<double> _semestreEntry;
-  late final Animation<double> _groupeEntry;
-  late final Animation<double> _continueEntry;
-  bool _memoriserProfil = false;
-  bool _preferenceInitialisee = false;
+  late final Animation<double> _carteEntry;
+  late final Animation<double> _ctaEntry;
 
   @override
   void initState() {
@@ -31,22 +33,10 @@ class _SelectionScreenState extends State<SelectionScreen>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-    _headerEntry = _entry(0, 0.18);
-    _filiereEntry = _entry(0.18, 0.36);
-    _semestreEntry = _entry(0.36, 0.54);
-    _groupeEntry = _entry(0.54, 0.72);
-    _continueEntry = _entry(0.72, 0.9);
+    _headerEntry = _entry(0, 0.22);
+    _carteEntry = _entry(0.22, 0.55);
+    _ctaEntry = _entry(0.55, 0.85);
     _entryController.forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reglages = context.watch<ReglagesProvider>();
-    if (!_preferenceInitialisee && reglages.pret) {
-      _memoriserProfil = reglages.profilMemorise;
-      _preferenceInitialisee = true;
-    }
   }
 
   Animation<double> _entry(double start, double end) => CurvedAnimation(
@@ -65,20 +55,6 @@ class _SelectionScreenState extends State<SelectionScreen>
     );
   }
 
-  Widget _animateChoice(Widget child) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 240),
-    switchInCurve: Curves.easeOutCubic,
-    switchOutCurve: Curves.easeInCubic,
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
-        child: child,
-      ),
-    ),
-    child: child,
-  );
-
   @override
   void dispose() {
     _entryController.dispose();
@@ -88,7 +64,7 @@ class _SelectionScreenState extends State<SelectionScreen>
   Future<void> _continuer(BuildContext context) async {
     try {
       await context.read<ReglagesProvider>().validerSelection(
-        profilMemorise: _memoriserProfil,
+        profilMemorise: true,
       );
     } catch (error) {
       if (!context.mounted) return;
@@ -104,24 +80,38 @@ class _SelectionScreenState extends State<SelectionScreen>
       context,
       PageRouteBuilder<void>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            const PlanningScreen(),
+            const FsoShell(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
-        transitionDuration: const Duration(milliseconds: 200),
+        transitionDuration: AppMotion.page,
+      ),
+    );
+  }
+
+  void _ouvrirConsoleAdmin() {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const AdminScreen(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: AppMotion.page,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final reglages = context.watch<ReglagesProvider>();
 
     if (!reglages.pret) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
     if (reglages.erreur != null) {
       return Scaffold(
+        backgroundColor: Colors.white,
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -134,12 +124,12 @@ class _SelectionScreenState extends State<SelectionScreen>
                   Text(
                     '${reglages.erreur}',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.onSurfaceVariant),
+                    style: const TextStyle(color: FsoPalette.textMutedLight),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: reglages.charger,
-                    child: const Text('Réessayer'),
+                    child: Text(t(context, 'Réessayer')),
                   ),
                 ],
               ),
@@ -151,27 +141,25 @@ class _SelectionScreenState extends State<SelectionScreen>
     final selection = reglages.selection!;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxHeight < 680;
-            final hauteurContenu = constraints.maxHeight > 32
-                ? constraints.maxHeight - 32
-                : constraints.maxHeight;
+          builder: (context, contraintes) {
+            final compact = contraintes.maxHeight < 680;
             return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: compact ? 8 : 16,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: hauteurContenu),
+                constraints: BoxConstraints(
+                  minHeight: contraintes.maxHeight > 32
+                      ? contraintes.maxHeight - 32
+                      : contraintes.maxHeight,
+                ),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(maxWidth: 460),
                     child: Padding(
                       padding: EdgeInsets.all(compact ? 14 : 22),
                       child: Column(
-                        key: const ValueKey('selection-content'),
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _enter(
@@ -179,210 +167,68 @@ class _SelectionScreenState extends State<SelectionScreen>
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: compact ? 92 : 118,
-                                  height: compact ? 92 : 118,
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                      width: 2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: FsoPalette.textPrimaryLight
-                                            .withValues(alpha: 0.2),
-                                        blurRadius: 24,
-                                        offset: Offset(0, 8),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ClipOval(
-                                    child: Image.asset(
-                                      'assets/splash/logo-fso.jpg',
-                                      fit: BoxFit.cover,
-                                      semanticLabel: 'Logo de la Faculté des Sciences d’Oujda',
-                                    ),
-                                  ),
+                                // Appui long = console d'administration
+                                // cachée ; le simple tap ne déclenche rien.
+                                GestureDetector(
+                                  onLongPress: _ouvrirConsoleAdmin,
+                                  child: const FsoLogoMark(taille: 88),
                                 ),
-                                SizedBox(height: compact ? 14 : 24),
-                                const Text(
-                                  'UNIVERSITÉ MOHAMMED PREMIER',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: FsoPalette.textSecondaryLight,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Emploi du Temps',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: compact ? 24 : 27,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
+                                SizedBox(height: compact ? 14 : 20),
+                                _bulleUniversite(context),
+                                SizedBox(height: compact ? 12 : 20),
                                 Text(
                                   'Faculté des Sciences d’Oujda',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: colors.onSurfaceVariant,
+                                    color: FsoPalette.textSecondaryLight,
                                     fontSize: 14,
                                   ),
                                 ),
                                 SizedBox(height: compact ? 4 : 8),
                                 Text(
-                                  'Choisissez votre filière, votre semestre et votre groupe.',
+                                  t(
+                                    context,
+                                    'Choisissez votre filière, votre semestre et votre groupe.',
+                                  ),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: colors.onSurfaceVariant,
+                                    color: FsoPalette.textMutedLight,
                                     fontSize: 13,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                const BadgeDonneesProvisoires(),
                               ],
                             ),
                           ),
                           SizedBox(height: compact ? 14 : 22),
                           _enter(
-                            _filiereEntry,
-                            _animateChoice(
-                              DropdownButtonFormField<String>(
-                                key: ValueKey('filiere-${selection.filiere}'),
-                                initialValue: selection.filiere,
-                                isExpanded: true,
-                                dropdownColor: colors.surface,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 15,
-                                ),
-                                decoration: _decoration(context, 'Filière'),
-                                items: reglages.filieres
-                                    .map(
-                                      (filiere) => DropdownMenuItem(
-                                        value: filiere,
-                                        child: Text(
-                                          libelleFiliere(filiere),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (value) =>
-                                    reglages.choisir(filiere: value),
-                              ),
-                            ),
+                            _carteEntry,
+                            _carteSelecteurs(context, selection, reglages),
                           ),
-                          SizedBox(height: compact ? 8 : 14),
+                          SizedBox(height: compact ? 12 : 20),
                           _enter(
-                            _semestreEntry,
-                            _animateChoice(
-                              DropdownButtonFormField<String>(
-                                key: ValueKey(
-                                  'semestre-${selection.filiere}-${selection.semestre}',
-                                ),
-                                initialValue: selection.semestre,
-                                isExpanded: true,
-                                dropdownColor: colors.surface,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 15,
-                                ),
-                                decoration: _decoration(context, 'Semestre'),
-                                items: reglages.semestres
-                                    .map(
-                                      (semestre) => DropdownMenuItem(
-                                        value: semestre,
-                                        child: Text(semestre),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (value) =>
-                                    reglages.choisir(semestre: value),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: compact ? 8 : 14),
-                          _enter(
-                            _groupeEntry,
-                            _animateChoice(
-                              DropdownButtonFormField<String>(
-                                key: ValueKey('groupe-${selection.cle}'),
-                                initialValue: selection.groupe,
-                                isExpanded: true,
-                                dropdownColor: colors.surface,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 15,
-                                ),
-                                decoration: _decoration(context, 'Groupe'),
-                                items: reglages.groupes
-                                    .map(
-                                      (groupe) => DropdownMenuItem(
-                                        value: groupe,
-                                        child: Text(groupe),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (value) =>
-                                    reglages.choisir(groupe: value),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: compact ? 10 : 22),
-                          _enter(
-                            _continueEntry,
-                            Column(
-                              children: [
-                                CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
-                                  title: const Text(
-                                    'Mémoriser mon profil',
-                                    style: TextStyle(fontSize: 13),
-                                  ),
-                                  value: _memoriserProfil,
-                                  onChanged: (value) => setState(
-                                    () => _memoriserProfil = value ?? false,
+                            _ctaEntry,
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: FsoPalette.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 52,
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: colors.primary,
-                                      foregroundColor: colors.onPrimary,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    onPressed: () => _continuer(context),
-                                    child: const Text(
-                                      'CONTINUER',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.1,
-                                        fontSize: 14,
-                                      ),
-                                    ),
+                                onPressed: () => _continuer(context),
+                                child: Text(
+                                  t(context, 'CONTINUER'),
+                                  style: const TextStyle(
+                                    fontFamily: FsoTypographie.famille,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                    fontSize: 14,
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
@@ -398,26 +244,217 @@ class _SelectionScreenState extends State<SelectionScreen>
     );
   }
 
-  InputDecoration _decoration(BuildContext context, String label) {
-    final colors = Theme.of(context).colorScheme;
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: colors.onSurfaceVariant),
-      filled: true,
-      fillColor: colors.surface.withValues(alpha: 0.94),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: colors.outlineVariant),
+  /// Bulle blanche ajustée contenant uniquement « Université Mohammed Ier ».
+  Widget _bulleUniversite(BuildContext context) {
+    return Align(
+      child: IntrinsicWidth(
+        child: Container(
+          key: const ValueKey('university-name-bubble'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: FsoPalette.lightOutline),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: FsoPalette.ombreDouce(Brightness.light, blur: 8),
+          ),
+          child: Text(
+            t(context, 'Université Mohammed Ier'),
+            style: const TextStyle(
+              fontFamily: FsoTypographie.famille,
+              color: FsoPalette.textPrimaryLight,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: colors.primary, width: 1.5),
+    );
+  }
+
+  /// Carte unifiée : filière pleine largeur, semestre | groupe en deux
+  /// colonnes séparées par un filet vertical (fiche §4 écran 1).
+  Widget _carteSelecteurs(
+    BuildContext context,
+    Selection selection,
+    ReglagesProvider reglages,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: FsoPalette.lightOutline),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: FsoPalette.ombreDouce(Brightness.light),
+      ),
+      child: Column(
+        children: [
+          _ligneSelection(
+            context,
+            label: t(context, 'Filière'),
+            valeur: libelleFiliere(selection.filiere),
+            onTap: () => _tiroirChoix(
+              context,
+              titre: t(context, 'Filière'),
+              options: reglages.filieres,
+              selectionnee: selection.filiere,
+              libelle: (f) => libelleFiliere(f),
+              onChoisi: (f) => reglages.choisir(filiere: f),
+            ),
+          ),
+          const Divider(height: 1, color: FsoPalette.lightOutline),
+          Row(
+            children: [
+              Expanded(
+                child: _ligneSelection(
+                  context,
+                  label: t(context, 'Semestre'),
+                  valeur: selection.semestre,
+                  onTap: () => _tiroirChoix(
+                    context,
+                    titre: t(context, 'Semestre'),
+                    options: reglages.semestres,
+                    selectionnee: selection.semestre,
+                    libelle: (s) => s,
+                    onChoisi: (s) => reglages.choisir(semestre: s),
+                  ),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 64,
+                color: FsoPalette.lightOutline,
+              ),
+              Expanded(
+                child: _ligneSelection(
+                  context,
+                  label: t(context, 'Groupe'),
+                  valeur: selection.groupe,
+                  onTap: () => _tiroirChoix(
+                    context,
+                    titre: t(context, 'Groupe'),
+                    options: reglages.groupes,
+                    selectionnee: selection.groupe,
+                    libelle: (g) => g,
+                    onChoisi: (g) => reglages.choisir(groupe: g),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ligneSelection(
+    BuildContext context, {
+    required String label,
+    required String valeur,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: FsoPalette.textMutedLight,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    valeur,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: FsoPalette.textPrimaryLight,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: FsoPalette.textMutedLight,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tiroir du bas avec coches de sélection (fiche §4 écran 1).
+  void _tiroirChoix(
+    BuildContext context, {
+    required String titre,
+    required List<String> options,
+    required String selectionnee,
+    required String Function(String) libelle,
+    required ValueChanged<String> onChoisi,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(titre, style: Theme.of(context).textTheme.titleMedium),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final option in options)
+                        ListTile(
+                          title: Text(
+                            libelle(option),
+                            style: const TextStyle(
+                              color: FsoPalette.textPrimaryLight,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          trailing:
+                              option == selectionnee
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: FsoPalette.primary,
+                                )
+                              : null,
+                          onTap: () {
+                            onChoisi(option);
+                            Navigator.pop(context);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
+/// Libellé propre d'une filière, sans suffixe semestre/groupe inutile.
 String libelleFiliere(String filiere) {
   final nettoyee = filiere
       .replaceAll(
@@ -429,8 +466,8 @@ String libelleFiliere(String filiere) {
       .replaceAll(RegExp(r'[-,|]\s*$'), '')
       .trim();
   return RegExp(
-        r'^(.+?)\s+\1$',
-        caseSensitive: false,
-      ).firstMatch(nettoyee)?.group(1) ??
-      nettoyee;
+    r'^(.+?)\s+\1$',
+    caseSensitive: false,
+  ).firstMatch(nettoyee)?.group(1) ??
+  nettoyee;
 }
