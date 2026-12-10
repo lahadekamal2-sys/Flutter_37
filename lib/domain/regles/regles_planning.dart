@@ -4,6 +4,57 @@ library;
 import '../entities/seance.dart';
 import '../repositories.dart';
 
+class ChangementSalle {
+  const ChangementSalle({
+    required this.ancienJour,
+    required this.ancienne,
+    required this.nouveauJour,
+    required this.nouvelle,
+  });
+
+  final int ancienJour;
+  final Seance ancienne;
+  final int nouveauJour;
+  final Seance nouvelle;
+}
+
+List<ChangementSalle> detecterChangementsSalle(
+  PlanningParJour ancien,
+  PlanningParJour nouveau,
+) {
+  final anciennes = <String, (int, Seance)>{};
+  for (final journee in ancien.entries) {
+    for (final seance in journee.value) {
+      anciennes[_cleIdentiteSeance(journee.key, seance)] = (
+        journee.key,
+        seance,
+      );
+    }
+  }
+
+  final changements = <ChangementSalle>[];
+  for (final journee in nouveau.entries) {
+    for (final seance in journee.value) {
+      final precedente = anciennes[_cleIdentiteSeance(journee.key, seance)];
+      if (precedente != null && precedente.$2.salle != seance.salle) {
+        changements.add(
+          ChangementSalle(
+            ancienJour: precedente.$1,
+            ancienne: precedente.$2,
+            nouveauJour: journee.key,
+            nouvelle: seance,
+          ),
+        );
+      }
+    }
+  }
+  return changements;
+}
+
+String _cleIdentiteSeance(int jour, Seance seance) => seance.id == null
+    ? '$jour|${seance.type}|${seance.matiere}|${seance.enseignant}|${seance.horaire}'
+    : 'id:${seance.id}';
+
 /// L'indice dans cette liste est le numéro de jour du planning (0 = lundi).
 const joursSemaine = [
   'Lundi',

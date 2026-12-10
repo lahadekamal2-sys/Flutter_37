@@ -8,15 +8,34 @@ import '../repositories.dart';
 String normaliserTexteRecherche(String texte) {
   var resultat = texte.toLowerCase().trim();
   const remplacements = <String, String>{
-    'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a',
+    'à': 'a',
+    'á': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'ã': 'a',
     'ç': 'c',
-    'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
-    'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+    'è': 'e',
+    'é': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'í': 'i',
+    'î': 'i',
+    'ï': 'i',
     'ñ': 'n',
-    'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
-    'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
-    'ý': 'y', 'ÿ': 'y',
-    'œ': 'oe', 'æ': 'ae',
+    'ò': 'o',
+    'ó': 'o',
+    'ô': 'o',
+    'ö': 'o',
+    'õ': 'o',
+    'ù': 'u',
+    'ú': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+    'œ': 'oe',
+    'æ': 'ae',
   };
   for (final entree in remplacements.entries) {
     resultat = resultat.replaceAll(entree.key, entree.value);
@@ -28,8 +47,7 @@ String normaliserTexteRecherche(String texte) {
 /// Une requête vide retourne toutes les séances du planning.
 List<Seance> rechercherSeances(PlanningParJour planning, String requete) {
   final terme = normaliserTexteRecherche(requete);
-  final seances = planning.entries
-      .toList()
+  final seances = planning.entries.toList()
     ..sort((a, b) => a.key.compareTo(b.key));
   return [
     for (final journee in seances)

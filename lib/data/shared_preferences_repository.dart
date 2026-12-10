@@ -16,44 +16,107 @@ class SharedPreferencesRepository implements PreferencesRepository {
   @override
   Future<Reglages> chargerReglages() async {
     final stockage = await _stockage;
-    final filiere = stockage.getString('filiere');
-    final semestre = stockage.getString('semestre');
-    final groupe = stockage.getString('groupe');
-    return Reglages(
-      selection: filiere == null || semestre == null || groupe == null
+    final selectionEnregistree = stockage.getString('selection');
+    final Selection? selection;
+    if (selectionEnregistree != null) {
+      final decode = jsonDecode(selectionEnregistree);
+      if (decode is! Map<String, dynamic> ||
+          decode['filiere'] is! String ||
+          decode['semestre'] is! String ||
+          decode['groupe'] is! String) {
+        throw const FormatException('La sélection enregistrée est invalide.');
+      }
+      selection = Selection(
+        filiere: decode['filiere'] as String,
+        semestre: decode['semestre'] as String,
+        groupe: decode['groupe'] as String,
+      );
+    } else {
+      final filiere = stockage.getString('filiere');
+      final semestre = stockage.getString('semestre');
+      final groupe = stockage.getString('groupe');
+      selection = filiere == null || semestre == null || groupe == null
           ? null
-          : Selection(filiere: filiere, semestre: semestre, groupe: groupe),
+          : Selection(filiere: filiere, semestre: semestre, groupe: groupe);
+    }
+    final rappelMinutes = stockage.getInt('rappelMinutes');
+    final themePreference = switch (stockage.getString('themePreference')) {
+      'clair' => ThemePreference.clair,
+      'sombre' => ThemePreference.sombre,
+      'automatique' => ThemePreference.automatique,
+      _ => null,
+    };
+    return Reglages(
+      selection: selection,
       themeSombre: stockage.getBool('themeSombre'),
+      themePreference: themePreference,
       notificationsActives: stockage.getBool('notificationsActives'),
-      rappelMinutes: stockage.getInt('rappelMinutes') != null &&
-              dureesRappelMinutes.contains(stockage.getInt('rappelMinutes'))
-          ? stockage.getInt('rappelMinutes')!
+      rappelMinutes: dureesRappelMinutes.contains(rappelMinutes)
+          ? rappelMinutes!
           : 15,
+      profilMemorise: stockage.getBool('profilMemorise') ?? false,
     );
   }
 
   @override
   Future<void> sauvegarderSelection(Selection selection) async {
     final stockage = await _stockage;
-    await stockage.setString('filiere', selection.filiere);
-    await stockage.setString('semestre', selection.semestre);
-    await stockage.setString('groupe', selection.groupe);
+    await _verifierEcriture(
+      stockage.setString(
+        'selection',
+        jsonEncode({
+          'filiere': selection.filiere,
+          'semestre': selection.semestre,
+          'groupe': selection.groupe,
+        }),
+      ),
+      'la sélection',
+    );
+  }
+
+  @override
+  Future<void> sauvegarderProfilMemorise(bool memorise) async {
+    await _verifierEcriture(
+      (await _stockage).setBool('profilMemorise', memorise),
+      'la préférence de mémorisation du profil',
+    );
   }
 
   @override
   Future<void> sauvegarderTheme({required bool sombre}) async {
-    await (await _stockage).setBool('themeSombre', sombre);
+    final stockage = await _stockage;
+    await _verifierEcriture(
+      stockage.setBool('themeSombre', sombre),
+      'le thème',
+    );
+    await sauvegarderPreferenceTheme(
+      sombre ? ThemePreference.sombre : ThemePreference.clair,
+    );
+  }
+
+  @override
+  Future<void> sauvegarderPreferenceTheme(ThemePreference preference) async {
+    await _verifierEcriture(
+      (await _stockage).setString('themePreference', preference.name),
+      'le thème',
+    );
   }
 
   @override
   Future<void> sauvegarderNotificationsActives(bool actives) async {
-    await (await _stockage).setBool('notificationsActives', actives);
+    await _verifierEcriture(
+      (await _stockage).setBool('notificationsActives', actives),
+      'les notifications',
+    );
   }
 
   @override
   Future<void> sauvegarderRappelMinutes(int minutes) async {
     avanceRappelPour(minutes);
-    await (await _stockage).setInt('rappelMinutes', minutes);
+    await _verifierEcriture(
+      (await _stockage).setInt('rappelMinutes', minutes),
+      'le délai des rappels',
+    );
   }
 
   @override
@@ -62,7 +125,10 @@ class SharedPreferencesRepository implements PreferencesRepository {
 
   @override
   Future<void> sauvegarderRappels(Set<String> rappels) async {
-    await (await _stockage).setStringList('rappels', rappels.toList());
+    await _verifierEcriture(
+      (await _stockage).setStringList('rappels', rappels.toList()),
+      'les rappels',
+    );
   }
 
   @override
@@ -76,8 +142,17 @@ class SharedPreferencesRepository implements PreferencesRepository {
 
   @override
   Future<void> sauvegarderAlertes(List<Alerte> alertes) async {
-    await (await _stockage).setStringList('alertes', [
-      for (final alerte in alertes) jsonEncode(alerte.toMap()),
-    ]);
+    await _verifierEcriture(
+      (await _stockage).setStringList('alertes', [
+        for (final alerte in alertes) jsonEncode(alerte.toMap()),
+      ]),
+      'l’historique des alertes',
+    );
+  }
+
+  Future<void> _verifierEcriture(Future<bool> ecriture, String element) async {
+    if (!await ecriture) {
+      throw StateError('Impossible d’enregistrer $element sur cet appareil.');
+    }
   }
 }

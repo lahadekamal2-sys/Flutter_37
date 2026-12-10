@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../domain/entities/seance.dart';
 import '../domain/regles/regles_planning.dart';
@@ -34,10 +34,16 @@ class GrilleHebdoWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (!seancesParJour.values.any((seances) => seances.isNotEmpty)) {
-      return Center(
-        child: Text(
-          'Aucune séance cette semaine',
-          style: TextStyle(color: colors.onSurfaceVariant),
+      return SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.6,
+          child: Center(
+            child: Text(
+              'Aucune séance cette semaine',
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          ),
         ),
       );
     }
@@ -53,6 +59,7 @@ class GrilleHebdoWidget extends StatelessWidget {
             (largeurTotale - largeurColonneHeure) / joursSemaine.length;
 
         return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -77,7 +84,7 @@ class GrilleHebdoWidget extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: colors.surface,
+                            color: colors.surfaceContainer,
                             border: Border.all(color: colors.outlineVariant),
                           ),
                           child: Text(
@@ -118,7 +125,7 @@ class GrilleHebdoWidget extends StatelessWidget {
       height: 48,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surfaceContainer,
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Text(
@@ -143,16 +150,11 @@ class GrilleHebdoWidget extends StatelessWidget {
       height: hauteur,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: colors.surfaceContainerLow,
         border: Border.all(color: colors.outlineVariant),
       ),
       child: seances.isEmpty
-          ? Center(
-              child: Text(
-                '—',
-                style: TextStyle(color: colors.onSurfaceVariant),
-              ),
-            )
+          ? null
           : Column(
               children: [
                 for (final seance in seances)

@@ -11,7 +11,11 @@ const avanceRappel = Duration(minutes: 15);
 /// Convertit une préférence autorisée en durée ; toute autre valeur est refusée.
 Duration avanceRappelPour(int minutes) {
   if (!dureesRappelMinutes.contains(minutes)) {
-    throw ArgumentError.value(minutes, 'minutes', 'Valeur attendue : 5, 15 ou 30.');
+    throw ArgumentError.value(
+      minutes,
+      'minutes',
+      'Valeur attendue : 5, 15 ou 30.',
+    );
   }
   return Duration(minutes: minutes);
 }
@@ -44,7 +48,7 @@ List<DateTime> prochainsRappels({
 }) {
   final avance = avanceRappelPour(avanceMinutes);
   final heures = lireHoraire(horaire);
-  if (heures == null || jour < 0 || jour > 6) return const [];
+  if (heures == null || jour < 0 || jour >= 6) return const [];
   final ecart = (jour + 1 - maintenant.weekday + 7) % 7;
   final rappels = <DateTime>[];
   for (var semaine = 0; rappels.length < nombre; semaine++) {
