@@ -41,7 +41,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.language_rounded,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, "Langue de l'interface")),
                       subtitle: Text(reglages.langue.libelle),
@@ -52,7 +52,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.notifications_outlined,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, 'Rappels de cours')),
                       subtitle: Text(
@@ -68,7 +68,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.dark_mode_outlined,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, 'Apparence & thème')),
                       subtitle: Text(switch (reglages.preferenceTheme) {
@@ -93,7 +93,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.help_outline_rounded,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, "Centre d'aide (FAQ)")),
                       trailing: const Icon(Icons.chevron_right),
@@ -103,7 +103,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.lock_outline_rounded,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, 'Confidentialité & données')),
                       trailing: const Icon(Icons.chevron_right),
@@ -113,7 +113,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.mail_outline_rounded,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, 'Contacter le support')),
                       trailing: const Icon(Icons.chevron_right),
@@ -123,7 +123,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         Icons.star_outline_rounded,
-                        color: couleurs.primary,
+                        color: couleurs.onSurfaceVariant,
                       ),
                       title: Text(t(context, 'Donner un avis')),
                       trailing: const Icon(Icons.chevron_right),
@@ -134,7 +134,7 @@ class ParametresScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Emploi du temps FSO · v1.1.0 · ${t(context, 'Stockage 100% local')}',
+                'Emploi du temps FSO · v1.1.0',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: couleurs.onSurfaceVariant,

@@ -67,7 +67,7 @@ class RappelsProvider extends ChangeNotifier {
   }
 
   bool estActif(Selection selection, int jour, Seance seance) =>
-      _rappels.contains(cleRappel(selection, jour, seance));
+      !seance.estimee && _rappels.contains(cleRappel(selection, jour, seance));
 
   Future<void> basculer({
     required Selection selection,
@@ -76,6 +76,11 @@ class RappelsProvider extends ChangeNotifier {
     required bool actif,
   }) async {
     await charger();
+    if (actif && seance.estimee) {
+      throw const RappelImpossible(
+        'Confirmez cette séance avant d’activer un rappel.',
+      );
+    }
     final cle = cleRappel(selection, jour, seance);
     if (actif) {
       if (_rappels.contains(cle)) return;
@@ -86,7 +91,8 @@ class RappelsProvider extends ChangeNotifier {
         await _preferences.sauvegarderRappels(rappelsMisAJour);
         await _ajouterAlerte(
           'Rappel activé',
-          '${seance.matiere} · ${joursSemaine[jour]} ${seance.horaire}',
+          '${seance.matiere} · ${joursSemaine[jour]} '
+              '${formaterHoraire(seance.horaire)}',
         );
       } catch (error, stackTrace) {
         await _journaliserEchecCompensation(
@@ -135,13 +141,17 @@ class RappelsProvider extends ChangeNotifier {
     final concernes = _rappels
         .where((cle) => cle.startsWith('${selection.cle}|'))
         .toList();
-    if (_actives && disponible && concernes.isNotEmpty) {
+    final aReprogrammer = concernes.any((cle) {
+      final seance = presentes[cle]?.$2;
+      return seance != null && !seance.estimee && !seance.annulee;
+    });
+    if (_actives && disponible && aReprogrammer) {
       await _verifierPermission();
     }
     for (final cle in concernes) {
       await _annuler(cle);
       final trouvee = presentes[cle];
-      if (trouvee == null) {
+      if (trouvee == null || trouvee.$2.estimee) {
         _rappels.remove(cle);
       } else if (_actives && !trouvee.$2.annulee) {
         // Une séance annulée ne déclenche plus de rappel.
@@ -163,6 +173,16 @@ class RappelsProvider extends ChangeNotifier {
     required Seance nouvelle,
   }) async {
     await charger();
+    if (ancienne.estimee || nouvelle.estimee) {
+      final ancienneCle = cleRappel(selection, ancienJour, ancienne);
+      if (_rappels.contains(ancienneCle)) {
+        await _annuler(ancienneCle);
+        _rappels.remove(ancienneCle);
+        await _preferences.sauvegarderRappels(_rappels);
+        notifyListeners();
+      }
+      return;
+    }
     final ancienneCle = cleRappel(selection, ancienJour, ancienne);
     if (_rappels.contains(ancienneCle)) {
       await _annuler(ancienneCle);
@@ -182,7 +202,8 @@ class RappelsProvider extends ChangeNotifier {
       final titre = 'Changement de salle';
       final texte =
           '${nouvelle.matiere} (${selection.groupe}), '
-          '${joursSemaine[nouveauJour]} ${nouvelle.horaire} : '
+          '${joursSemaine[nouveauJour]} '
+          '${formaterHoraire(nouvelle.horaire)} : '
           '${ancienne.salle} → ${nouvelle.salle}';
       final derniereAlerteIdentique = _alertes.any(
         (alerte) =>
@@ -200,7 +221,7 @@ class RappelsProvider extends ChangeNotifier {
           matiere: nouvelle.matiere,
         );
         notifyListeners();
-        if (_actives && disponible && await _service.demanderPermission()) {
+        if (disponible && await _service.demanderPermission()) {
           await _service.afficher(
             id: idNotification(cleRappel(selection, nouveauJour, nouvelle), 9),
             titre: titre,
@@ -220,6 +241,16 @@ class RappelsProvider extends ChangeNotifier {
   }) async {
     await charger();
     for (final modification in detecterModifications(ancien, nouveau)) {
+      if (modification.ancienne.estimee || modification.nouvelle.estimee) {
+        await suivreModification(
+          selection: selection,
+          ancienJour: modification.ancienJour,
+          ancienne: modification.ancienne,
+          nouveauJour: modification.nouveauJour,
+          nouvelle: modification.nouvelle,
+        );
+        continue;
+      }
       switch (modification) {
         case SalleChangee():
           await suivreModification(
@@ -240,7 +271,7 @@ class RappelsProvider extends ChangeNotifier {
                 '${modification.nouvelle.matiere} '
                 '(${selection.groupe}), '
                 '${joursSemaine[modification.nouveauJour]} '
-                '${modification.nouvelle.horaire} : '
+                '${formaterHoraire(modification.nouvelle.horaire)} : '
                 'cette séance a été marquée comme annulée.',
             supprimerRappel: true,
           );
@@ -255,7 +286,7 @@ class RappelsProvider extends ChangeNotifier {
                 '${modification.nouvelle.matiere} '
                 '(${selection.groupe}), '
                 '${joursSemaine[modification.nouveauJour]} '
-                '${modification.nouvelle.horaire} : '
+                '${formaterHoraire(modification.nouvelle.horaire)} : '
                 'la séance est de nouveau programmée.',
             reprogrammerRappel: true,
           );
@@ -274,6 +305,19 @@ class RappelsProvider extends ChangeNotifier {
     bool supprimerRappel = false,
     bool reprogrammerRappel = false,
   }) async {
+    if (seance.estimee) return;
+    if (seance.estimee) {
+      if (supprimerRappel) {
+        final cle = cleRappel(selection, jour, seance);
+        if (_rappels.contains(cle)) {
+          await _annuler(cle);
+          _rappels.remove(cle);
+          await _preferences.sauvegarderRappels(_rappels);
+          notifyListeners();
+        }
+      }
+      return;
+    }
     final cle = cleRappel(selection, jour, seance);
     if (supprimerRappel && _rappels.contains(cle)) {
       await _annuler(cle);
@@ -417,6 +461,11 @@ class RappelsProvider extends ChangeNotifier {
   }
 
   Future<void> _programmer(String cle, int jour, Seance seance) async {
+    if (seance.estimee) {
+      throw const RappelImpossible(
+        'Confirmez cette séance avant d’activer un rappel.',
+      );
+    }
     final dates = prochainsRappels(
       jour: jour,
       horaire: seance.horaire,
@@ -435,7 +484,9 @@ class RappelsProvider extends ChangeNotifier {
           titre: 'Dans $_rappelMinutes min : ${seance.matiere}',
           // La salle est celle connue au moment de la programmation ; la liste
           // est renouvelée après chaque modification.
-          texte: '${seance.type} · ${seance.horaire} · ${seance.salle}',
+          texte:
+              '${seance.type} · ${formaterHoraire(seance.horaire)} · '
+              '${seance.salle}',
           quand: dates[semaine],
         );
       }

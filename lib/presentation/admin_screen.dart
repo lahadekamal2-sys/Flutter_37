@@ -1325,13 +1325,25 @@ class _OngletSeancesState extends State<_OngletSeances> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${seance.horaire} · ${seance.salle} (${seance.enseignant})',
+                  '${formaterHoraire(seance.horaire)} · '
+                  '${seance.salle} (${seance.enseignant})',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: couleurs.onSurfaceVariant,
                     fontFeatures: FsoTypographie.chiffresTabulaires,
                   ),
                 ),
+                if (seance.estimee) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    t(context, 'Brouillon estimé · modifier pour confirmer'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: FsoPalette.amberAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (salleModifiee(seance)) ...[
                   const SizedBox(height: 5),
                   AlerteSalle(seance: seance),
@@ -1462,6 +1474,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
         ancien: ancien,
         nouveau: nouveau,
       );
+      await rappels.synchroniser(scope, nouveau);
     } catch (_) {
       // L'alerte reste retracée dans le journal même si l'affichage échoue.
     }
@@ -1504,7 +1517,9 @@ class _OngletSeancesState extends State<_OngletSeances> {
       context: context,
       builder: (dialogue) => AlertDialog(
         title: Text(t(context, 'Supprimer la séance ?')),
-        content: Text('« ${seance.matiere} » (${seance.horaire})'),
+        content: Text(
+          '« ${seance.matiere} » (${formaterHoraire(seance.horaire)})',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogue, false),

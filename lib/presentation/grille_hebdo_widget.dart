@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/entities/seance.dart';
 import '../domain/regles/regles_planning.dart';
+import 'app_theme.dart';
+import 'langues.dart';
 
 class GrilleHebdoWidget extends StatelessWidget {
   const GrilleHebdoWidget({
@@ -88,7 +90,7 @@ class GrilleHebdoWidget extends StatelessWidget {
                             border: Border.all(color: colors.outlineVariant),
                           ),
                           child: Text(
-                            creneau,
+                            formaterHoraire(creneau),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: colors.onSurfaceVariant,
@@ -158,19 +160,21 @@ class GrilleHebdoWidget extends StatelessWidget {
           : Column(
               children: [
                 for (final seance in seances)
-                  Expanded(child: _tuile(colors, seance)),
+                  Expanded(child: _tuile(context, colors, seance)),
               ],
             ),
     );
   }
 
-  Widget _tuile(ColorScheme colors, Seance seance) {
+  Widget _tuile(BuildContext context, ColorScheme colors, Seance seance) {
     final modifiee = salleModifiee(seance);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: modifiee
             ? colors.errorContainer
+            : seance.estimee
+            ? FsoPalette.amberAccent.withValues(alpha: 0.08)
             : colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
@@ -201,6 +205,16 @@ class GrilleHebdoWidget extends StatelessWidget {
                         size: 14,
                         color: colors.onErrorContainer,
                         semanticLabel: 'Salle modifiée',
+                      ),
+                    if (seance.estimee)
+                      Tooltip(
+                        message: t(context, 'Brouillon estimé'),
+                        child: Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: FsoPalette.amberAccent,
+                          semanticLabel: t(context, 'Brouillon estimé'),
+                        ),
                       ),
                   ],
                 ),

@@ -168,7 +168,6 @@ class _PlanningScreenState extends State<PlanningScreen>
       ),
       body: Column(
         children: [
-          _bandeauSynchronisation(planning),
           if (_rechercheOuverte)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -246,40 +245,6 @@ class _PlanningScreenState extends State<PlanningScreen>
                   ),
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _bandeauSynchronisation(PlanningProvider planning) {
-    final couleurs = Theme.of(context).colorScheme;
-    final date = planning.derniereSynchronisation;
-    final message = date == null
-        ? t(context, 'Données locales · aucune modification enregistrée')
-        : '${t(context, 'Données locales · mises à jour le')} '
-              '${date.toLocal().day.toString().padLeft(2, '0')}/'
-              '${date.toLocal().month.toString().padLeft(2, '0')} '
-              '${date.toLocal().hour.toString().padLeft(2, '0')}:'
-              '${date.toLocal().minute.toString().padLeft(2, '0')}';
-    return Material(
-      color: couleurs.surfaceContainerLowest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            Icon(
-              Icons.event_available_outlined,
-              size: 16,
-              color: couleurs.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
           ],
         ),
       ),
@@ -537,7 +502,9 @@ class _PlanningScreenState extends State<PlanningScreen>
                 // modifiée/annulée (fiche §4 — mode Calendrier).
                 calendarBuilders: CalendarBuilders(
                   markerBuilder: (context, date, seances) {
-                    if (seances.isEmpty) return const SizedBox.shrink();
+                    if (seances.isEmpty || isSameDay(_selectedDay, date)) {
+                      return const SizedBox.shrink();
+                    }
                     final couleursMarqueurs = [
                       for (final seance in seances.take(3))
                         seance.annulee || salleModifiee(seance)
@@ -548,7 +515,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                               ),
                     ];
                     return Positioned(
-                      bottom: 4,
+                      bottom: 0,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -684,7 +651,8 @@ class _PlanningScreenState extends State<PlanningScreen>
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           subtitle: Text(
-            '${joursSemaine[jour]} · ${seance.horaire} · ${seance.salle}',
+            '${joursSemaine[jour]} · '
+            '${formaterHoraire(seance.horaire)} · ${seance.salle}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -693,13 +661,30 @@ class _PlanningScreenState extends State<PlanningScreen>
               fontFeatures: FsoTypographie.chiffresTabulaires,
             ),
           ),
-          trailing: Text(
-            seance.type,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: couleurs.onSurfaceVariant,
-            ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (seance.estimee)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Tooltip(
+                    message: t(context, 'Brouillon estimé'),
+                    child: const Icon(
+                      Icons.schedule_rounded,
+                      size: 15,
+                      color: FsoPalette.amberAccent,
+                    ),
+                  ),
+                ),
+              Text(
+                seance.type,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: couleurs.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
           onTap: () => _afficherDetail(seance),
         );
@@ -832,9 +817,9 @@ class _PlanningScreenState extends State<PlanningScreen>
     );
   }
 
-  String _heure(int minutes) =>
-      '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
-      '${(minutes % 60).toString().padLeft(2, '0')}';
+  String _heure(int minutes) => formaterHeure(
+    '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
+  );
 
   String _duree(int minutes) {
     if (minutes < 60) return '$minutes min';

@@ -21,7 +21,8 @@ d'incohérences documenté dans
   numéro du jour réel ; barre latérale 246 px sur tablette/bureau.
 - **Aujourd'hui** : tuiles en direct (décompte « En cours · Reste X min »),
   segment `[Tous | Cours | TD | TP]`, cloche de rappel rapide, carte
-  « Prochaine séance », bandeau rouge si salle modifiée.
+  « Prochaine séance », bandeau rouge si salle modifiée et mention des
+  séances estimées (sans rappel avant confirmation).
 - **Planning** : modes Jour · Grille · Calendrier, recherche instantanée
   normalisée (matière, enseignant, salle), marqueurs colorés par type,
   **export `.ics`** (RFC 5545) + résumé copiable.
@@ -29,7 +30,7 @@ d'incohérences documenté dans
   annonce) plafonnées à 50, filtres, « Voir la séance ».
 - **Rappels** programmés 4 semaines à l'avance, délais 5/10/15/30 min,
   identifiants **FNV-1a**, clé **sans salle** (un changement de salle garde
-  le rappel), suspension automatique des séances annulées.
+  le rappel), suspension automatique des séances annulées ou estimées.
 - **Détail** avec bâtiment & capacité et **plan du campus** (`CustomPainter`).
 - **Console d'administration cachée** (appui long sur le blason) :
   code local **SHA-256 salé**, blocage progressif, verrouillage auto 5 min,
@@ -46,11 +47,15 @@ d'incohérences documenté dans
 - `lib/domain/` : entités (`Seance`, `Selection`, `Alerte`, `LocalSalle`),
   règles métier pures (horaires, statuts en direct, collisions, export
   `.ics`, rappels) et contrats (`repositories.dart`).
-- `lib/data/` : implémentations — SQLite v5 (`StockagePlanningSqflite` :
+- `lib/data/` : implémentations — SQLite v6 (`StockagePlanningSqflite` :
   plannings, séances, synchronisations, catalogue, locaux, journal), repli
   SharedPreferences (bureau/web), verrou administrateur (`admin_code.dart`),
   dépôt d'administration (`admin_repository.dart`), notifications locales,
-  seed de démonstration.
+  données provisoires IA S5 chargées depuis
+  [`assets/data/planning_ia_s5.json`](assets/data/planning_ia_s5.json).
+  Les séances estimées restent signalées jusqu'à confirmation par
+  l'administration; l'initialisation ne remplace un planning existant que
+  lorsqu'il correspond encore exactement à l'ancien brouillon.
 - `lib/presentation/` : écrans (8), `FsoShell`, design system
   (`app_theme.dart`), langues (`langues.dart`), widgets partagés et
   gestion d'état avec `provider`.

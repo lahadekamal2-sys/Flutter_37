@@ -68,23 +68,50 @@ const joursSemaine = [
 /// Horaires proposés dans le formulaire de l'administrateur.
 const creneauxProposes = [
   '08:00 - 09:00',
+  '08:00 - 09:45',
   '08:00 - 10:00',
   '08:00 - 12:00',
+  '08:15 - 09:45',
+  '08:15 - 10:15',
   '09:00 - 10:00',
   '09:00 - 12:00',
   '10:00 - 11:00',
+  '10:00 - 11:45',
   '10:00 - 12:00',
   '10:00 - 13:00',
+  '10:30 - 12:30',
   '12:00 - 13:00',
   '12:00 - 14:00',
+  '12:30 - 14:00',
   '14:00 - 15:00',
   '14:00 - 16:00',
+  '14:15 - 15:45',
   '15:00 - 17:00',
   '16:00 - 17:00',
   '16:00 - 18:00',
+  '16:15 - 18:15',
   '17:00 - 19:00',
   '18:00 - 19:00',
 ];
+
+/// Formate une heure stockée sous la forme « HH:mm » pour l'affichage.
+String formaterHeure(String heure) {
+  final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(heure.trim());
+  if (match == null) return heure;
+  final heures = int.parse(match.group(1)!);
+  final minutes = int.parse(match.group(2)!);
+  if (heures > 23 || minutes > 59) return heure;
+  return minutes == 0 ? '${heures}h' : '${heures}h$minutes';
+}
+
+/// Formate un créneau stocké sous la forme « HH:mm - HH:mm » pour l'affichage.
+String formaterHoraire(String horaire) {
+  final match = RegExp(r'^\s*(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s*$')
+      .firstMatch(horaire);
+  if (match == null) return horaire;
+  return '${formaterHeure(match.group(1)!)} - '
+      '${formaterHeure(match.group(2)!)}';
+}
 
 /// Début et fin d'un horaire « HH:MM - HH:MM », en minutes depuis minuit.
 ({int debut, int fin})? lireHoraire(String horaire) {
@@ -315,13 +342,17 @@ List<Collision> detecterCollisions(
       final cleB = cles[b];
       final planningA = planningsParCle[cleA]!;
       final planningB = planningsParCle[cleB]!;
-      final joursCommuns = planningA.keys.toSet()
-        ..intersection(planningB.keys.toSet());
+      final joursCommuns = planningA.keys.toSet().intersection(
+        planningB.keys.toSet(),
+      );
       for (final jour in joursCommuns) {
         for (final seanceA in planningA[jour]!) {
           for (final seanceB in planningB[jour]!) {
             if (identical(seanceA, seanceB)) continue;
             if (cleA == cleB && identical(seanceA, seanceB)) continue;
+            if (cleA != cleB && _seanceIdentiqueDansGroupes(seanceA, seanceB)) {
+              continue;
+            }
             if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) {
               continue;
             }
@@ -370,3 +401,16 @@ List<Collision> detecterCollisions(
   }
   return collisions;
 }
+
+bool _seanceIdentiqueDansGroupes(Seance a, Seance b) =>
+    a.filiere == b.filiere &&
+    a.semestre == b.semestre &&
+    a.type == b.type &&
+    a.matiere == b.matiere &&
+    a.enseignant == b.enseignant &&
+    a.horaire == b.horaire &&
+    a.salle == b.salle &&
+    a.ancienneSalle == b.ancienneSalle &&
+    a.annulee == b.annulee &&
+    a.estimee == b.estimee &&
+    a.date == b.date;
