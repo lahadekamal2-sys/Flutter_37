@@ -1,35 +1,53 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:emploi_du_temps/data/admin_authorizer.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fixtures/cours_importes.dart';
-import 'fixtures/donnees_exemple_planning.dart';
-import 'fixtures/demo_planning_repository.dart';
-
+import 'package:emploi_du_temps/app_composition.dart';
+import 'package:emploi_du_temps/data/admin_code.dart';
+import 'package:emploi_du_temps/data/admin_repository.dart';
+import 'package:emploi_du_temps/data/catalogue_stockage.dart';
 import 'package:emploi_du_temps/data/planning_persistant_repository.dart';
 import 'package:emploi_du_temps/data/shared_preferences_repository.dart';
 import 'package:emploi_du_temps/data/stockage_planning.dart';
+import 'package:emploi_du_temps/domain/entities/alerte.dart';
+import 'package:emploi_du_temps/domain/entities/local.dart';
 import 'package:emploi_du_temps/domain/entities/seance.dart';
 import 'package:emploi_du_temps/domain/entities/selection.dart';
+import 'package:emploi_du_temps/domain/regles/regles_export.dart';
 import 'package:emploi_du_temps/domain/regles/regles_planning.dart';
 import 'package:emploi_du_temps/domain/regles/regles_rappels.dart';
 import 'package:emploi_du_temps/domain/repositories.dart';
-import 'package:emploi_du_temps/app_composition.dart';
+import 'package:emploi_du_temps/presentation/app_theme.dart';
+import 'package:emploi_du_temps/presentation/fso_shell.dart';
+import 'package:emploi_du_temps/presentation/grille_hebdo_widget.dart';
+import 'package:emploi_du_temps/presentation/langues.dart';
 import 'package:emploi_du_temps/presentation/providers/planning_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/rappels_provider.dart';
 import 'package:emploi_du_temps/presentation/providers/reglages_provider.dart';
-import 'package:emploi_du_temps/presentation/planning_screen.dart';
 import 'package:emploi_du_temps/presentation/selection_screen.dart';
-import 'package:emploi_du_temps/presentation/app_theme.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:emploi_du_temps/presentation/grille_hebdo_widget.dart';
 import 'package:emploi_du_temps/presentation/ump_splash_animation.dart';
+import 'package:emploi_du_temps/presentation/widgets/fso_logo_mark.dart';
+import 'package:provider/provider.dart';
 
-/// Stockage en mémoire : les tests ne dépendent pas de SQLite.
-class StockageMemoire implements StockagePlanning {
+import 'fixtures/cours_importes.dart';
+import 'fixtures/demo_planning_repository.dart';
+import 'fixtures/donnees_exemple_planning.dart';
+
+/// Stockage en mémoire complet : plannings, catalogue, locaux, journal.
+/// Les tests ne dépendent pas de SQLite.
+class StockageMemoire
+    implements
+        StockagePlanning,
+        CatalogueStockage,
+        StockagePlanningGlobal,
+        StockageAdministration {
   final donnees = <String, PlanningParJour>{};
   final datesSynchronisation = <String, DateTime>{};
+  PlanningCatalogue catalogueInitial = {};
+  final locauxMemoire = <LocalSalle>[];
+  final journalMemoire = <EntreeJournal>[];
 
   @override
   Future<PlanningParJour?> lire(Selection selection) async {
@@ -58,6 +76,51 @@ class StockageMemoire implements StockagePlanning {
     DateTime date,
   ) async {
     datesSynchronisation[selection.cle] = date;
+  }
+
+  @override
+  Future<PlanningCatalogue> lireCatalogue() async => {
+    for (final filiere in catalogueInitial.entries)
+      filiere.key: {
+        for (final semestre in filiere.value.entries)
+          semestre.key: List<String>.of(semestre.value),
+      },
+  };
+
+  @override
+  Future<void> ecrireCatalogue(PlanningCatalogue catalogue) async {
+    catalogueInitial = {
+      for (final filiere in catalogue.entries)
+        filiere.key: {
+          for (final semestre in filiere.value.entries)
+            semestre.key: List<String>.of(semestre.value),
+        },
+    };
+  }
+
+  @override
+  Future<List<Selection>> listerPlannings() async => [
+    for (final cle in donnees.keys) Selection.depuisCle(cle),
+  ];
+
+  @override
+  Future<List<LocalSalle>> lireLocaux() async => List.of(locauxMemoire);
+
+  @override
+  Future<void> ecrireLocaux(List<LocalSalle> locaux) async {
+    locauxMemoire
+      ..clear()
+      ..addAll(locaux);
+  }
+
+  @override
+  Future<List<EntreeJournal>> lireJournal() async => List.of(journalMemoire);
+
+  @override
+  Future<void> ecrireJournal(List<EntreeJournal> journal) async {
+    journalMemoire
+      ..clear()
+      ..addAll(journal);
   }
 }
 
@@ -101,13 +164,11 @@ class MonApp extends StatelessWidget {
     this.source,
     required this.stockage,
     required this.notifications,
-    required this.adminAuthorizer,
   });
 
   final SourcePlanning? source;
-  final StockagePlanning stockage;
+  final StockageMemoire stockage;
   final ServiceNotifications notifications;
-  final AdminAuthorizer adminAuthorizer;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +182,13 @@ class MonApp extends StatelessWidget {
       ),
       preferences: preferences,
       notifications: notifications,
-      adminAuthorizer: adminAuthorizer,
+      adminSecurise: AdminCodeSecurise(),
+      gestionAcademique: AdminRepository(
+        catalogue: stockage,
+        stockagePlanning: stockage,
+        administration: stockage,
+        listerPlannings: stockage.listerPlannings,
+      ),
       child: Consumer<ReglagesProvider>(
         builder: (context, reglages, _) => MaterialApp(
           title: 'Emploi du Temps FSO',
@@ -133,8 +200,13 @@ class MonApp extends StatelessWidget {
             ThemePreference.sombre => ThemeMode.dark,
             ThemePreference.automatique => ThemeMode.system,
           },
+          locale: reglages.langue.locale,
+          supportedLocales: [for (final langue in Langue.values) langue.locale],
+          localizationsDelegates: deleguesLocalisation(),
+          builder: (context, enfant) =>
+              envelopperLangue(context, enfant, reglages.langue),
           home: reglages.profilMemorise && reglages.selection != null
-              ? const PlanningScreen()
+              ? const FsoShell()
               : const SelectionScreen(),
         ),
       ),
@@ -142,27 +214,25 @@ class MonApp extends StatelessWidget {
   }
 }
 
+// Le catalogue de démonstration est injecté via _app() avant construction.
 Widget _app({
   StockageMemoire? stockage,
   NotificationsEspion? notifications,
   SourcePlanning? source,
-}) => MonApp(
-  source: source,
-  stockage: stockage ?? StockageMemoire(),
-  notifications: notifications ?? NotificationsEspion(),
-  adminAuthorizer: const LocalAdminAuthorizer('TEST-ADMIN'),
-);
-
-Future<void> _ouvrirReglages(WidgetTester tester) async {
-  await tester.tap(find.text('Réglages').last);
-  await tester.pumpAndSettle();
-}
-
-Future<void> _ouvrirAccesAdmin(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('Accès administrateur'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Accès administrateur'));
-  await tester.pumpAndSettle();
+}) {
+  final memoire = stockage ?? StockageMemoire();
+  memoire.catalogueInitial = {
+    for (final filiere in DonneesExemplePlanning.filieresEtGroupes.entries)
+      filiere.key: {
+        for (final semestre in filiere.value.entries)
+          semestre.key: List<String>.of(semestre.value),
+      },
+  };
+  return MonApp(
+    source: source,
+    stockage: memoire,
+    notifications: notifications ?? NotificationsEspion(),
+  );
 }
 
 const _g1 = Selection(
@@ -176,14 +246,57 @@ Seance _seance({
   String salle = 'Salle 1',
   String? ancienne,
   String matiere = 'Algèbre',
+  String enseignant = 'Professeur',
+  bool annulee = false,
 }) => Seance(
   type: 'CM',
   matiere: matiere,
-  enseignant: 'Professeur',
+  enseignant: enseignant,
   horaire: horaire,
   salle: salle,
   ancienneSalle: ancienne,
+  annulee: annulee,
 );
+
+/// Ouvre la console d'administration depuis la sélection (appui long sur le
+/// logo) et franchit le verrou : configuration au premier passage, puis
+/// déverrouillage par le code.
+Future<void> _ouvrirConsoleDepuisSelection(
+  WidgetTester tester,
+  StockageMemoire stockage,
+) async {
+  await tester.pumpWidget(_app(stockage: stockage));
+  await tester.pumpAndSettle();
+  await tester.longPress(find.byType(FsoLogoMark).first);
+  await _franchirVerrou(tester);
+}
+
+/// Ouvre la console depuis le shell : Profil → appui long sur le blason.
+Future<void> _ouvrirConsoleDepuisShell(
+  WidgetTester tester,
+  StockageMemoire stockage,
+) async {
+  await tester.tap(find.text('Profil').last);
+  await tester.pumpAndSettle();
+  // Le dernier blason est celui de la carte identité du profil.
+  await tester.longPress(find.byType(FsoLogoMark).last);
+  await _franchirVerrou(tester);
+}
+
+Future<void> _franchirVerrou(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  final configure = find.text('Configurer le code administrateur');
+  if (tester.any(configure)) {
+    await tester.enterText(find.byType(TextField).at(0), 'CODE-TEST');
+    await tester.enterText(find.byType(TextField).at(1), 'CODE-TEST');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    return;
+  }
+  await tester.enterText(find.byType(TextField), 'CODE-TEST');
+  await tester.tap(find.text('Déverrouiller'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(
@@ -195,6 +308,13 @@ void main() {
     WidgetTester tester,
   ) async {
     final stockage = StockageMemoire();
+    stockage.catalogueInitial = {
+      for (final filiere in DonneesExemplePlanning.filieresEtGroupes.entries)
+        filiere.key: {
+          for (final semestre in filiere.value.entries)
+            semestre.key: List<String>.of(semestre.value),
+        },
+    };
     const source = DemoPlanningSource();
     await tester.pumpWidget(
       FsoApplication(
@@ -205,7 +325,13 @@ void main() {
         ),
         preferences: const SharedPreferencesRepository(),
         notifications: NotificationsEspion(),
-        adminAuthorizer: const LocalAdminAuthorizer('TEST-ADMIN'),
+        adminSecurise: AdminCodeSecurise(),
+        gestionAcademique: AdminRepository(
+          catalogue: stockage,
+          stockagePlanning: stockage,
+          administration: stockage,
+          listerPlannings: stockage.listerPlannings,
+        ),
       ),
     );
     await tester.pump();
@@ -218,6 +344,8 @@ void main() {
     expect(find.text('Filière'), findsOneWidget);
     expect(find.text('Semestre'), findsOneWidget);
     expect(find.text('Groupe'), findsOneWidget);
+    expect(find.text('CONTINUER'), findsOneWidget);
+    expect(find.byKey(const ValueKey('university-name-bubble')), findsOneWidget);
   });
 
   test('Le modèle de séance se sérialise pour SQLite', () {
@@ -233,6 +361,7 @@ void main() {
       horaire: '08:00 - 12:00',
       salle: 'Salle 2',
       ancienneSalle: 'Salle 1',
+      annulee: true,
       jour: 0,
       date: date,
     );
@@ -245,20 +374,19 @@ void main() {
   ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    expect(find.text('Emploi du Temps'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('university-name-bubble')),
+      findsOneWidget,
+    );
     expect(find.text('Filière'), findsOneWidget);
     expect(find.text('Semestre'), findsOneWidget);
     expect(find.text('Groupe'), findsOneWidget);
     expect(find.text('CONTINUER'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsNWidgets(3));
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(find.byType(Card), findsNothing);
     expect(
-      tester.getSize(find.byKey(const ValueKey('selection-content'))).height,
+      tester.getSize(find.byType(SelectionScreen)).height,
       greaterThan(0),
-    );
-    expect(
-      find.text('Options de démonstration — données fictives.'),
-      findsNothing,
     );
   });
 
@@ -336,12 +464,6 @@ void main() {
       isFalse,
     );
     expect(
-      coursBiologie[5]!
-          .singleWhere((seance) => seance.horaire == '08:15 - 09:45')
-          .enseignant,
-      'À définir',
-    );
-    expect(
       coursBiologie[1]!.any(
         (seance) =>
             seance.type == 'TD' && seance.matiere.startsWith('TD fictif'),
@@ -398,31 +520,29 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    final menus = find.byType(DropdownButtonFormField<String>);
-    await tester.tap(menus.at(0));
+    // Tiroir filière : la sélection par défaut est IA ; on ouvre le tiroir.
+    await tester.tap(find.text('Filière'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('GI — Génie informatique').last);
-    await tester.pumpAndSettle();
-
-    await tester.tap(menus.at(1));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('S3').last);
+    await tester.ensureVisible(find.text('GI — Génie informatique'));
+    await tester.tap(find.text('GI — Génie informatique'));
     await tester.pumpAndSettle();
 
-    await tester.tap(menus.at(2));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('G3').last);
-    await tester.pumpAndSettle();
+    // Changer de filière réinitialise le semestre au premier valide (S3).
+    expect(find.text('S3'), findsOneWidget);
+
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Lundi · GI · S3 · G3'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    expect(find.text('Bienvenue'), findsOneWidget);
+    await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
-    expect(find.text('Applications Web'), findsOneWidget);
+    expect(find.text('Emploi du temps'), findsOneWidget);
+    await tester.tap(find.text('Grille').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(GrilleHebdoWidget), findsOneWidget);
   });
 
-  testWidgets('Ouvre le planning étudiant en lecture seule', (
+  testWidgets('Ouvre le planning étudiant sans image décorative', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
@@ -435,26 +555,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bienvenue'), findsOneWidget);
-    expect(find.byIcon(Icons.waving_hand_outlined), findsOneWidget);
-    expect(find.text('Lundi · IA · S5 · G1'), findsOneWidget);
-    expect(
-      find.ancestor(of: find.text('Bienvenue'), matching: find.byType(Card)),
-      findsOneWidget,
-    );
-    expect(find.text('Filtrer les séances'), findsOneWidget);
-    expect(
-      find.text(
-        'Planning fictif de démonstration. Les données officielles seront chargées par le back-end.',
-      ),
-      findsNothing,
-    );
+    expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
-    expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.text('Planning'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
   });
 
-  testWidgets('Le planning propose un rechargement manuel et par geste', (
+  testWidgets('Le planning recharge par geste et affiche les données locales', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
@@ -464,59 +572,35 @@ void main() {
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Recharger'), findsOneWidget);
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(find.textContaining('Données locales'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Recharger'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Recharger'), findsOneWidget);
+    expect(find.byTooltip('Rechercher une séance'), findsOneWidget);
+    expect(find.byTooltip('Exporter'), findsOneWidget);
   });
 
-  testWidgets('Les filtres d’accueil affichent les séances par type', (
+  testWidgets('Le planning propose les trois modes de vue', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Planning').last);
+    await tester.pumpAndSettle();
 
+    expect(find.text('Jour'), findsOneWidget);
+    expect(find.text('Grille'), findsOneWidget);
+    expect(find.text('Calendrier'), findsOneWidget);
+
+    await tester.tap(find.text('Jour').last);
+    await tester.pumpAndSettle();
     expect(
-      find.image(const AssetImage('assets/campus/campus-esplanade.jpg')),
-      findsOneWidget,
+      find.textContaining(joursSemaine[DateTime.now().weekday - 1].substring(0, 3)),
+      findsWidgets,
     );
-    int nombreSeances() => int.parse(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('home-session-count')))
-          .data!
-          .split(' ')
-          .first,
-    );
-
-    final toutes = nombreSeances();
-    expect(toutes, greaterThan(1));
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Cours'));
-    await tester.pumpAndSettle();
-    final cours = nombreSeances();
-    expect(cours, greaterThan(0));
-    expect(cours, lessThan(toutes));
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'TD'));
-    await tester.pumpAndSettle();
-    final td = nombreSeances();
-    expect(td, greaterThan(0));
-    expect(td, lessThan(toutes));
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'TP'));
-    await tester.pumpAndSettle();
-
-    final tp = nombreSeances();
-    expect(tp, greaterThan(0));
-    expect(tp, lessThan(toutes));
   });
 
-  testWidgets('Affiche le TP du groupe choisi dans la grille', (
+  testWidgets('Le détail est ouvert depuis la grille', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -529,12 +613,18 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Planning'));
+    await tester.tap(find.text('Planning').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grille').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('IA · S5 · G1'), findsOneWidget);
     expect(find.text('Développement Mobile'), findsOneWidget);
     expect(find.text('08:15 - 09:45'), findsOneWidget);
+    await tester.tap(find.text('Développement Mobile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Détail de la séance'), findsOneWidget);
+    expect(find.text('Bâtiment & capacité'), findsOneWidget);
+    expect(find.text('Plan du campus'), findsOneWidget);
   });
 
   testWidgets('Affiche un état vide si la semaine n’a pas de séance', (
@@ -552,40 +642,71 @@ void main() {
     expect(find.text('Aucune séance cette semaine'), findsOneWidget);
   });
 
-  testWidgets('Affiche le profil et ouvre ses paramètres', (
+  testWidgets('Affiche le profil conforme et ouvre les paramètres', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
-    expect(find.text('Mon profil étudiant'), findsOneWidget);
-    expect(find.text('IA — Intelligence artificielle'), findsOneWidget);
+    expect(find.text('Mon profil étudiant'), findsNothing);
+    expect(find.text(libelleFiliere(_g1.filiere)), findsOneWidget);
     expect(find.text('S5'), findsOneWidget);
     expect(find.text('G1'), findsOneWidget);
+    expect(find.text('Volume/sem.'), findsOneWidget);
+    expect(find.text('Séances'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
 
-    await _ouvrirReglages(tester);
-
-    expect(find.text('Apparence et thème'), findsOneWidget);
-    expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Contact'), findsOneWidget);
-    expect(find.text('Accès administrateur'), findsOneWidget);
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Langue de l\'interface'), findsOneWidget);
+    expect(find.text('Rappels de cours'), findsOneWidget);
+    expect(find.text('Apparence & thème'), findsOneWidget);
+    expect(find.text("Centre d'aide (FAQ)"), findsOneWidget);
+    expect(find.text('Confidentialité & données'), findsOneWidget);
+    expect(find.text('Contacter le support'), findsOneWidget);
+    expect(find.text('Donner un avis'), findsOneWidget);
+    expect(find.textContaining('Recharger'), findsNothing);
   });
 
-  testWidgets('Le thème et les notifications peuvent être modifiés', (
+  testWidgets('La langue bascule l\'interface et persiste', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.text('Paramètres').last);
     await tester.pumpAndSettle();
-    await _ouvrirReglages(tester);
+    await tester.tap(find.text("Langue de l'interface"));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('English'));
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('theme-preference-setting')));
+    expect(find.text('Settings'), findsNWidgets(2));
+    expect(find.text('Help centre (FAQ)'), findsOneWidget);
+
+    // Tiroir langue.
+    await tester.tap(find.text('Interface language').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية').last);
+    await tester.pumpAndSettle();
+    expect(find.text('الإعدادات'), findsNWidgets(2));
+  });
+
+  testWidgets('Le thème peut être modifié depuis le tiroir', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apparence & thème'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clair').last);
     await tester.pumpAndSettle();
@@ -593,20 +714,25 @@ void main() {
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
       ThemeMode.light,
     );
+  });
 
-    await tester.tap(find.byType(SwitchListTile).last);
+  testWidgets('Les rappels se règlent avec les quatre délais autorisés', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Planning').last);
+    await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Notifications'));
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rappels de cours').first);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Les notifications sont désactivées dans les paramètres.'),
-      findsOneWidget,
-    );
-    expect(find.text('Historique'), findsOneWidget);
-    expect(find.text('Aucune notification'), findsOneWidget);
+    for (final delai in dureesRappelMinutes) {
+      expect(find.text('$delai min'), findsOneWidget);
+    }
+    expect(find.text('5 min'), findsOneWidget);
+    expect(find.text('10 min'), findsOneWidget);
   });
 
   testWidgets('Le thème et la sélection sont retrouvés au redémarrage', (
@@ -625,7 +751,7 @@ void main() {
     expect(find.text('S3'), findsOneWidget);
   });
 
-  testWidgets('Un profil mémorisé ouvre directement le planning', (
+  testWidgets('Un profil mémorisé ouvre directement la coquille', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -662,93 +788,114 @@ void main() {
     expect(find.byTooltip('Rechercher une séance'), findsNothing);
   });
 
-  testWidgets('L’accès administrateur demande le code temporaire', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CONTINUER'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline));
-    await tester.pumpAndSettle();
-    await _ouvrirReglages(tester);
-    await _ouvrirAccesAdmin(tester);
-    await tester.enterText(find.byType(TextField), 'MAUVAIS');
-    await tester.tap(find.text('Continuer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Code incorrect'), findsOneWidget);
-
-    await _ouvrirAccesAdmin(tester);
-    await tester.enterText(find.byType(TextField), 'TEST-ADMIN');
-    await tester.tap(find.text('Continuer'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Administration'), findsOneWidget);
-    expect(find.byTooltip('Modifier la séance'), findsWidgets);
-  });
-
-  testWidgets('Une séance supprimée par l’admin le reste après redémarrage', (
+  testWidgets('La console admin se configure puis se verrouille', (
     WidgetTester tester,
   ) async {
     final stockage = StockageMemoire();
-    Future<void> versAdmin() async {
-      await tester.pumpWidget(_app(stockage: stockage));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('CONTINUER'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
-      await tester.pumpAndSettle();
-      await _ouvrirReglages(tester);
-      await _ouvrirAccesAdmin(tester);
-      await tester.enterText(find.byType(TextField), 'TEST-ADMIN');
-      await tester.tap(find.text('Continuer'));
-      await tester.pumpAndSettle();
-    }
-
-    await versAdmin();
-    expect(find.text('4'), findsOneWidget);
-    await tester.tap(find.byTooltip('Supprimer la séance').first);
+    await _ouvrirConsoleDepuisSelection(tester, stockage);
+    // Cadenas → verrouillage ; mauvais code → message ; bon code → console.
+    await tester.tap(find.byTooltip('Verrouiller'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Supprimer'));
+    await tester.enterText(find.byType(TextField), 'MAUVAIS');
+    await tester.tap(find.text('Déverrouiller'));
     await tester.pumpAndSettle();
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Code incorrect'), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await versAdmin();
-    expect(find.text('3'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'CODE-TEST');
+    await tester.tap(find.text('Déverrouiller'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aperçu'), findsOneWidget);
+    expect(find.text('Système'), findsOneWidget);
   });
 
-  testWidgets('L’admin modifie une salle : alerte et historique', (
+  testWidgets('L’admin modifie une salle : alerte et journal', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(_app());
+    final stockage = StockageMemoire();
+    await tester.pumpWidget(_app(stockage: stockage));
     await tester.pumpAndSettle();
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline));
-    await tester.pumpAndSettle();
-    await _ouvrirReglages(tester);
-    await _ouvrirAccesAdmin(tester);
-    await tester.enterText(find.byType(TextField), 'TEST-ADMIN');
-    await tester.tap(find.text('Continuer'));
+
+    await _ouvrirConsoleDepuisShell(tester, stockage);
+    await tester.tap(find.text('Séances').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Modifier la séance').first);
+    await tester.tap(find.byTooltip('Salle modifiée').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'Salle 99');
-    await tester.tap(find.text('Enregistrer les modifications'));
+    await tester.enterText(find.byType(TextField), 'Salle 99');
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('→ Salle 99'), findsOneWidget);
-    expect(find.text('Salles modifiées'), findsOneWidget);
-    expect(find.text('5'), findsNothing);
+
+    // Journal d'audit visible dans l'aperçu.
+    await tester.tap(find.text('Aperçu'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Modification séance'), findsOneWidget);
   });
 
-  testWidgets('Le centre de notifications affiche l’historique réel', (
+  testWidgets('Une séance annulée génère une alerte visible', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final stockage = StockageMemoire();
+    await tester.pumpWidget(_app(stockage: stockage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+
+    await _ouvrirConsoleDepuisShell(tester, stockage);
+    await tester.tap(find.text('Séances').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Séance annulée').first);
+    await tester.pumpAndSettle();
+
+    // Retour à l'espace étudiant puis consultation des alertes.
+    await tester.tap(find.byTooltip('Espace étudiant'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alertes').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Séance annulée'), findsOneWidget);
+  });
+
+  testWidgets('Le rappel d’une séance se programme depuis son détail', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final espion = NotificationsEspion();
+    await tester.pumpWidget(_app(notifications: espion));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Planning').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grille').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Développement Mobile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Développement Mobile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(espion.programmees.length, semainesProgrammees);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(espion.programmees, isEmpty);
+  });
+
+  testWidgets('Le centre d’alertes affiche l’état vide et les actions', (
     WidgetTester tester,
   ) async {
     final espion = NotificationsEspion();
@@ -759,37 +906,17 @@ void main() {
     await tester.tap(find.text('Alertes').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('0 rappel(s) actif(s)'), findsOneWidget);
-    expect(find.text('Aucune notification'), findsOneWidget);
-    await tester.tap(find.text('Tester'));
-    await tester.pumpAndSettle();
-    expect(find.text('Test envoyé'), findsOneWidget);
-    expect(espion.affichees, [
-      'Test des notifications|Les notifications de l’emploi du temps fonctionnent.',
-    ]);
-  });
+    expect(find.text('Aucune alerte'), findsOneWidget);
+    expect(find.byTooltip('Tout marquer comme lu'), findsNothing);
+    expect(find.byTooltip("Vider l'historique"), findsOneWidget);
 
-  testWidgets('Le rappel d’une séance se programme depuis son détail', (
-    WidgetTester tester,
-  ) async {
-    final espion = NotificationsEspion();
-    await tester.pumpWidget(_app(notifications: espion));
+    // Corbeille → confirmation avant vidage.
+    await tester.tap(find.byTooltip("Vider l'historique"));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('CONTINUER'));
+    expect(find.text('Vider'), findsOneWidget);
+    await tester.tap(find.text('Vider').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Planning').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Vue semaine'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Programmation orientée objet'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
-    await tester.pumpAndSettle();
-
-    expect(espion.programmees.length, semainesProgrammees);
-    await tester.tap(find.byType(SwitchListTile));
-    await tester.pumpAndSettle();
-    expect(espion.programmees, isEmpty);
+    expect(find.text('Aucune alerte'), findsOneWidget);
   });
 
   group('Règles du planning', () {
@@ -807,6 +934,81 @@ void main() {
       expect(ancienneSalleApresModification(modifiee, 'Salle 1'), isNull);
       expect(salleModifiee(modifiee), isTrue);
       expect(salleModifiee(_seance()), isFalse);
+    });
+
+    test('Le statut horaire distingue en cours, à venir et passé', () {
+      expect(
+        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 9)),
+        StatutSeance.enCours,
+      );
+      expect(
+        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 7)),
+        StatutSeance.aVenir,
+      );
+      expect(
+        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 11)),
+        StatutSeance.passee,
+      );
+    });
+
+    test('Les annulations et rétablissements sont détectés', () {
+      final avant = {0: [_seance()]};
+      final apres = {0: [_seance(annulee: true)]};
+      final modifications = detecterModifications(avant, apres);
+      expect(modifications, hasLength(1));
+      expect(modifications.first, isA<AnnulationSeance>());
+      final retablie = detecterModifications(apres, avant);
+      expect(retablie.first, isA<RetablissementSeance>());
+    });
+
+    test('Les collisions globales sont détectées par motif', () {
+      final plannings = {
+        '${_g1.cle}': {
+          0: [_seance(salle: 'Salle 1', matiere: 'A')],
+        },
+        'GI|S3|G1': {
+          0: [
+            _seance(salle: 'Salle 1', matiere: 'B', horaire: '08:30 - 10:00'),
+            _seance(
+              matiere: 'C',
+              horaire: '14:00 - 16:00',
+              enseignant: 'Professeur',
+            ),
+          ],
+        },
+      };
+      final collisions = detecterCollisions(plannings);
+      expect(collisions.any((c) => c.motif == 'salle'), isTrue);
+      expect(
+        collisions.any((c) => c.motif == 'enseignant'),
+        isTrue,
+        reason: 'le même enseignant nommé sur deux groupes',
+      );
+      // Salle non définie : pas de collision de salle.
+      final planningsGeneriques = {
+        '${_g1.cle}': {
+          0: [_seance(salle: 'À confirmer')],
+        },
+        'GI|S3|G1': {
+          0: [_seance(salle: 'À confirmer', horaire: '08:30 - 10:00')],
+        },
+      };
+      expect(
+        detecterCollisions(planningsGeneriques).any((c) => c.motif == 'salle'),
+        isFalse,
+      );
+    });
+
+    test('La clé de sélection reconstitue la sélection', () {
+      final cle = Selection(
+        filiere: 'IA|double|barre',
+        semestre: 'S5',
+        groupe: 'G1',
+      ).cle;
+      final recree = Selection.depuisCle(cle);
+      expect(recree.filiere, 'IA|double|barre');
+      expect(recree.semestre, 'S5');
+      expect(recree.groupe, 'G1');
     });
   });
 
@@ -856,6 +1058,13 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    test('Les quatre délais de rappel sont acceptés, les autres refusés', () {
+      for (final minutes in [5, 10, 15, 30]) {
+        expect(() => avanceRappelPour(minutes), returnsNormally);
+      }
+      expect(() => avanceRappelPour(7), throwsArgumentError);
     });
   });
 
@@ -1019,7 +1228,37 @@ void main() {
 
       expect(rappels.estActif(_g1, 0, apres), isTrue);
       expect(rappels.alertes.first.titre, 'Changement de salle');
+      expect(rappels.alertes.first.type, TypeAlerte.salle);
       expect(espion.affichees.single, contains('Salle 1 → Salle 2'));
+    });
+
+    test('Une annulation crée une alerte et supprime le rappel', () async {
+      SharedPreferences.setMockInitialValues({});
+      final espion = NotificationsEspion();
+      final rappels = RappelsProvider(
+        preferences: const SharedPreferencesRepository(),
+        notifications: espion,
+        horloge: () => DateTime(2026, 12, 2, 8),
+      );
+      await rappels.definirActives(true);
+      final avant = _seance();
+      await rappels.basculer(
+        selection: _g1,
+        jour: 0,
+        seance: avant,
+        actif: true,
+      );
+      expect(rappels.estActif(_g1, 0, avant), isTrue);
+
+      await rappels.enregistrerModifications(
+        selection: _g1,
+        ancien: {0: [avant]},
+        nouveau: {0: [_seance(annulee: true)]},
+      );
+
+      expect(rappels.alertes.first.titre, 'Séance annulée');
+      expect(rappels.alertes.first.type, TypeAlerte.annulation);
+      expect(rappels.estActif(_g1, 0, _seance(annulee: true)), isFalse);
     });
 
     test('Une programmation partielle échoue sans activer le rappel', () async {
@@ -1071,6 +1310,18 @@ void main() {
       },
     );
 
+    test('Une annonce officielle arrive dans l’historique', () async {
+      SharedPreferences.setMockInitialValues({});
+      final rappels = RappelsProvider(
+        preferences: const SharedPreferencesRepository(),
+        notifications: NotificationsEspion(),
+        horloge: () => DateTime(2026, 12, 2, 8),
+      );
+      await rappels.publierAnnonce('Examen S5', 'Semaine du 15 décembre.');
+      expect(rappels.alertes.first.titre, 'Examen S5');
+      expect(rappels.alertes.first.type, TypeAlerte.annonce);
+    });
+
     test('Un rappel non sauvegardé est annulé', () async {
       SharedPreferences.setMockInitialValues({});
       final espion = NotificationsEspion();
@@ -1101,9 +1352,123 @@ void main() {
       const prefs = SharedPreferencesRepository();
       await prefs.sauvegarderSelection(_g1);
       await prefs.sauvegarderTheme(sombre: false);
+      await prefs.sauvegarderLangue('ar');
       final reglages = await prefs.chargerReglages();
       expect(reglages.selection, _g1);
       expect(reglages.themeSombre, isFalse);
+      expect(reglages.langue, 'ar');
+    });
+  });
+
+  group('Code administrateur', () {
+    test('Configuration refusée sous 4 caractères', () async {
+      SharedPreferences.setMockInitialValues({});
+      final code = AdminCodeSecurise();
+      expect(
+        () => code.configurer('abc'),
+        throwsArgumentError,
+      );
+    });
+
+    test('Vérification SHA-256 salée puis blocage après échecs', () async {
+      SharedPreferences.setMockInitialValues({});
+      final code = AdminCodeSecurise();
+      await code.configurer('CODE-TEST');
+
+      expect(await code.verifier('CODE-TEST'), ResultatVerification.reussi);
+      expect(await code.verifier('MAUVAIS'), ResultatVerification.echec);
+      expect(await code.verifier('MAUVAIS'), ResultatVerification.echec);
+      // Troisième échec → blocage.
+      expect(await code.verifier('MAUVAIS'), ResultatVerification.bloque);
+      expect(await code.blocageRestant, greaterThan(0));
+      // Même le bon code est refusé pendant le blocage.
+      expect(await code.verifier('CODE-TEST'), ResultatVerification.bloque);
+    });
+
+    test('Le changement de code exige l’ancien code', () async {
+      SharedPreferences.setMockInitialValues({});
+      final code = AdminCodeSecurise();
+      await code.configurer('ANCIEN-1');
+      await expectLater(
+        code.changerCode('FAUX', 'NOUVEAU-2'),
+        throwsStateError,
+      );
+      await code.changerCode('ANCIEN-1', 'NOUVEAU-2');
+      expect(await code.verifier('NOUVEAU-2'), ResultatVerification.reussi);
+    });
+  });
+
+  group('Export .ics', () {
+    test('Le calendrier RFC 5545 exclut les séances annulées', () {
+      final planning = {
+        0: [
+          _seance(matiere: 'A, B; C', salle: 'Salle 1'),
+          _seance(matiere: 'Annulée', annulee: true, horaire: '10:00 - 11:30'),
+        ],
+      };
+      final ics = genererIcsSemaine(
+        planning: planning,
+        maintenant: DateTime(2026, 12, 2, 10),
+      );
+      expect(ics, contains('BEGIN:VCALENDAR'));
+      expect(ics, contains('VERSION:2.0'));
+      expect(ics, contains('BEGIN:VEVENT'));
+      expect(ics, contains(r'A\, B\; C'));
+      expect(ics, isNot(contains('Annulée')));
+      // Lundi de la semaine du mercredi 2 décembre 2026 : le 30 novembre.
+      expect(ics, contains('DTSTART:20261130T080000'));
+      expect(ics, contains('DTEND:20261130T100000'));
+      expect(ics, contains('END:VCALENDAR'));
+    });
+
+    test('Le résumé texte liste les jours et séances', () {
+      final resume = resumerSemaine({0: [_seance()]});
+      expect(resume, contains('Lundi'));
+      expect(resume, contains('08:00 - 10:00'));
+      expect(resumerSemaine({}), 'Aucune séance cette semaine.');
+    });
+  });
+
+  group('Langues', () {
+    test('Les traductions couvrent les trois langues', () {
+      expect(Langue.depuisCode('en'), Langue.anglais);
+      expect(Langue.depuisCode('ar'), Langue.arabe);
+      expect(Langue.depuisCode(null), Langue.francais);
+      expect(Langue.arabe.direction, TextDirection.rtl);
+      expect(Langue.francais.direction, TextDirection.ltr);
+    });
+  });
+
+  group('Sauvegarde JSON', () {
+    test('Export puis import restituent le catalogue et les plannings', () async {
+      final stockage = StockageMemoire();
+      final gestion = AdminRepository(
+        catalogue: stockage,
+        stockagePlanning: stockage,
+        administration: stockage,
+        listerPlannings: stockage.listerPlannings,
+      );
+      await stockage.ecrire(_g1, {0: [_seance()]});
+      await gestion.ajouterLocal(
+        LocalSalle(nom: 'Amphi A', batiment: 'Amphi', etage: 'RDC', capacite: 300),
+      );
+
+      final sauvegarde = await gestion.exporterJson();
+      final decode = jsonDecode(sauvegarde) as Map<String, dynamic>;
+      expect(decode['plannings'], contains(_g1.cle));
+
+      // Second stockage : l'import restaure tout.
+      final autre = StockageMemoire();
+      final gestionBis = AdminRepository(
+        catalogue: autre,
+        stockagePlanning: autre,
+        administration: autre,
+        listerPlannings: autre.listerPlannings,
+      );
+      await gestionBis.importerJson(sauvegarde);
+      final planningRestaure = await gestionBis.lirePlanning(_g1);
+      expect(planningRestaure[0]!.single.matiere, 'Algèbre');
+      expect(await gestionBis.listerLocaux(), hasLength(1));
     });
   });
 }
@@ -1157,3 +1522,4 @@ class _StockageEnPanne extends StockageMemoire {
 }
 
 void _ignorerSeance(Seance seance) {}
+

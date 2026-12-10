@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'planning_screen.dart';
+import 'fso_shell.dart';
 import 'providers/reglages_provider.dart';
 import 'selection_screen.dart';
 import 'ump_splash_animation.dart';
@@ -47,7 +47,7 @@ class _DestinationInitiale extends StatelessWidget {
       if (reglages.erreur != null || !reglages.profilMemorise) {
         return const SelectionScreen();
       }
-      return const PlanningScreen();
+      return const FsoShell();
     },
   );
 }

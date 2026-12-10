@@ -11,6 +11,7 @@ class Seance {
     required this.horaire,
     required this.salle,
     this.ancienneSalle,
+    this.annulee = false,
     this.jour,
     this.date,
   });
@@ -25,6 +26,9 @@ class Seance {
   final String horaire;
   final String salle;
   final String? ancienneSalle;
+
+  /// Séance annulée par l'administration (fiche §4 — détail, tuiles barrées).
+  final bool annulee;
   final int? jour;
   final DateTime? date;
 
@@ -39,6 +43,7 @@ class Seance {
     'horaire': horaire,
     'salle': salle,
     'ancienneSalle': ancienneSalle,
+    'annulee': annulee ? 1 : 0,
     'jour': jour,
     'date': date?.toIso8601String(),
   };
@@ -54,6 +59,7 @@ class Seance {
     horaire: map['horaire'] as String,
     salle: map['salle'] as String,
     ancienneSalle: map['ancienneSalle'] as String?,
+    annulee: (map['annulee'] as num?)?.toInt() == 1,
     jour: (map['jour'] as num?)?.toInt(),
     date: map['date'] == null ? null : DateTime.parse(map['date'] as String),
   );
@@ -69,6 +75,7 @@ class Seance {
     String? horaire,
     String? salle,
     String? ancienneSalle,
+    bool? annulee,
     int? jour,
     DateTime? date,
   }) {
@@ -83,6 +90,7 @@ class Seance {
       horaire: horaire ?? this.horaire,
       salle: salle ?? this.salle,
       ancienneSalle: ancienneSalle ?? this.ancienneSalle,
+      annulee: annulee ?? this.annulee,
       jour: jour ?? this.jour,
       date: date ?? this.date,
     );

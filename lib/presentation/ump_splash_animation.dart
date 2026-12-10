@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 
+/// Splash UMP — fiche technique §2.
+///
+/// Séquence exacte sur 1650 ms, cliquable pour passer immédiatement :
+/// 0→34 % montée du mortier avec rebond, 34→60 % cascade des lettres U M P
+/// (80 ms d'écart), 64→80 % trait bleu, 74→92 % sous-titre faculté.
 class UmpSplashAnimation extends StatefulWidget {
   const UmpSplashAnimation({super.key, required this.onDone});
 
@@ -53,107 +57,102 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: _finish,
-    child: Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final progress = _controller.value;
-            final capProgress = (progress / 0.56).clamp(0.0, 1.0);
-            final capY = capProgress < 0.56
-                ? lerpDouble(
-                    220,
-                    -96,
-                    Curves.easeOutCubic.transform(capProgress / 0.56),
-                  )!
-                : lerpDouble(
-                    -96,
-                    -34,
-                    Curves.easeOutBack.transform((capProgress - 0.56) / 0.44),
-                  )!;
-            final capScale = capProgress < 0.56
-                ? lerpDouble(0.7, 1.14, capProgress / 0.56)!
-                : lerpDouble(1.14, 1, (capProgress - 0.56) / 0.44)!;
-            final capRotation = capProgress < 0.56
-                ? lerpDouble(-0.35, 0.17, capProgress / 0.56)!
-                : lerpDouble(0.17, 0, (capProgress - 0.56) / 0.44)!;
-            final barProgress = ((progress - 0.92) / 0.07).clamp(0.0, 1.0);
+  Widget build(BuildContext context) {
+    final luminosite = Theme.of(context).brightness;
+    final clair = luminosite == Brightness.light;
+    final fond = clair
+        ? FsoPalette.splashBackgroundLight
+        : FsoPalette.splashBackgroundDark;
+    final encre = clair ? FsoPalette.splashCap : FsoPalette.textPrimaryDark;
+    final sousTitre = clair
+        ? FsoPalette.textSecondaryLight
+        : FsoPalette.textSecondaryDark;
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Opacity(
-                  opacity: (capProgress * 3).clamp(0.0, 1.0),
-                  child: Transform.translate(
-                    offset: Offset(0, capY),
-                    child: Transform.rotate(
-                      angle: capRotation,
-                      child: Transform.scale(
-                        scale: capScale,
-                        child: const CustomPaint(
-                          size: Size(104, 104),
-                          painter: _GraduationCapPainter(),
-                        ),
-                      ),
-                    ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _finish,
+      child: Scaffold(
+        backgroundColor: fond,
+        body: Center(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final progression = _controller.value;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _mortier(progression, fond, clair),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var index = 0; index < 3; index++)
+                        _lettre(index, progression, encre),
+                    ],
                   ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var index = 0; index < 3; index++)
-                      _letter(index, progress),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Transform.scale(
-                  scaleX: Curves.easeOutCubic.transform(barProgress),
-                  child: Opacity(
-                    opacity: barProgress,
-                    child: Container(
-                      width: 56,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: FsoPalette.primary,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+                  const SizedBox(height: 14),
+                  _trait(progression),
+                  const SizedBox(height: 12),
+                  _sousTitre(progression, sousTitre),
+                ],
+              );
+            },
+          ),
         ),
       ),
-    ),
-  );
-
-  Widget _letter(int index, double progress) {
-    const letters = ['U', 'M', 'P'];
-    final start = 0.56 + index * 0.11;
-    final opacity = Curves.easeOutCubic.transform(
-      ((progress - start) / 0.12).clamp(0.0, 1.0),
     );
+  }
+
+  /// 0 % → 34 % : montée de bas en haut avec léger rebond
+  /// (easeOutCubic puis easeOutBack) et rotation -0.28 → +0.12 → 0 rad.
+  Widget _mortier(double progression, Color fond, bool clair) {
+    const finMontee = 0.34;
+    final montee = (progression / finMontee).clamp(0.0, 1.0);
+    final y = lerpDouble(220, 0, Curves.easeOutCubic.transform(montee))!;
+    final echelle = lerpDouble(0.86, 1, Curves.easeOutBack.transform(montee))!;
+    final rotation = montee < 1
+        ? lerpDouble(-0.28, 0.12, montee)!
+        : lerpDouble(0.12, 0, ((progression - 0.34) / 0.10).clamp(0.0, 1.0))!;
+
     return Opacity(
-      opacity: opacity,
+      opacity: (montee * 3).clamp(0.0, 1.0),
       child: Transform.translate(
-        offset: Offset(0, lerpDouble(24, 0, opacity)!),
-        child: Transform.scale(
-          scale: lerpDouble(0.88, 1, opacity)!,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: lerpDouble(8, 2, opacity)!,
+        offset: Offset(0, y),
+        child: Transform.rotate(
+          angle: rotation,
+          child: Transform.scale(
+            scale: echelle,
+            child: CustomPaint(
+              size: const Size(104, 104),
+              painter: _GraduationCapPainter(clair: clair, fond: fond),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 34 % → 60 % : révélation en cascade, 80 ms d'écart entre les lettres.
+  Widget _lettre(int index, double progression, Color encre) {
+    const debut = 0.34;
+    const pas = 80 / 1650;
+    final t = ((progression - (debut + index * pas)) / 0.10).clamp(0.0, 1.0);
+    final courbe = Curves.easeOutCubic.transform(t);
+    return Opacity(
+      opacity: courbe,
+      child: Transform.translate(
+        offset: Offset(0, lerpDouble(20, 0, courbe)!),
+        child: Transform.scale(
+          scale: lerpDouble(0.88, 1, courbe)!,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: lerpDouble(9, 3, courbe)!),
             child: Text(
-              letters[index],
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 64,
+              const ['U', 'M', 'P'][index],
+              style: TextStyle(
+                fontFamily: FsoTypographie.famille,
+                fontSize: 56,
                 fontWeight: FontWeight.w800,
-                color: FsoPalette.splashBackground,
+                color: encre,
                 height: 1,
               ),
             ),
@@ -162,24 +161,73 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
       ),
     );
   }
+
+  /// 64 % → 80 % : déploiement horizontal du trait bleu 58 × 4 px.
+  Widget _trait(double progression) {
+    final t = ((progression - 0.64) / 0.16).clamp(0.0, 1.0);
+    final courbe = Curves.easeOutCubic.transform(t);
+    return Transform.scale(
+      scaleX: courbe,
+      child: Opacity(
+        opacity: courbe,
+        child: Container(
+          width: 58,
+          height: 4,
+          decoration: BoxDecoration(
+            color: FsoPalette.primary,
+            borderRadius: BorderRadius.circular(99),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 74 % → 92 % : fondu du sous-titre faculté.
+  Widget _sousTitre(double progression, Color couleur) {
+    final t = ((progression - 0.74) / 0.18).clamp(0.0, 1.0);
+    final courbe = Curves.easeOutCubic.transform(t);
+    return Opacity(
+      opacity: courbe,
+      child: Transform.translate(
+        offset: Offset(0, lerpDouble(8, 0, courbe)!),
+        child: Text(
+          'Faculté des Sciences · Oujda',
+          style: TextStyle(
+            fontFamily: FsoTypographie.famille,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: couleur,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
+/// Mortier universitaire vectoriel : toque noire + gland doré.
 class _GraduationCapPainter extends CustomPainter {
-  const _GraduationCapPainter();
+  const _GraduationCapPainter({required this.clair, required this.fond});
+
+  final bool clair;
+  final Color fond;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 64, size.height / 64);
-    final top = Path()
+    final toque = clair
+        ? FsoPalette.splashCap
+        : FsoPalette.splashCapDark;
+
+    final plateau = Path()
       ..moveTo(32, 11)
       ..lineTo(5, 24)
       ..lineTo(32, 37)
       ..lineTo(59, 24)
       ..close();
-    canvas.drawShadow(top, Colors.black, 8, false);
-    canvas.drawPath(top, Paint()..color = FsoPalette.splashCap);
+    canvas.drawShadow(plateau, Colors.black, 8, false);
+    canvas.drawPath(plateau, Paint()..color = toque);
 
-    final crown = Path()
+    final calotte = Path()
       ..moveTo(16, 30.5)
       ..lineTo(16, 43)
       ..cubicTo(16, 47.6, 23.2, 51.5, 32, 51.5)
@@ -187,18 +235,14 @@ class _GraduationCapPainter extends CustomPainter {
       ..lineTo(48, 30.5)
       ..lineTo(32, 38)
       ..close();
-    canvas.drawPath(crown, Paint()..color = FsoPalette.splashBackground);
+    canvas.drawPath(calotte, Paint()..color = fond);
 
-    final tassel = Paint()
+    final gland = Paint()
       ..color = FsoPalette.splashGold
       ..strokeWidth = 2.8
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(53, 26.8), const Offset(53, 42), tassel);
-    canvas.drawCircle(
-      const Offset(53, 44.2),
-      3.2,
-      Paint()..color = tassel.color,
-    );
+    canvas.drawLine(const Offset(53, 26.8), const Offset(53, 42), gland);
+    canvas.drawCircle(const Offset(53, 44.2), 3.2, Paint()..color = gland.color);
     canvas.drawCircle(
       const Offset(32, 24),
       2.3,
@@ -207,5 +251,6 @@ class _GraduationCapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _GraduationCapPainter oldDelegate) =>
+      oldDelegate.clair != clair;
 }
