@@ -420,6 +420,7 @@ class _PlanningScreenState extends State<PlanningScreen>
   Widget _vueCalendrier(PlanningProvider planning, ReglagesProvider reglages) {
     final couleurs = Theme.of(context).colorScheme;
     final sombre = Theme.of(context).brightness == Brightness.dark;
+    final anneeCourante = DateTime.now().year;
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
@@ -431,8 +432,8 @@ class _PlanningScreenState extends State<PlanningScreen>
             child: legatoire.Material(
               color: Colors.transparent,
               child: TableCalendar<Seance>(
-                firstDay: DateTime.utc(2020, 1, 1),
-                lastDay: DateTime.utc(2100, 12, 31),
+                firstDay: DateTime.utc(anneeCourante - 5, 1, 1),
+                lastDay: DateTime.utc(anneeCourante + 5, 12, 31),
                 focusedDay: _focusedDay,
                 startingDayOfWeek: StartingDayOfWeek.monday,
                 calendarFormat: _formatCalendrier,

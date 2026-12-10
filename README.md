@@ -12,20 +12,24 @@ d'incohérences documenté dans
 
 ## Fonctionnalités
 
-- **Splash UMP** animé 1650 ms (mortier universitaire en `CustomPaint`,
-  cascade U M P, skippable d'un tap).
+- **Splash FSO** animé 1650 ms (mortier universitaire en `CustomPaint`,
+  cascade F S O, sans sous-titre ni barre décorative, skippable d'un tap).
 - **Sélection** filière → semestre → groupe (tiroirs du bas à coches,
-  cascade de réinitialisation).
+  cascade de réinitialisation). La sélection est proposée après le splash
+  tant que « Mémoriser mon profil » n'est pas activé; sinon le planning s'ouvre
+  directement après l'animation.
 - **Coquille `FsoShell`** responsive : barre basse fondue translucide
-  (< 860 px, flou 16, sans pilule) avec icône calendrier affichant le
-  numéro du jour réel ; barre latérale 246 px sur tablette/bureau.
+  (< 860 px, flou 16, sans pilule) avec une icône calendrier ; barre latérale
+  246 px sur tablette/bureau.
 - **Aujourd'hui** : tuiles en direct (décompte « En cours · Reste X min »),
-  segment `[Tous | Cours | TD | TP]`, cloche de rappel rapide, carte
+  accents distincts pour les cours, TD et TP, segment `[Tous | Cours | TD | TP]`,
+  cloche de rappel rapide, carte
   « Prochaine séance », bandeau rouge si salle modifiée et mention des
   séances estimées (sans rappel avant confirmation).
 - **Planning** : modes Jour · Grille · Calendrier, recherche instantanée
   normalisée (matière, enseignant, salle), marqueurs colorés par type,
-  **export `.ics`** (RFC 5545) + résumé copiable.
+  calendrier navigable sur une fenêtre de cinq ans avant/après l'année
+  courante, **export `.ics`** (RFC 5545) + résumé copiable.
 - **Alertes typées** (changement de salle, annulation, rétablissement,
   annonce) plafonnées à 50, filtres, « Voir la séance ».
 - **Rappels** programmés 4 semaines à l'avance, délais 5/10/15/30 min,
@@ -72,7 +76,7 @@ un test dédié. Détails : [`docs/polices.md`](docs/polices.md).
 ```sh
 flutter pub get
 flutter analyze   # 0 erreur
-flutter test      # 75 tests
+flutter test      # suite complète
 flutter build apk --release
 ```
 
