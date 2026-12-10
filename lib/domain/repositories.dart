@@ -13,24 +13,13 @@ typedef PlanningParJour = Map<int, List<Seance>>;
 
 enum ThemePreference { clair, sombre, automatique }
 
-class SourceIndisponibleException implements Exception {
-  const SourceIndisponibleException();
-}
-
-abstract interface class SessionAdministrateurExpiree implements Exception {}
-
 abstract interface class CatalogueRepository {
   Future<PlanningCatalogue> chargerCatalogue();
 }
 
-/// Une origine de données en lecture seule : démonstration ou API.
+/// Une origine de données en lecture seule : données embarquées dans l'app.
 abstract interface class SourcePlanning {
   Future<PlanningParJour> charger(Selection selection);
-}
-
-/// Une source qui conserve aussi les changements du planning.
-abstract interface class SourcePlanningEcriture implements SourcePlanning {
-  Future<void> enregistrer(Selection selection, PlanningParJour planning);
 }
 
 /// Le planning utilisé par l'application, avec sauvegarde sur l'appareil.
@@ -38,21 +27,9 @@ abstract interface class PlanningRepository implements SourcePlanning {
   Future<void> enregistrer(Selection selection, PlanningParJour planning);
 
   Future<DateTime?> derniereSynchronisation(Selection selection);
-  bool get derniereLectureHorsLigne;
-  bool get actualisationAutomatiqueDisponible;
 
   /// Oublie la copie locale et revient aux données de la source.
   Future<void> reinitialiser(Selection selection);
-}
-
-class PlanningVersionConflict implements Exception {
-  const PlanningVersionConflict(this.versionServeur);
-
-  final int versionServeur;
-
-  @override
-  String toString() =>
-      'Le planning a été modifié par un autre administrateur (version $versionServeur).';
 }
 
 class Reglages {
@@ -92,11 +69,6 @@ abstract interface class AdminAuthorizer {
   String? get motifIndisponibilite;
 
   Future<bool> verifierCode(String code);
-}
-
-abstract interface class EtatReseauRepository {
-  Stream<bool> get changements;
-  Future<bool> get reseauDisponible;
 }
 
 abstract interface class ServiceNotifications {
