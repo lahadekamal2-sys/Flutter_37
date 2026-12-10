@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:emploi_du_temps/data/admin_authorizer.dart';
@@ -97,48 +95,6 @@ class NotificationsEspion implements ServiceNotifications {
   Future<void> annulerTout() async => programmees.clear();
 }
 
-class EtatReseauDeTest implements EtatReseauRepository {
-  const EtatReseauDeTest({this.disponible = true});
-
-  final bool disponible;
-
-  @override
-  Stream<bool> get changements => const Stream<bool>.empty();
-
-  @override
-  Future<bool> get reseauDisponible async => disponible;
-}
-
-class EtatReseauControle implements EtatReseauRepository {
-  EtatReseauControle(this._disponible);
-
-  final _changements = StreamController<bool>.broadcast(sync: true);
-  bool _disponible;
-
-  @override
-  Stream<bool> get changements => _changements.stream;
-
-  @override
-  Future<bool> get reseauDisponible async => _disponible;
-
-  void definir(bool disponible) {
-    _disponible = disponible;
-    _changements.add(disponible);
-  }
-
-  Future<void> fermer() => _changements.close();
-}
-
-class SourcePlanningEspion implements SourcePlanning {
-  int chargements = 0;
-
-  @override
-  Future<PlanningParJour> charger(Selection selection) async {
-    chargements++;
-    return {};
-  }
-}
-
 class MonApp extends StatelessWidget {
   const MonApp({
     super.key,
@@ -146,14 +102,12 @@ class MonApp extends StatelessWidget {
     required this.stockage,
     required this.notifications,
     required this.adminAuthorizer,
-    required this.etatReseau,
   });
 
   final SourcePlanning? source;
   final StockagePlanning stockage;
   final ServiceNotifications notifications;
   final AdminAuthorizer adminAuthorizer;
-  final EtatReseauRepository etatReseau;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +122,6 @@ class MonApp extends StatelessWidget {
       preferences: preferences,
       notifications: notifications,
       adminAuthorizer: adminAuthorizer,
-      etatReseau: etatReseau,
       child: Consumer<ReglagesProvider>(
         builder: (context, reglages, _) => MaterialApp(
           title: 'Emploi du Temps FSO',
@@ -193,13 +146,11 @@ Widget _app({
   StockageMemoire? stockage,
   NotificationsEspion? notifications,
   SourcePlanning? source,
-  EtatReseauRepository? etatReseau,
 }) => MonApp(
   source: source,
   stockage: stockage ?? StockageMemoire(),
   notifications: notifications ?? NotificationsEspion(),
   adminAuthorizer: const LocalAdminAuthorizer('TEST-ADMIN'),
-  etatReseau: etatReseau ?? const EtatReseauDeTest(),
 );
 
 Future<void> _ouvrirReglages(WidgetTester tester) async {
@@ -255,7 +206,6 @@ void main() {
         preferences: const SharedPreferencesRepository(),
         notifications: NotificationsEspion(),
         adminAuthorizer: const LocalAdminAuthorizer('TEST-ADMIN'),
-        etatReseau: const EtatReseauDeTest(),
       ),
     );
     await tester.pump();
@@ -504,7 +454,7 @@ void main() {
     expect(find.text('Profil'), findsOneWidget);
   });
 
-  testWidgets('Le planning propose une synchronisation manuelle et par geste', (
+  testWidgets('Le planning propose un rechargement manuel et par geste', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
@@ -514,38 +464,13 @@ void main() {
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Synchroniser'), findsOneWidget);
+    expect(find.byTooltip('Recharger'), findsOneWidget);
     expect(find.byType(RefreshIndicator), findsOneWidget);
-    expect(
-      find.text('En ligne · aucune synchronisation enregistrée'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Données locales'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Synchroniser'));
+    await tester.tap(find.byTooltip('Recharger'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Synchroniser'), findsOneWidget);
-  });
-
-  testWidgets('Resynchronise automatiquement au retour du réseau', (
-    WidgetTester tester,
-  ) async {
-    final reseau = EtatReseauControle(false);
-    addTearDown(reseau.fermer);
-    final source = SourcePlanningEspion();
-
-    await tester.pumpWidget(_app(source: source, etatReseau: reseau));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CONTINUER'));
-    await tester.pumpAndSettle();
-    expect(source.chargements, 1);
-
-    reseau.definir(true);
-    await tester.pumpAndSettle();
-
-    expect(source.chargements, 2);
-    await tester.tap(find.text('Planning').last);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('En ligne'), findsOneWidget);
+    expect(find.byTooltip('Recharger'), findsOneWidget);
   });
 
   testWidgets('Les filtres d’accueil affichent les séances par type', (
