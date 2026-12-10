@@ -43,10 +43,9 @@ class PlanningProvider extends ChangeNotifier {
       _seances.values.expand((liste) => liste).where(salleModifiee).length;
 
   /// Copie défensive : l'appelant peut trier la liste sans risque.
-  List<Seance> seancesPourDate(DateTime date) =>
-      List<Seance>.of(
-        _seances[date.weekday - DateTime.monday] ?? const <Seance>[],
-      );
+  List<Seance> seancesPourDate(DateTime date) => List<Seance>.of(
+    _seances[date.weekday - DateTime.monday] ?? const <Seance>[],
+  );
 
   int? jourDe(Seance seance) {
     for (final journee in _seances.entries) {

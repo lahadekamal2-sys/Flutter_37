@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -345,7 +346,10 @@ void main() {
     expect(find.text('Semestre'), findsOneWidget);
     expect(find.text('Groupe'), findsOneWidget);
     expect(find.text('CONTINUER'), findsOneWidget);
-    expect(find.byKey(const ValueKey('university-name-bubble')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('university-name-bubble')),
+      findsOneWidget,
+    );
   });
 
   test('Le modèle de séance se sérialise pour SQLite', () {
@@ -384,10 +388,7 @@ void main() {
     expect(find.text('CONTINUER'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(find.byType(Card), findsNothing);
-    expect(
-      tester.getSize(find.byType(SelectionScreen)).height,
-      greaterThan(0),
-    );
+    expect(tester.getSize(find.byType(SelectionScreen)).height, greaterThan(0));
   });
 
   test('Le libellé de filière ne répète pas semestre et groupe', () {
@@ -595,7 +596,9 @@ void main() {
     await tester.tap(find.text('Jour').last);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining(joursSemaine[DateTime.now().weekday - 1].substring(0, 3)),
+      find.textContaining(
+        joursSemaine[DateTime.now().weekday - 1].substring(0, 3),
+      ),
       findsWidgets,
     );
   });
@@ -952,8 +955,12 @@ void main() {
     });
 
     test('Les annulations et rétablissements sont détectés', () {
-      final avant = {0: [_seance()]};
-      final apres = {0: [_seance(annulee: true)]};
+      final avant = {
+        0: [_seance()],
+      };
+      final apres = {
+        0: [_seance(annulee: true)],
+      };
       final modifications = detecterModifications(avant, apres);
       expect(modifications, hasLength(1));
       expect(modifications.first, isA<AnnulationSeance>());
@@ -963,7 +970,7 @@ void main() {
 
     test('Les collisions globales sont détectées par motif', () {
       final plannings = {
-        '${_g1.cle}': {
+        _g1.cle: {
           0: [_seance(salle: 'Salle 1', matiere: 'A')],
         },
         'GI|S3|G1': {
@@ -986,7 +993,7 @@ void main() {
       );
       // Salle non définie : pas de collision de salle.
       final planningsGeneriques = {
-        '${_g1.cle}': {
+        _g1.cle: {
           0: [_seance(salle: 'À confirmer')],
         },
         'GI|S3|G1': {
@@ -1252,8 +1259,12 @@ void main() {
 
       await rappels.enregistrerModifications(
         selection: _g1,
-        ancien: {0: [avant]},
-        nouveau: {0: [_seance(annulee: true)]},
+        ancien: {
+          0: [avant],
+        },
+        nouveau: {
+          0: [_seance(annulee: true)],
+        },
       );
 
       expect(rappels.alertes.first.titre, 'Séance annulée');
@@ -1364,10 +1375,7 @@ void main() {
     test('Configuration refusée sous 4 caractères', () async {
       SharedPreferences.setMockInitialValues({});
       final code = AdminCodeSecurise();
-      expect(
-        () => code.configurer('abc'),
-        throwsArgumentError,
-      );
+      expect(() => code.configurer('abc'), throwsArgumentError);
     });
 
     test('Vérification SHA-256 salée puis blocage après échecs', () async {
@@ -1422,10 +1430,30 @@ void main() {
     });
 
     test('Le résumé texte liste les jours et séances', () {
-      final resume = resumerSemaine({0: [_seance()]});
+      final resume = resumerSemaine({
+        0: [_seance()],
+      });
       expect(resume, contains('Lundi'));
       expect(resume, contains('08:00 - 10:00'));
       expect(resumerSemaine({}), 'Aucune séance cette semaine.');
+    });
+  });
+
+  group('Système de design', () {
+    testWidgets('Les polices de la fiche sont embarquées', (
+      WidgetTester tester,
+    ) async {
+      final manifeste = jsonDecode(
+        await rootBundle.loadString('FontManifest.json'),
+      ) as List<dynamic>;
+      final familles = manifeste
+          .map((entree) => (entree as Map)['family'] as String)
+          .toSet();
+      // §1.1 : Manrope (400–800) pour fr/en et IBM Plex Sans Arabic (400 et
+      // 700) pour l'arabe, embarquées via `bawarii_ui` / `nadeem_font` —
+      // aucune police n'est téléchargée au lancement (100 % local).
+      expect(familles, contains('packages/bawarii_ui/Manrope'));
+      expect(familles, contains('packages/nadeem_font/IBMPlexSansArabic'));
     });
   });
 
@@ -1440,36 +1468,46 @@ void main() {
   });
 
   group('Sauvegarde JSON', () {
-    test('Export puis import restituent le catalogue et les plannings', () async {
-      final stockage = StockageMemoire();
-      final gestion = AdminRepository(
-        catalogue: stockage,
-        stockagePlanning: stockage,
-        administration: stockage,
-        listerPlannings: stockage.listerPlannings,
-      );
-      await stockage.ecrire(_g1, {0: [_seance()]});
-      await gestion.ajouterLocal(
-        LocalSalle(nom: 'Amphi A', batiment: 'Amphi', etage: 'RDC', capacite: 300),
-      );
+    test(
+      'Export puis import restituent le catalogue et les plannings',
+      () async {
+        final stockage = StockageMemoire();
+        final gestion = AdminRepository(
+          catalogue: stockage,
+          stockagePlanning: stockage,
+          administration: stockage,
+          listerPlannings: stockage.listerPlannings,
+        );
+        await stockage.ecrire(_g1, {
+          0: [_seance()],
+        });
+        await gestion.ajouterLocal(
+          LocalSalle(
+            nom: 'Amphi A',
+            batiment: 'Amphi',
+            etage: 'RDC',
+            capacite: 300,
+          ),
+        );
 
-      final sauvegarde = await gestion.exporterJson();
-      final decode = jsonDecode(sauvegarde) as Map<String, dynamic>;
-      expect(decode['plannings'], contains(_g1.cle));
+        final sauvegarde = await gestion.exporterJson();
+        final decode = jsonDecode(sauvegarde) as Map<String, dynamic>;
+        expect(decode['plannings'], contains(_g1.cle));
 
-      // Second stockage : l'import restaure tout.
-      final autre = StockageMemoire();
-      final gestionBis = AdminRepository(
-        catalogue: autre,
-        stockagePlanning: autre,
-        administration: autre,
-        listerPlannings: autre.listerPlannings,
-      );
-      await gestionBis.importerJson(sauvegarde);
-      final planningRestaure = await gestionBis.lirePlanning(_g1);
-      expect(planningRestaure[0]!.single.matiere, 'Algèbre');
-      expect(await gestionBis.listerLocaux(), hasLength(1));
-    });
+        // Second stockage : l'import restaure tout.
+        final autre = StockageMemoire();
+        final gestionBis = AdminRepository(
+          catalogue: autre,
+          stockagePlanning: autre,
+          administration: autre,
+          listerPlannings: autre.listerPlannings,
+        );
+        await gestionBis.importerJson(sauvegarde);
+        final planningRestaure = await gestionBis.lirePlanning(_g1);
+        expect(planningRestaure[0]!.single.matiere, 'Algèbre');
+        expect(await gestionBis.listerLocaux(), hasLength(1));
+      },
+    );
   });
 }
 
@@ -1522,4 +1560,3 @@ class _StockageEnPanne extends StockageMemoire {
 }
 
 void _ignorerSeance(Seance seance) {}
-

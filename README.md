@@ -57,16 +57,17 @@ d'incohérences documenté dans
 
 ## Polices (fiche §1)
 
-`Manrope` + `IBM Plex Sans Arabic` sont référencées partout ; le repli
-système est automatique tant que les TTF ne sont pas embarqués.
-Procédure d'embarquement (2 minutes) : [`docs/polices.md`](docs/polices.md).
+`Manrope` (400–800) et `IBM Plex Sans Arabic` (400 et 700) sont **embarquées
+dans l'APK** via les paquets `bawarii_ui` et `nadeem_font` (aucun
+téléchargement au lancement, aucun binaire dans ce dépôt) et vérifiées par
+un test dédié. Détails : [`docs/polices.md`](docs/polices.md).
 
 ## Développement
 
 ```sh
 flutter pub get
 flutter analyze   # 0 erreur
-flutter test      # 74 tests
+flutter test      # 75 tests
 flutter build apk --release
 ```
 

@@ -57,7 +57,13 @@ class ProfilScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
-              _carteIdentite(context, couleurs, heuresTexte, nombreSeances, modules.length),
+              _carteIdentite(
+                context,
+                couleurs,
+                heuresTexte,
+                nombreSeances,
+                modules.length,
+              ),
               const SizedBox(height: 24),
               Text(
                 t(context, 'Mes modules du semestre'),
@@ -150,7 +156,10 @@ class ProfilScreen extends StatelessWidget {
                 Column(
                   children: [
                     ListTile(
-                      leading: Icon(Icons.tune_rounded, color: couleurs.primary),
+                      leading: Icon(
+                        Icons.tune_rounded,
+                        color: couleurs.primary,
+                      ),
                       title: Text(t(context, 'Paramètres')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: onOpenSettings,

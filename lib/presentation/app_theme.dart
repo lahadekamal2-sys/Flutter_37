@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:material_ui/material_ui.dart';
 
 /// Palette exacte de la fiche technique — mode clair et mode sombre.
@@ -55,16 +53,18 @@ class FsoPalette {
       };
 
   /// Ombre douce, affichée uniquement en mode clair (fiche §1).
-  static List<BoxShadow> ombreDouce(Brightness luminosite, {double blur = 14}) =>
-      luminosite == Brightness.light
-          ? [
-              BoxShadow(
-                color: FsoPalette.textPrimaryLight.withValues(alpha: 0.05),
-                blurRadius: blur,
-                offset: const Offset(0, 3),
-              ),
-            ]
-          : const [];
+  static List<BoxShadow> ombreDouce(
+    Brightness luminosite, {
+    double blur = 14,
+  }) => luminosite == Brightness.light
+      ? [
+          BoxShadow(
+            color: FsoPalette.textPrimaryLight.withValues(alpha: 0.05),
+            blurRadius: blur,
+            offset: const Offset(0, 3),
+          ),
+        ]
+      : const [];
 }
 
 /// Typographie unifiée de la fiche technique.
@@ -72,8 +72,10 @@ class FsoPalette {
 /// Manrope pour le français et l'anglais, IBM Plex Sans Arabic pour l'arabe ;
 /// les chiffres utilisent des figures tabulaires pour aligner les horaires.
 class FsoTypographie {
-  static const String famille = 'Manrope';
-  static const String familleArabe = 'IBMPlexSansArabic';
+  static const String famille = 'packages/bawarii_ui/Manrope';
+
+  /// Déclarée par le paquet `nadeem_font` (400 et 700).
+  static const String familleArabe = 'packages/nadeem_font/IBMPlexSansArabic';
 
   static const List<FontFeature> chiffresTabulaires = [
     FontFeature.tabularFigures(),
@@ -81,9 +83,7 @@ class FsoTypographie {
 
   /// Police adaptée à la langue courante (arabe → IBM Plex Sans Arabic).
   static String famillePour(BuildContext context) =>
-      Directionality.of(context) == TextDirection.rtl
-      ? familleArabe
-      : famille;
+      Directionality.of(context) == TextDirection.rtl ? familleArabe : famille;
 }
 
 /// Durées d'animation partagées.
@@ -118,23 +118,24 @@ class AppTheme {
             primaire: FsoPalette.primaryDark,
           );
 
-    final scheme = ColorScheme.fromSeed(
-      seedColor: clair ? FsoPalette.primary : FsoPalette.primaryDark,
-      brightness: luminosite,
-    ).copyWith(
-      primary: palette.primaire,
-      surface: palette.carte,
-      onSurface: palette.texte,
-      onSurfaceVariant: palette.texteDiscret,
-      outlineVariant: palette.contour,
-      secondaryContainer: palette.segment,
-      onSecondaryContainer: palette.texte,
-      surfaceContainerLowest: palette.canvas,
-      surfaceContainerLow: palette.encart,
-      surfaceContainer: palette.segment,
-      surfaceContainerHigh: palette.encart,
-      surfaceContainerHighest: palette.segment,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: clair ? FsoPalette.primary : FsoPalette.primaryDark,
+          brightness: luminosite,
+        ).copyWith(
+          primary: palette.primaire,
+          surface: palette.carte,
+          onSurface: palette.texte,
+          onSurfaceVariant: palette.texteDiscret,
+          outlineVariant: palette.contour,
+          secondaryContainer: palette.segment,
+          onSecondaryContainer: palette.texte,
+          surfaceContainerLowest: palette.canvas,
+          surfaceContainerLow: palette.encart,
+          surfaceContainer: palette.segment,
+          surfaceContainerHigh: palette.encart,
+          surfaceContainerHighest: palette.segment,
+        );
 
     final texteCouleur = palette.texte;
 
@@ -317,7 +318,9 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: clair ? FsoPalette.textPrimaryLight : FsoPalette.darkCard,
+        backgroundColor: clair
+            ? FsoPalette.textPrimaryLight
+            : FsoPalette.darkCard,
         contentTextStyle: TextStyle(
           fontFamily: FsoTypographie.famille,
           color: clair ? Colors.white : FsoPalette.textPrimaryDark,

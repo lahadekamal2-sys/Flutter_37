@@ -107,7 +107,7 @@ class SharedPreferencesRepository implements PreferencesRepository {
   Future<void> sauvegarderLangue(String code) async {
     await _verifierEcriture(
       (await _stockage).setString('langue', code),
-      'la langue de l\’interface',
+      "la langue de l’interface",
     );
   }
 

@@ -1,5 +1,3 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -57,23 +55,16 @@ enum Langue {
 /// En l'absence de ce widget (tests unitaires isolés), la langue par défaut
 /// reste le français : les clés sont alors affichées telles quelles.
 class LangueCourante extends InheritedWidget {
-  const LangueCourante({
-    super.key,
-    required this.langue,
-    required super.child,
-  });
+  const LangueCourante({super.key, required this.langue, required super.child});
 
   final Langue langue;
 
   static Langue de(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<LangueCourante>()
-          ?.langue ??
+      context.dependOnInheritedWidgetOfExactType<LangueCourante>()?.langue ??
       Langue.francais;
 
   @override
-  bool updateShouldNotify(LangueCourante ancienne) =>
-      ancienne.langue != langue;
+  bool updateShouldNotify(LangueCourante ancienne) => ancienne.langue != langue;
 }
 
 /// Traduit [cle] (chaîne française de référence) dans la langue courante.
