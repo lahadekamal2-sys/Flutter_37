@@ -113,11 +113,7 @@ class _AdminScreenState extends State<AdminScreen> {
         setState(() => _blocageRestant = blocage);
         _demarrerRebours();
         messager.showSnackBar(
-          SnackBar(
-            content: Text(
-              '${t(context, 'Réessayer')} : $blocage s.',
-            ),
-          ),
+          SnackBar(content: Text('${t(context, 'Réessayer')} : $blocage s.')),
         );
     }
   }
@@ -126,9 +122,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final messager = ScaffoldMessenger.of(context);
     if (code.trim().length < 4) {
       messager.showSnackBar(
-        SnackBar(
-          content: const Text('Minimum 4 caractères.'),
-        ),
+        SnackBar(content: const Text('Minimum 4 caractères.')),
       );
       return;
     }
@@ -151,24 +145,25 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     return switch (_etat) {
-      _EtatAcces.chargement =>
-        const Scaffold(body: Center(child: CircularProgressIndicator())),
-      _EtatAcces.aConfigurer => _EcranConfiguration(
-        onValider: _configurer,
+      _EtatAcces.chargement => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       ),
+      _EtatAcces.aConfigurer => _EcranConfiguration(onValider: _configurer),
       _EtatAcces.verrouille => _EcranVerrouille(
         blocageRestant: _blocageRestant,
         onDeverrouiller: _deverrouiller,
       ),
       _EtatAcces.ouvert => Listener(
         onPointerDown: (_) => _noterActivite(),
-        child: _ConsoleAdmin(onVerrouiller: () {
-          _surveillanceInactivite?.cancel();
-          setState(() {
-            _etat = _EtatAcces.verrouille;
-            _blocageRestant = 0;
-          });
-        }),
+        child: _ConsoleAdmin(
+          onVerrouiller: () {
+            _surveillanceInactivite?.cancel();
+            setState(() {
+              _etat = _EtatAcces.verrouille;
+              _blocageRestant = 0;
+            });
+          },
+        ),
       ),
     };
   }
@@ -420,10 +415,8 @@ Widget _carteAdmin(BuildContext context, Widget child, {EdgeInsets? padding}) {
   );
 }
 
-Text _titreCarteAdmin(BuildContext context, String texte) => Text(
-  texte,
-  style: Theme.of(context).textTheme.titleSmall,
-);
+Text _titreCarteAdmin(BuildContext context, String texte) =>
+    Text(texte, style: Theme.of(context).textTheme.titleSmall);
 
 /// Onglet Aperçu : 4 cartes KPI monochromes (Séances, Filières, Locaux,
 /// Groupes), carte Filières (Nom · X séances), activité récente (6 dernières
@@ -455,10 +448,12 @@ class _OngletApercu extends StatelessWidget {
                     t(context, 'Groupes'),
                     vue.catalogue.values.fold(
                       0,
-                      (total, semestres) => total + semestres.values.fold(
-                        0,
-                        (somme, groupes) => somme + groupes.length,
-                      ),
+                      (total, semestres) =>
+                          total +
+                          semestres.values.fold(
+                            0,
+                            (somme, groupes) => somme + groupes.length,
+                          ),
                     ),
                   ),
                 ]) ...[
@@ -569,14 +564,13 @@ class _OngletApercu extends StatelessWidget {
   }
 }
 
-typedef _VueApercu =
-    ({
-      PlanningCatalogue catalogue,
-      List<LocalSalle> locaux,
-      List<EntreeJournal> journal,
-      int totalSeances,
-      Map<String, int> seancesParFiliere,
-    });
+typedef _VueApercu = ({
+  PlanningCatalogue catalogue,
+  List<LocalSalle> locaux,
+  List<EntreeJournal> journal,
+  int totalSeances,
+  Map<String, int> seancesParFiliere,
+});
 
 Widget _kpi(BuildContext context, String label, int valeur) {
   final couleurs = Theme.of(context).colorScheme;
@@ -805,7 +799,7 @@ class _OngletFilieresState extends State<_OngletFilieres> {
                 context,
                 catalogue,
                 _cible,
-                t(context, 'Groupe') + ' (cible)',
+                "${t(context, 'Groupe')} (cible)",
                 (selection) => setState(() => _cible = selection),
               ),
               const SizedBox(height: 12),
@@ -818,14 +812,9 @@ class _OngletFilieresState extends State<_OngletFilieres> {
                     : () async {
                         final messager = ScaffoldMessenger.of(context);
                         try {
-                          await gestion.clonerEmploiDuTemps(
-                            _source!,
-                            _cible!,
-                          );
+                          await gestion.clonerEmploiDuTemps(_source!, _cible!);
                           messager.showSnackBar(
-                            const SnackBar(
-                              content: Text('Clonage terminé.'),
-                            ),
+                            const SnackBar(content: Text('Clonage terminé.')),
                           );
                         } catch (erreur) {
                           messager.showSnackBar(
@@ -849,13 +838,13 @@ class _OngletFilieresState extends State<_OngletFilieres> {
     ValueChanged<Selection> onChoisi,
   ) {
     final filieres = catalogue.keys.toList()..sort();
-    final filiere = valeur?.filiere ?? (filieres.isNotEmpty ? filieres.first : '');
+    final filiere =
+        valeur?.filiere ?? (filieres.isNotEmpty ? filieres.first : '');
     final semestres = catalogue[filiere]?.keys.toList() ?? <String>[];
     final semestre =
         valeur?.semestre ?? (semestres.isNotEmpty ? semestres.first : '');
     final groupes = catalogue[filiere]?[semestre] ?? <String>[];
-    final groupe =
-        valeur?.groupe ?? (groupes.isNotEmpty ? groupes.first : '');
+    final groupe = valeur?.groupe ?? (groupes.isNotEmpty ? groupes.first : '');
 
     return Row(
       children: [
@@ -876,7 +865,10 @@ class _OngletFilieresState extends State<_OngletFilieres> {
             underline: const SizedBox.shrink(),
             items: [
               for (final item in filieres)
-                DropdownMenuItem(value: item, child: Text(item, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: item,
+                  child: Text(item, overflow: TextOverflow.ellipsis),
+                ),
             ],
             onChanged: (choix) {
               if (choix == null) return;
@@ -929,11 +921,7 @@ class _OngletFilieresState extends State<_OngletFilieres> {
             onChanged: (choix) {
               if (choix == null) return;
               onChoisi(
-                Selection(
-                  filiere: filiere,
-                  semestre: semestre,
-                  groupe: choix,
-                ),
+                Selection(filiere: filiere, semestre: semestre, groupe: choix),
               );
             },
           ),
@@ -970,7 +958,9 @@ class _OngletFilieresState extends State<_OngletFilieres> {
     );
     if (nom == null || nom.isEmpty || !context.mounted) return;
     final catalogue = await gestion.lireCatalogue();
-    catalogue[nom] = {'S1': ['G1']};
+    catalogue[nom] = {
+      'S1': ['G1'],
+    };
     await gestion.enregistrerCatalogue(catalogue);
     await gestion.journaliser('Ajout filière', nom);
     _recharger();
@@ -1063,13 +1053,14 @@ class _OngletSeancesState extends State<_OngletSeances> {
 
   Future<void> _recharger() async {
     final gestion = context.read<GestionAcademique>();
+    final planningEtudiant = context.read<PlanningProvider>();
     final catalogue = await gestion.lireCatalogue();
     _catalogue = catalogue;
     // Le scope affiché par défaut est celui de l'étudiant courant.
     if (_scope == null ||
         !catalogue.containsKey(_scope!.filiere) ||
         !catalogue[_scope!.filiere]!.containsKey(_scope!.semestre)) {
-      final etudiant = context.read<PlanningProvider>().selection;
+      final etudiant = planningEtudiant.selection;
       if (etudiant != null &&
           catalogue.containsKey(etudiant.filiere) &&
           catalogue[etudiant.filiere]!.containsKey(etudiant.semestre)) {
@@ -1184,8 +1175,9 @@ class _OngletSeancesState extends State<_OngletSeances> {
                   ),
                 ),
               ),
-              for (final seance in [...?planning[jour]]
-                ..sort((a, b) => a.horaire.compareTo(b.horaire)))
+              for (final seance in [
+                ...?planning[jour],
+              ]..sort((a, b) => a.horaire.compareTo(b.horaire)))
                 _ligneSeance(context, jour, seance, gestion),
             ],
           ],
@@ -1193,13 +1185,10 @@ class _OngletSeancesState extends State<_OngletSeances> {
     );
   }
 
-  Widget _selecteursScope(
-    BuildContext context,
-    PlanningCatalogue catalogue,
-  ) {
+  Widget _selecteursScope(BuildContext context, PlanningCatalogue catalogue) {
     final scope = _scope!;
-    final semestres =
-        (catalogue[scope.filiere]?.keys.toList() ?? <String>[])..sort();
+    final semestres = (catalogue[scope.filiere]?.keys.toList() ?? <String>[])
+      ..sort();
     final groupes = catalogue[scope.filiere]?[scope.semestre] ?? const [];
     return _carteAdmin(
       context,
@@ -1211,11 +1200,17 @@ class _OngletSeancesState extends State<_OngletSeances> {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: t(context, 'Filière'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: [
                 for (final filiere in catalogue.keys.toList()..sort())
-                  DropdownMenuItem(value: filiere, child: Text(filiere, overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(
+                    value: filiere,
+                    child: Text(filiere, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (choix) {
                 if (choix == null) return;
@@ -1239,10 +1234,13 @@ class _OngletSeancesState extends State<_OngletSeances> {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: t(context, 'Semestre'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: [
-                for (final semestre in semestres!)
+                for (final semestre in semestres)
                   DropdownMenuItem(value: semestre, child: Text(semestre)),
               ],
               onChanged: (choix) {
@@ -1266,7 +1264,10 @@ class _OngletSeancesState extends State<_OngletSeances> {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: t(context, 'Groupe'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: [
                 for (final groupe in groupes)
@@ -1384,12 +1385,11 @@ class _OngletSeancesState extends State<_OngletSeances> {
   ) async {
     final resultat = await Navigator.of(context).push<MapEntry<int, Seance>>(
       MaterialPageRoute(
-        builder: (_) => AjouterSeanceScreen(
-          seanceInitiale: MapEntry(jour, seance),
-        ),
+        builder: (_) =>
+            AjouterSeanceScreen(seanceInitiale: MapEntry(jour, seance)),
       ),
     );
-    if (resultat == null || !mounted) return;
+    if (resultat == null || !context.mounted) return;
     await _appliquerModification(
       context,
       gestion,
@@ -1411,10 +1411,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
       context: context,
       builder: (dialogue) => AlertDialog(
         title: Text(t(context, 'Salle modifiée')),
-        content: TextField(
-          controller: controleur,
-          autofocus: true,
-        ),
+        content: TextField(controller: controleur, autofocus: true),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogue),
@@ -1427,7 +1424,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
         ],
       ),
     );
-    if (salle == null || salle == seance.salle || !mounted) return;
+    if (salle == null || salle == seance.salle || !context.mounted) return;
     final nouvelleSalle = ancienneSalleApresModification(seance, salle);
     await _appliquerModification(
       context,
@@ -1435,10 +1432,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
       ancienJour: jour,
       ancienne: seance,
       nouveauJour: jour,
-      nouvelle: seance.copyWith(
-        salle: salle,
-        ancienneSalle: nouvelleSalle,
-      ),
+      nouvelle: seance.copyWith(salle: salle, ancienneSalle: nouvelleSalle),
     );
   }
 
@@ -1453,17 +1447,17 @@ class _OngletSeancesState extends State<_OngletSeances> {
     String action = 'Modification séance',
     String cible = '',
   }) async {
+    final planningEtudiant = context.read<PlanningProvider>();
+    final rappels = context.read<RappelsProvider>();
     await gestion.enregistrerPlanning(scope, nouveau);
     if (cible.isNotEmpty || action.isNotEmpty) {
       await gestion.journaliser(action, cible);
     }
-    if (!context.mounted) return;
-    final planningEtudiant = context.read<PlanningProvider>();
     if (planningEtudiant.selection == scope) {
       await planningEtudiant.charger(scope);
     }
     try {
-      await context.read<RappelsProvider>().enregistrerModifications(
+      await rappels.enregistrerModifications(
         selection: scope,
         ancien: ancien,
         nouveau: nouveau,
@@ -1526,7 +1520,7 @@ class _OngletSeancesState extends State<_OngletSeances> {
         ],
       ),
     );
-    if (confirmer != true || !mounted) return;
+    if (confirmer != true || !context.mounted) return;
     final scope = _scope;
     final ancien = _planning;
     if (scope == null || ancien == null) return;
@@ -1568,10 +1562,9 @@ class _OngletSeancesState extends State<_OngletSeances> {
       final deplacee =
           ancienJour != nouveauJour || ancienne.horaire != nouvelle.horaire;
       if (deplacee) {
-        final occupant = seanceEnConflit(
-          [...?planning[nouveauJour]],
-          nouvelle.horaire,
-        );
+        final occupant = seanceEnConflit([
+          ...?planning[nouveauJour],
+        ], nouvelle.horaire);
         if (occupant != null) throw ConflitHoraire(occupant);
       }
       final nouvelleListe = [...?planning[nouveauJour], nouvelle];
@@ -1726,9 +1719,7 @@ class _OngletLocauxState extends State<_OngletLocaux> {
             children: [
               TextFormField(
                 controller: nom,
-                decoration: InputDecoration(
-                  labelText: t(context, 'Salle'),
-                ),
+                decoration: InputDecoration(labelText: t(context, 'Salle')),
                 validator: (valeur) =>
                     valeur == null || valeur.trim().isEmpty ? 'Requis' : null,
               ),
@@ -1745,9 +1736,7 @@ class _OngletLocauxState extends State<_OngletLocaux> {
               TextFormField(
                 controller: capacite,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: t(context, 'places'),
-                ),
+                decoration: InputDecoration(labelText: t(context, 'places')),
               ),
             ],
           ),
@@ -1820,10 +1809,7 @@ class _OngletSystemeState extends State<_OngletSysteme> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _titreCarteAdmin(
-                context,
-                t(context, 'Annonce officielle'),
-              ),
+              _titreCarteAdmin(context, t(context, 'Annonce officielle')),
               const SizedBox(height: 10),
               TextField(
                 controller: _titreAnnonce,
@@ -1835,9 +1821,7 @@ class _OngletSystemeState extends State<_OngletSysteme> {
               TextField(
                 controller: _texteAnnonce,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  hintText: 'Message…',
-                ),
+                decoration: const InputDecoration(hintText: 'Message…'),
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
@@ -1845,24 +1829,17 @@ class _OngletSystemeState extends State<_OngletSysteme> {
                 label: Text(t(context, 'Annonces')),
                 onPressed: () async {
                   final messager = ScaffoldMessenger.of(context);
+                  final rappels = context.read<RappelsProvider>();
+                  final gestion = context.read<GestionAcademique>();
+                  final confirme = t(context, 'Annonce officielle');
                   final titre = _titreAnnonce.text.trim();
                   final texte = _texteAnnonce.text.trim();
                   if (titre.isEmpty || texte.isEmpty) return;
-                  await context.read<RappelsProvider>().publierAnnonce(
-                    titre,
-                    texte,
-                  );
-                  await context.read<GestionAcademique>().journaliser(
-                    'Annonce',
-                    titre,
-                  );
+                  await rappels.publierAnnonce(titre, texte);
+                  await gestion.journaliser('Annonce', titre);
                   _titreAnnonce.clear();
                   _texteAnnonce.clear();
-                  messager.showSnackBar(
-                    SnackBar(
-                      content: Text(t(context, 'Annonce officielle')),
-                    ),
-                  );
+                  messager.showSnackBar(SnackBar(content: Text(confirme)));
                 },
               ),
             ],
@@ -1898,8 +1875,9 @@ class _OngletSystemeState extends State<_OngletSysteme> {
               OutlinedButton(
                 onPressed: () async {
                   final messager = ScaffoldMessenger.of(context);
+                  final securite = context.read<AdminCodeSecurise>();
                   try {
-                    await context.read<AdminCodeSecurise>().changerCode(
+                    await securite.changerCode(
                       _ancienCode.text,
                       _nouveauCode.text,
                     );
@@ -1909,9 +1887,7 @@ class _OngletSystemeState extends State<_OngletSysteme> {
                       const SnackBar(content: Text('Code mis à jour.')),
                     );
                   } catch (erreur) {
-                    messager.showSnackBar(
-                      SnackBar(content: Text('$erreur')),
-                    );
+                    messager.showSnackBar(SnackBar(content: Text('$erreur')));
                   }
                 },
                 child: Text(t(context, 'OK')),
@@ -1934,18 +1910,17 @@ class _OngletSystemeState extends State<_OngletSysteme> {
                       icon: const Icon(Icons.download_rounded, size: 17),
                       label: Text(t(context, 'Exporter')),
                       onPressed: () async {
-                        final sauvegarde = await context
-                            .read<GestionAcademique>()
-                            .exporterJson();
+                        final gestion = context.read<GestionAcademique>();
+                        final messager = ScaffoldMessenger.of(context);
+                        final confirme = t(context, 'Résumé copié');
+                        final sauvegarde = await gestion.exporterJson();
                         await Clipboard.setData(
                           ClipboardData(text: sauvegarde),
                         );
                         if (!mounted) return;
                         setState(() => _sauvegarde.text = sauvegarde);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(t(context, 'Résumé copié')),
-                          ),
+                        messager.showSnackBar(
+                          SnackBar(content: Text(confirme)),
                         );
                       },
                     ),
@@ -1957,20 +1932,15 @@ class _OngletSystemeState extends State<_OngletSysteme> {
                       label: Text('Importer'),
                       onPressed: () async {
                         final messager = ScaffoldMessenger.of(context);
+                        final gestion = context.read<GestionAcademique>();
                         try {
-                          await context
-                              .read<GestionAcademique>()
-                              .importerJson(_sauvegarde.text);
+                          await gestion.importerJson(_sauvegarde.text);
                           messager.showSnackBar(
-                            const SnackBar(
-                              content: Text('Import terminé.'),
-                            ),
+                            const SnackBar(content: Text('Import terminé.')),
                           );
                         } catch (erreur) {
                           messager.showSnackBar(
-                            SnackBar(
-                              content: Text('JSON invalide : $erreur'),
-                            ),
+                            SnackBar(content: Text('JSON invalide : $erreur')),
                           );
                         }
                       },

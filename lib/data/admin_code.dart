@@ -75,7 +75,9 @@ class AdminCodeSecurise implements AdminAuthorizer {
     }
     final propre = nouveau.trim();
     if (propre.length < 4) {
-      throw ArgumentError('Le nouveau code doit contenir 4 caractères minimum.');
+      throw ArgumentError(
+        'Le nouveau code doit contenir 4 caractères minimum.',
+      );
     }
     final stockage = await _stockage;
     final sel = _selAleatoire();
@@ -132,7 +134,9 @@ class AdminCodeSecurise implements AdminAuthorizer {
 
   String _selAleatoire() {
     final instant = DateTime.now().microsecondsSinceEpoch;
-    return sha256.convert(utf8.encode('$instant|fso-oujda')).toString()
+    return sha256
+        .convert(utf8.encode('$instant|fso-oujda'))
+        .toString()
         .substring(0, 16);
   }
 }

@@ -98,7 +98,10 @@ abstract interface class GestionAcademique {
 
   Future<PlanningParJour> lirePlanning(Selection selection);
 
-  Future<void> enregistrerPlanning(Selection selection, PlanningParJour planning);
+  Future<void> enregistrerPlanning(
+    Selection selection,
+    PlanningParJour planning,
+  );
 
   Future<List<LocalSalle>> listerLocaux();
 

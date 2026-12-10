@@ -38,17 +38,12 @@ class _StockageMemoire implements StockagePlanning {
 }
 
 class _SourcePlanning implements SourcePlanning {
-  _SourcePlanning({this.erreur, this.planning = const {}});
+  const _SourcePlanning({this.planning = const {}});
 
-  final Object? erreur;
   final PlanningParJour planning;
 
   @override
-  Future<PlanningParJour> charger(Selection selection) async {
-    final exception = erreur;
-    if (exception != null) throw exception;
-    return planning;
-  }
+  Future<PlanningParJour> charger(Selection selection) async => planning;
 }
 
 void main() {

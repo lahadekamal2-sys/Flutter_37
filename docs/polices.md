@@ -1,38 +1,36 @@
 # Polices de la fiche technique — Manrope + IBM Plex Sans Arabic
 
-La fiche technique exige **Manrope** (400–800) pour le français et
-l'anglais et **IBM Plex Sans Arabic** (400–700) pour l'arabe, avec des
-chiffres tabulaires. L'application référence ces familles par leur nom
-(`FsoTypographie.famille` / `familleArabe`) : tant que les fichiers TTF ne
-sont pas embarqués, le moteur Flutter **replie silencieusement** sur la
-police système — l'application fonctionne, la typo exacte demande l'étape
-ci-dessous (2 minutes, 100 % hors ligne ensuite).
+La fiche exige **Manrope** (400–800) pour le français et l'anglais et
+**IBM Plex Sans Arabic** (400 et 700) pour l'arabe (§1.1), avec des chiffres
+tabulaires. Elles sont **embarquées dans l'APK** via deux paquets qui
+déclarent les fichiers TTF :
 
-## Embarquer les polices (recommandé)
+| Police | Paquet | Graisses |
+|---|---|---|
+| Manrope | `bawarii_ui` | 400, 500, 600, 700, 800 |
+| IBM Plex Sans Arabic | `nadeem_font` | 400, 700 |
 
-1. **Créer le dossier** `assets/fonts/` à la racine du projet.
-2. **Télécharger les 9 fichiers** TTF depuis fonts.google.com :
+## Comment ça marche
 
-   | Police | Fichiers |
-   |---|---|
-   | Manrope | `Manrope-Regular.ttf` → renommer `Manrope-400.ttf`, `Manrope-Medium.ttf` → `Manrope-500.ttf`, `Manrope-SemiBold.ttf` → `Manrope-600.ttf`, `Manrope-Bold.ttf` → `Manrope-700.ttf`, `Manrope-ExtraBold.ttf` → `Manrope-800.ttf` |
-   | IBM Plex Sans Arabic | `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Medium.ttf`, `IBMPlexSansArabic-SemiBold.ttf`, `IBMPlexSansArabic-Bold.ttf` |
+1. Les paquets déclarent les polices dans leur propre `pubspec.yaml` ; le
+   générateur d'assets de Flutter les copie dans l'APK et les inscrit dans
+   `FontManifest.json` sous des noms **préfixés par le paquet** :
+   `packages/bawarii_ui/Manrope` et `packages/nadeem_font/IBMPlexSansArabic`.
+2. `FsoTypographie` (app_theme.dart) référence ces noms préfixés dans
+   `famille` / `familleArabe` ; tous les écrans passent par là.
+3. Le test « Les polices de la fiche sont embarquées » lit
+   `FontManifest.json` et échoue si l'une des deux familles disparaît.
 
-   Liens directs : <https://fonts.google.com/specimen/Manrope> et
-   <https://fonts.google.com/specimen/IBM+Plex+Sans+Arabic>.
-3. **Décommenter** le bloc `fonts:` prêt dans `pubspec.yaml` (section
-   flutter, marqué « POLICES DE LA FICHE TECHNIQUE »).
-4. Relancer l'application : aucune autre modification n'est nécessaire —
-   `AppTheme`, `FsoTypographie` et tous les écrans utilisent déjà les
-   familles `Manrope` et `IBMPlexSansArabic`.
+## Pourquoi ce choix
 
-Les chiffres tabulaires (`FontFeature.tabularFigures`) sont déjà appliqués
-dans le code : ils s'activent automatiquement dès que Manrope est chargée.
+- **Aucune dépendance réseau** : `google_fonts` a été retiré du
+  `pubspec.yaml` parce qu'il télécharge les polices à l'exécution — contraire
+  à l'exigence « 100 % local » de la fiche (§7).
+- **Aucun binaire dans ce dépôt** : les TTF vivent dans les paquets
+  (suivis par `pubspec.lock`), le dépôt reste léger et diffable.
+- **Rien à faire à la main** : `flutter pub get` suffit, aucune étape de
+  téléchargement ni de renommage.
 
-## Pourquoi ce choix ?
-
-- Aucun binaire dans le dépôt (il reste léger et diffable).
-- Aucune dépendance réseau : `google_fonts` a été retiré du `pubspec.yaml`
-  précisément parce qu'il télécharge à l'exécution, contraire à
-  l'exigence « 100 % local » de la fiche.
-- Le repli système est silencieux : aucun crash, aucune erreur d'analyse.
+Les chiffres tabulaires (`FontFeature.tabularFigures()`) sont appliqués dans
+le code sur tous les horaires, compteurs et dates (§1.1) : les colonnes
+d'heures restent alignées dans les deux sens de lecture.

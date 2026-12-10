@@ -61,9 +61,7 @@ String genererIcsSemaine({
           '${_deuxChiffres(date.day)}T';
       tampon
         ..writeln('BEGIN:VEVENT')
-        ..writeln(
-          'UID:emploi-fso-${date.toIso8601String()}-$numero@fso-oujda',
-        )
+        ..writeln('UID:emploi-fso-${date.toIso8601String()}-$numero@fso-oujda')
         ..writeln('DTSTAMP:${_horodatage(maintenant.toUtc())}Z')
         ..writeln(
           'DTSTART:$prefixe${_deuxChiffres(heures.debut ~/ 60)}'

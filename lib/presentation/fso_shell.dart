@@ -136,10 +136,8 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               duration: AppMotion.page,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
               child: KeyedSubtree(
                 key: ValueKey('onglet-$_onglet'),
                 child: contenu,
@@ -150,7 +148,11 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: laterale
           ? null
-          : _BarreBasse(onglet: _onglet, alertesNonLues: alertesNonLues, onOnglet: _allerVers),
+          : _BarreBasse(
+              onglet: _onglet,
+              alertesNonLues: alertesNonLues,
+              onOnglet: _allerVers,
+            ),
     );
   }
 }
@@ -371,9 +373,7 @@ class _BarreLaterale extends StatelessWidget {
       width: _FsoShellState.largeurLaterale,
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
-        border: Border(
-          right: BorderSide(color: couleurs.outlineVariant),
-        ),
+        border: Border(right: BorderSide(color: couleurs.outlineVariant)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
       child: Column(

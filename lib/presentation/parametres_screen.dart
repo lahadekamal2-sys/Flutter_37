@@ -85,10 +85,7 @@ class ParametresScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              _titreGroupe(
-                context,
-                t(context, 'Assistance et informations'),
-              ),
+              _titreGroupe(context, t(context, 'Assistance et informations')),
               Card(
                 clipBehavior: Clip.antiAlias,
                 child: Column(
@@ -223,9 +220,9 @@ class ParametresScreen extends StatelessWidget {
                   onChanged: rappels.disponible
                       ? (valeur) async {
                           final messager = ScaffoldMessenger.of(context);
+                          final planning = context.read<PlanningProvider>();
                           try {
                             await rappels.definirActives(valeur);
-                            final planning = context.read<PlanningProvider>();
                             final selection = planning.selection;
                             if (valeur && selection != null) {
                               await rappels.synchroniser(
@@ -263,7 +260,10 @@ class ParametresScreen extends StatelessWidget {
                           }
                         }
                       : null,
-                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    size: 18,
+                  ),
                   label: Text(t(context, 'Tester les notifications')),
                 ),
               ],
@@ -285,9 +285,7 @@ class ParametresScreen extends StatelessWidget {
       height: 40,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: sombre
-            ? FsoPalette.darkSegmentBg
-            : FsoPalette.lightSegmentBg,
+        color: sombre ? FsoPalette.darkSegmentBg : FsoPalette.lightSegmentBg,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -297,9 +295,9 @@ class ParametresScreen extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () async {
+                  final planning = context.read<PlanningProvider>();
                   try {
                     await rappels.definirAvanceMinutes(minutes);
-                    final planning = context.read<PlanningProvider>();
                     final selection = planning.selection;
                     if (selection != null && rappels.actives) {
                       await rappels.synchroniser(selection, planning.seances);
@@ -400,9 +398,8 @@ class ParametresScreen extends StatelessWidget {
                 'Le fichier suit la norme RFC 5545 : collez-le dans un '
                 '.ics et importez-le dans Google Agenda, Outlook ou Apple '
                 'Calendrier.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  height: 1.5,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.5),
               ),
               const SizedBox(height: 12),
               Text(
@@ -414,9 +411,8 @@ class ParametresScreen extends StatelessWidget {
                 '${t(context, 'Rappels de cours')} → '
                 '${t(context, 'Tester les notifications')}. '
                 'Les rappels sont programmés 4 semaines à l\'avance.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  height: 1.5,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.5),
               ),
             ],
           ),
@@ -446,9 +442,8 @@ class ParametresScreen extends StatelessWidget {
                 'Aucun serveur, aucun compte, aucun suivi : toutes les '
                 'données (planning, rappels, alertes, réglages) restent sur '
                 'votre appareil et ne quittent jamais votre téléphone.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  height: 1.5,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.5),
               ),
             ],
           ),
@@ -470,19 +465,16 @@ class ParametresScreen extends StatelessWidget {
       queryParameters: {'subject': objet},
     );
     final messager = ScaffoldMessenger.of(context);
+    final texteCopie = t(context, 'Adresse copiée');
     try {
       final lance = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!lance) {
         await Clipboard.setData(const ClipboardData(text: _emailSupport));
-        messager.showSnackBar(
-          SnackBar(content: Text(t(context, 'Adresse copiée'))),
-        );
+        messager.showSnackBar(SnackBar(content: Text(texteCopie)));
       }
     } catch (_) {
       await Clipboard.setData(const ClipboardData(text: _emailSupport));
-      messager.showSnackBar(
-        SnackBar(content: Text(t(context, 'Adresse copiée'))),
-      );
+      messager.showSnackBar(SnackBar(content: Text(texteCopie)));
     }
   }
 
@@ -538,7 +530,9 @@ class ParametresScreen extends StatelessWidget {
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(t(context, 'Merci pour votre avis !')),
+                              content: Text(
+                                t(context, 'Merci pour votre avis !'),
+                              ),
                             ),
                           );
                         },

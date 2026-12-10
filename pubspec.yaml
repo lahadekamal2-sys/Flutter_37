@@ -45,6 +45,12 @@ dependencies:
   url_launcher: ^6.3.2
   material_ui: ^1.12.0
 
+  # Polices de la fiche (§1.1), embarquées via paquets : les TTF sont
+  # servis par ces dépendances puis copiés dans l'APK — rien n'est
+  # téléchargé au lancement, l'application reste 100 % locale.
+  bawarii_ui: ^0.1.0
+  nadeem_font: ^0.0.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -73,44 +79,12 @@ flutter:
     - assets/campus/campus-esplanade.jpg
 
   # ─── POLICES DE LA FICHE TECHNIQUE (§1) ─────────────────────────────
-  # Manrope (FR/EN, chiffres tabulaires) + IBM Plex Sans Arabic (AR/RTL).
-  #
-  # La police système est utilisée tant que les TTF ne sont pas embarqués.
-  # Pour la typographie exacte de la fiche (recommandé) :
-  #   1. Créer le dossier assets/fonts/
-  #   2. Y placer les 9 fichiers TTF téléchargés sur fonts.google.com
-  #      (Manrope 400/500/600/700/800 + IBM Plex Sans Arabic 400/500/600/700)
-  #   3. Décommenter le bloc ci-dessous puis relancer l'application.
-  #
-  # fonts:
-  #   - family: Manrope
-  #     fonts:
-  #       - asset: assets/fonts/Manrope-400.ttf
-  #         weight: 400
-  #       - asset: assets/fonts/Manrope-500.ttf
-  #         weight: 500
-  #       - asset: assets/fonts/Manrope-600.ttf
-  #         weight: 600
-  #       - asset: assets/fonts/Manrope-700.ttf
-  #         weight: 700
-  #       - asset: assets/fonts/Manrope-800.ttf
-  #         weight: 800
-  #   - family: IBMPlexSansArabic
-  #     fonts:
-  #       - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
-  #         weight: 400
-  #       - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
-  #         weight: 500
-  #       - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
-  #         weight: 600
-  #       - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
-  #         weight: 700
-
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
-
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
+  # Manrope (400–800) et IBM Plex Sans Arabic (400–700) sont déclarées par
+  # les paquets `bawarii_ui` et `nadeem_font` ci-dessus : elles entrent dans
+  # l'APK via le FontManifest (voir test « Les polices de la fiche sont
+  # embarquées ») et sont référencées par leurs noms préfixés dans
+  # `FsoTypographie` (app_theme.dart). Aucune section `fonts:` locale n'est
+  # nécessaire, aucun binaire dans ce dépôt.
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a

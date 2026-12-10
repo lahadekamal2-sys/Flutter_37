@@ -76,9 +76,7 @@ class _PlanningScreenState extends State<PlanningScreen>
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${t(context, 'Rappels non reprogrammés')} : $error',
-            ),
+            content: Text('${t(context, 'Rappels non reprogrammés')} : $error'),
           ),
         );
       }
@@ -153,9 +151,7 @@ class _PlanningScreenState extends State<PlanningScreen>
         actions: [
           IconButton(
             tooltip: t(context, 'Rechercher une séance'),
-            icon: Icon(
-              _rechercheOuverte ? Icons.search_off : Icons.search,
-            ),
+            icon: Icon(_rechercheOuverte ? Icons.search_off : Icons.search),
             onPressed: () {
               setState(() {
                 _rechercheOuverte = !_rechercheOuverte;
@@ -347,16 +343,14 @@ class _PlanningScreenState extends State<PlanningScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(
-                        () => _jourConcentre = _dateJour(jour),
-                      ),
+                      onTap: () =>
+                          setState(() => _jourConcentre = _dateJour(jour)),
                       child: Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: jour == jourChoisi
                               ? couleurs.primary
-                              : Theme.of(context).brightness ==
-                                    Brightness.dark
+                              : Theme.of(context).brightness == Brightness.dark
                               ? FsoPalette.darkSegmentBg
                               : FsoPalette.lightSegmentBg,
                           borderRadius: BorderRadius.circular(10),
@@ -441,11 +435,7 @@ class _PlanningScreenState extends State<PlanningScreen>
         ? 0
         : maintenant.weekday - 1;
     final ecart = jour - actuel;
-    return DateTime(
-      maintenant.year,
-      maintenant.month,
-      maintenant.day + ecart,
-    );
+    return DateTime(maintenant.year, maintenant.month, maintenant.day + ecart);
   }
 
   // ─── Mode Grille ──────────────────────────────────────────────────────
@@ -462,10 +452,7 @@ class _PlanningScreenState extends State<PlanningScreen>
 
   // ─── Mode Calendrier ──────────────────────────────────────────────────
 
-  Widget _vueCalendrier(
-    PlanningProvider planning,
-    ReglagesProvider reglages,
-  ) {
+  Widget _vueCalendrier(PlanningProvider planning, ReglagesProvider reglages) {
     final couleurs = Theme.of(context).colorScheme;
     final sombre = Theme.of(context).brightness == Brightness.dark;
     return RefreshIndicator(
@@ -479,111 +466,113 @@ class _PlanningScreenState extends State<PlanningScreen>
             child: legatoire.Material(
               color: Colors.transparent,
               child: TableCalendar<Seance>(
-              firstDay: DateTime.utc(2020, 1, 1),
-              lastDay: DateTime.utc(2100, 12, 31),
-              focusedDay: _focusedDay,
-              startingDayOfWeek: StartingDayOfWeek.monday,
-              calendarFormat: _formatCalendrier,
-              availableCalendarFormats: {
-                CalendarFormat.month: t(context, 'Mois'),
-                CalendarFormat.twoWeeks: '2 ${t(context, 'Semaine')}s',
-                CalendarFormat.week: t(context, 'Semaine'),
-              },
-              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              eventLoader: planning.seancesPourDate,
-              onDaySelected: (selectedDay, focusedDay) {
-                setState(() {
-                  _selectedDay = selectedDay;
+                firstDay: DateTime.utc(2020, 1, 1),
+                lastDay: DateTime.utc(2100, 12, 31),
+                focusedDay: _focusedDay,
+                startingDayOfWeek: StartingDayOfWeek.monday,
+                calendarFormat: _formatCalendrier,
+                availableCalendarFormats: {
+                  CalendarFormat.month: t(context, 'Mois'),
+                  CalendarFormat.twoWeeks: '2 ${t(context, 'Semaine')}s',
+                  CalendarFormat.week: t(context, 'Semaine'),
+                },
+                selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+                eventLoader: planning.seancesPourDate,
+                onDaySelected: (selectedDay, focusedDay) {
+                  setState(() {
+                    _selectedDay = selectedDay;
+                    _focusedDay = focusedDay;
+                  });
+                },
+                onFormatChanged: (format) {
+                  setState(() => _formatCalendrier = format);
+                },
+                onPageChanged: (focusedDay) {
                   _focusedDay = focusedDay;
-                });
-              },
-              onFormatChanged: (format) {
-                setState(() => _formatCalendrier = format);
-              },
-              onPageChanged: (focusedDay) {
-                _focusedDay = focusedDay;
-              },
-              locale: switch (reglages.langue) {
-                Langue.francais => 'fr_FR',
-                Langue.anglais => 'en_US',
-                Langue.arabe => 'ar',
-              },
-              headerStyle: HeaderStyle(
-                titleCentered: true,
-                formatButtonVisible: true,
-                formatButtonShowsNext: false,
-                formatButtonDecoration: BoxDecoration(
-                  border: Border.all(color: couleurs.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
+                },
+                locale: switch (reglages.langue) {
+                  Langue.francais => 'fr_FR',
+                  Langue.anglais => 'en_US',
+                  Langue.arabe => 'ar',
+                },
+                headerStyle: HeaderStyle(
+                  titleCentered: true,
+                  formatButtonVisible: true,
+                  formatButtonShowsNext: false,
+                  formatButtonDecoration: BoxDecoration(
+                    border: Border.all(color: couleurs.outlineVariant),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  formatButtonTextStyle: TextStyle(
+                    color: couleurs.onSurface,
+                    fontSize: 12,
+                  ),
+                  titleTextStyle: TextStyle(
+                    color: couleurs.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                formatButtonTextStyle: TextStyle(
-                  color: couleurs.onSurface,
-                  fontSize: 12,
+                calendarStyle: CalendarStyle(
+                  defaultTextStyle: TextStyle(color: couleurs.onSurface),
+                  weekendTextStyle: TextStyle(color: couleurs.onSurfaceVariant),
+                  outsideTextStyle: TextStyle(
+                    color: couleurs.onSurface.withValues(alpha: 0.38),
+                  ),
+                  todayDecoration: BoxDecoration(
+                    color: couleurs.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  todayTextStyle: TextStyle(color: couleurs.onSurface),
+                  selectedDecoration: BoxDecoration(
+                    color: couleurs.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  selectedTextStyle: TextStyle(
+                    color: couleurs.onPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                titleTextStyle: TextStyle(
-                  color: couleurs.onSurface,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              calendarStyle: CalendarStyle(
-                defaultTextStyle: TextStyle(color: couleurs.onSurface),
-                weekendTextStyle: TextStyle(color: couleurs.onSurfaceVariant),
-                outsideTextStyle: TextStyle(
-                  color: couleurs.onSurface.withValues(alpha: 0.38),
-                ),
-                todayDecoration: BoxDecoration(
-                  color: couleurs.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                todayTextStyle: TextStyle(color: couleurs.onSurface),
-                selectedDecoration: BoxDecoration(
-                  color: couleurs.primary,
-                  shape: BoxShape.circle,
-                ),
-                selectedTextStyle: TextStyle(
-                  color: couleurs.onPrimary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              // Marqueurs colorés par type, 3 points max, rouge si
-              // modifiée/annulée (fiche §4 — mode Calendrier).
-              calendarBuilders: CalendarBuilders(
-                markerBuilder: (context, date, seances) {
-                  if (seances.isEmpty) return const SizedBox.shrink();
-                  final couleursMarqueurs = [
-                    for (final seance in seances.take(3))
-                      seance.annulee || salleModifiee(seance)
-                          ? FsoPalette.redAccent
-                          : FsoPalette.couleurType(
-                              seance.type,
-                              sombre: sombre,
-                            ),
-                  ];
-                  return Positioned(
-                    bottom: 4,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final couleur in couleursMarqueurs)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 1),
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: couleur,
-                                shape: BoxShape.circle,
+                // Marqueurs colorés par type, 3 points max, rouge si
+                // modifiée/annulée (fiche §4 — mode Calendrier).
+                calendarBuilders: CalendarBuilders(
+                  markerBuilder: (context, date, seances) {
+                    if (seances.isEmpty) return const SizedBox.shrink();
+                    final couleursMarqueurs = [
+                      for (final seance in seances.take(3))
+                        seance.annulee || salleModifiee(seance)
+                            ? FsoPalette.redAccent
+                            : FsoPalette.couleurType(
+                                seance.type,
+                                sombre: sombre,
+                              ),
+                    ];
+                    return Positioned(
+                      bottom: 4,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final couleur in couleursMarqueurs)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 1,
+                              ),
+                              child: Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: couleur,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
-          ),
           ),
           const SizedBox(height: 8),
           _seancesDuJourSelectionne(planning),
@@ -795,7 +784,9 @@ class _PlanningScreenState extends State<PlanningScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLowest,
                       border: Border.all(
                         color: Theme.of(context).colorScheme.outlineVariant,
                       ),

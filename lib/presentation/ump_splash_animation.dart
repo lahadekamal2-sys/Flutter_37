@@ -145,7 +145,9 @@ class _UmpSplashAnimationState extends State<UmpSplashAnimation>
         child: Transform.scale(
           scale: lerpDouble(0.88, 1, courbe)!,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: lerpDouble(9, 3, courbe)!),
+            padding: EdgeInsets.symmetric(
+              horizontal: lerpDouble(9, 3, courbe)!,
+            ),
             child: Text(
               const ['U', 'M', 'P'][index],
               style: TextStyle(
@@ -214,9 +216,7 @@ class _GraduationCapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 64, size.height / 64);
-    final toque = clair
-        ? FsoPalette.splashCap
-        : FsoPalette.splashCapDark;
+    final toque = clair ? FsoPalette.splashCap : FsoPalette.splashCapDark;
 
     final plateau = Path()
       ..moveTo(32, 11)
@@ -242,7 +242,11 @@ class _GraduationCapPainter extends CustomPainter {
       ..strokeWidth = 2.8
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(const Offset(53, 26.8), const Offset(53, 42), gland);
-    canvas.drawCircle(const Offset(53, 44.2), 3.2, Paint()..color = gland.color);
+    canvas.drawCircle(
+      const Offset(53, 44.2),
+      3.2,
+      Paint()..color = gland.color,
+    );
     canvas.drawCircle(
       const Offset(32, 24),
       2.3,

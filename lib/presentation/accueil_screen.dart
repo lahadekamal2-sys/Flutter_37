@@ -255,10 +255,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
   /// Section Aujourd'hui : lien « Voir la semaine » à droite, liste
   /// chronologique des tuiles ou carte vide (fiche §4).
-  Widget _sectionAujourdhui(
-    BuildContext context,
-    List<Seance> seancesDuJour,
-  ) {
+  Widget _sectionAujourdhui(BuildContext context, List<Seance> seancesDuJour) {
     final couleurs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,7 +412,9 @@ class TuileSeance extends StatelessWidget {
         : FsoPalette.couleurType(seance.type, sombre: sombre);
 
     final minutesActuelles = maintenant.hour * 60 + maintenant.minute;
-    final minutesAvant = horaire == null ? null : horaire.debut - minutesActuelles;
+    final minutesAvant = horaire == null
+        ? null
+        : horaire.debut - minutesActuelles;
     final minutesRestantes = horaire == null
         ? null
         : horaire.fin - minutesActuelles;
@@ -553,9 +552,8 @@ class TuileSeance extends StatelessWidget {
             child: LinearProgressIndicator(
               value: horaire == null
                   ? null
-                  : (1 -
-                        (minutesRestantes! /
-                            (horaire.fin - horaire.debut))).clamp(0.0, 1.0),
+                  : (1 - (minutesRestantes! / (horaire.fin - horaire.debut)))
+                        .clamp(0.0, 1.0),
               minHeight: 3,
               backgroundColor: couleur.withValues(alpha: 0.15),
               color: couleur,
@@ -644,9 +642,7 @@ class _BoutonRappelRapide extends StatelessWidget {
                   actif: !actif,
                 );
               } on RappelImpossible catch (erreur) {
-                messager.showSnackBar(
-                  SnackBar(content: Text(erreur.message)),
-                );
+                messager.showSnackBar(SnackBar(content: Text(erreur.message)));
               } catch (_) {
                 messager.showSnackBar(
                   const SnackBar(content: Text('Rappel indisponible')),
@@ -759,7 +755,11 @@ class CarteProchaineSeance extends StatelessWidget {
                 children: [
                   _puce(context, Icons.access_time_rounded, seance.horaire),
                   _puce(context, Icons.location_on_outlined, seance.salle),
-                  _puce(context, Icons.person_outline_rounded, seance.enseignant),
+                  _puce(
+                    context,
+                    Icons.person_outline_rounded,
+                    seance.enseignant,
+                  ),
                 ],
               ),
               if (enCours) ...[

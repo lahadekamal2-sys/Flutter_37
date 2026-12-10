@@ -32,11 +32,7 @@ class DetailSeanceScreen extends StatelessWidget {
     final rappels = context.watch<RappelsProvider>();
     final planning = context.watch<PlanningProvider>();
     final selectionCourante = planning.selection ?? selection;
-    final rappelActif = rappels.estActif(
-      selectionCourante,
-      jour,
-      seance,
-    );
+    final rappelActif = rappels.estActif(selectionCourante, jour, seance);
     final accent = FsoPalette.couleurType(seance.type, sombre: sombre);
 
     return Scaffold(
@@ -257,9 +253,9 @@ class DetailSeanceScreen extends StatelessWidget {
             child: CustomPaint(
               painter: _PlanCampusPainter(
                 lignes: Theme.of(context).colorScheme.outlineVariant,
-                remplissage: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest,
+                remplissage: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerLowest,
                 selection: couleurs.primary,
                 texte: couleurs.onSurfaceVariant,
                 batiActif: local.bloc,
@@ -289,10 +285,7 @@ class DetailSeanceScreen extends StatelessWidget {
           width: 148,
           child: Text(
             label,
-            style: TextStyle(
-              color: couleurs.onSurfaceVariant,
-              fontSize: 12.5,
-            ),
+            style: TextStyle(color: couleurs.onSurfaceVariant, fontSize: 12.5),
           ),
         ),
         Expanded(
@@ -365,13 +358,15 @@ class LocalisationCampus {
       etage: '1er étage',
       capacite: 30,
     ),
-    RegExp(r'bloc\s*[a-e]|salle\s*[a-e]', caseSensitive: false):
-        const LocalisationCampus(
-          bloc: 2,
-          batiment: 'Bloc pédagogique',
-          etage: '1er étage',
-          capacite: 60,
-        ),
+    RegExp(
+      r'bloc\s*[a-e]|salle\s*[a-e]',
+      caseSensitive: false,
+    ): const LocalisationCampus(
+      bloc: 2,
+      batiment: 'Bloc pédagogique',
+      etage: '1er étage',
+      capacite: 60,
+    ),
   };
 
   static const _defaut = LocalisationCampus(
@@ -416,10 +411,30 @@ class _PlanCampusPainter extends CustomPainter {
     );
 
     final blocs = [
-      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.12, rect.width * 0.42, rect.height * 0.30),
-      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.12, rect.width * 0.40, rect.height * 0.30),
-      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.52, rect.width * 0.42, rect.height * 0.34),
-      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.52, rect.width * 0.40, rect.height * 0.34),
+      Rect.fromLTWH(
+        rect.width * 0.06,
+        rect.height * 0.12,
+        rect.width * 0.42,
+        rect.height * 0.30,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.54,
+        rect.height * 0.12,
+        rect.width * 0.40,
+        rect.height * 0.30,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.06,
+        rect.height * 0.52,
+        rect.width * 0.42,
+        rect.height * 0.34,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.54,
+        rect.height * 0.52,
+        rect.width * 0.40,
+        rect.height * 0.34,
+      ),
     ];
     const noms = ['Bloc A', 'Bloc B', 'Labos', 'Bloc C'];
 
