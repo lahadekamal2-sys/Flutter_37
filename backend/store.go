@@ -1,0 +1,253 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+type store struct {
+	db *sql.DB
+}
+
+type selection struct {
+	Filiere  string `json:"filiere"`
+	Semestre string `json:"semestre"`
+	Groupe   string `json:"groupe"`
+}
+
+type session struct {
+	ID            int64      `json:"id,omitempty"`
+	Jour          int        `json:"jour"`
+	Type          string     `json:"type"`
+	Matiere       string     `json:"matiere"`
+	Enseignant    string     `json:"enseignant"`
+	Horaire       string     `json:"horaire"`
+	Salle         string     `json:"salle"`
+	AncienneSalle string     `json:"ancienneSalle,omitempty"`
+	Annulee       bool       `json:"annulee,omitempty"`
+	Estimee       bool       `json:"estimee,omitempty"`
+	Date          *time.Time `json:"date,omitempty"`
+}
+
+type schedule struct {
+	selection
+	Sessions  []session `json:"seances"`
+	UpdatedAt *string   `json:"updatedAt"`
+}
+
+func openStore(path string) (*store, error) {
+	if path == "" {
+		return nil, errors.New("database path is empty")
+	}
+	if path != ":memory:" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			return nil, fmt.Errorf("create database directory: %w", err)
+		}
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("open SQLite database: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("connect to SQLite database: %w", err)
+	}
+	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("enable SQLite foreign keys: %w", err)
+	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &store{db: db}, nil
+}
+
+func (s *store) close() error {
+	return s.db.Close()
+}
+
+func migrate(db *sql.DB) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin database migration: %w", err)
+	}
+	defer tx.Rollback()
+
+	statements := []string{
+		`CREATE TABLE IF NOT EXISTS catalogue (
+			filiere TEXT NOT NULL,
+			semestre TEXT NOT NULL,
+			groupe TEXT NOT NULL,
+			PRIMARY KEY (filiere, semestre, groupe)
+		)`,
+		`CREATE TABLE IF NOT EXISTS schedules (
+			filiere TEXT NOT NULL,
+			semestre TEXT NOT NULL,
+			groupe TEXT NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (filiere, semestre, groupe)
+		)`,
+		`CREATE TABLE IF NOT EXISTS schedule_sessions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			filiere TEXT NOT NULL,
+			semestre TEXT NOT NULL,
+			groupe TEXT NOT NULL,
+			jour INTEGER NOT NULL,
+			type TEXT NOT NULL,
+			matiere TEXT NOT NULL,
+			enseignant TEXT NOT NULL,
+			horaire TEXT NOT NULL,
+			salle TEXT NOT NULL,
+			ancienne_salle TEXT NOT NULL DEFAULT '',
+			annulee INTEGER NOT NULL DEFAULT 0,
+			estimee INTEGER NOT NULL DEFAULT 0,
+			date TEXT,
+			FOREIGN KEY (filiere, semestre, groupe)
+				REFERENCES schedules (filiere, semestre, groupe) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE IF NOT EXISTS admin_accounts (
+			username TEXT PRIMARY KEY,
+			password_hash TEXT NOT NULL,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS admin_audit (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			username TEXT NOT NULL,
+			action TEXT NOT NULL,
+			occurred_at TEXT NOT NULL
+		)`,
+	}
+	for _, statement := range statements {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("apply database migration: %w", err)
+		}
+	}
+	if err := ensureColumn(ctx, tx, "schedules", "updated_at", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO catalogue (filiere, semestre, groupe)
+		SELECT filiere, semestre, groupe FROM schedules
+	`); err != nil {
+		return fmt.Errorf("migrate existing schedule catalogue: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
+		return fmt.Errorf("record database migration version: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit database migration: %w", err)
+	}
+	return nil
+}
+
+func ensureColumn(ctx context.Context, tx *sql.Tx, table, column, definition string) error {
+	rows, err := tx.QueryContext(ctx, "PRAGMA table_info("+table+")")
+	if err != nil {
+		return fmt.Errorf("inspect %s schema: %w", table, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, dataType string
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return fmt.Errorf("read %s schema: %w", table, err)
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read %s schema: %w", table, err)
+	}
+	if _, err := tx.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition); err != nil {
+		return fmt.Errorf("add %s.%s column: %w", table, column, err)
+	}
+	return nil
+}
+
+func (s *store) catalog(ctx context.Context) ([]selection, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT filiere, semestre, groupe
+		FROM catalogue
+		ORDER BY filiere, semestre, groupe
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("read catalogue: %w", err)
+	}
+	defer rows.Close()
+	result := make([]selection, 0)
+	for rows.Next() {
+		var item selection
+		if err := rows.Scan(&item.Filiere, &item.Semestre, &item.Groupe); err != nil {
+			return nil, fmt.Errorf("read catalogue entry: %w", err)
+		}
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read catalogue: %w", err)
+	}
+	return result, nil
+}
+
+func (s *store) getSchedule(ctx context.Context, selected selection) (schedule, error) {
+	result := schedule{selection: selected, Sessions: []session{}}
+	var updatedAt string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT updated_at FROM schedules
+		WHERE filiere = ? AND semestre = ? AND groupe = ?
+	`, selected.Filiere, selected.Semestre, selected.Groupe).Scan(&updatedAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return schedule{}, fmt.Errorf("read schedule metadata: %w", err)
+	}
+	if err == nil && updatedAt != "" {
+		result.UpdatedAt = &updatedAt
+	}
+
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, jour, type, matiere, enseignant, horaire, salle,
+			ancienne_salle, annulee, estimee, date
+		FROM schedule_sessions
+		WHERE filiere = ? AND semestre = ? AND groupe = ?
+		ORDER BY jour, horaire, id
+	`, selected.Filiere, selected.Semestre, selected.Groupe)
+	if err != nil {
+		return schedule{}, fmt.Errorf("read schedule sessions: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item session
+		var ancienneSalle string
+		var annulee, estimee int
+		var date sql.NullString
+		if err := rows.Scan(&item.ID, &item.Jour, &item.Type, &item.Matiere, &item.Enseignant, &item.Horaire, &item.Salle, &ancienneSalle, &annulee, &estimee, &date); err != nil {
+			return schedule{}, fmt.Errorf("read schedule session: %w", err)
+		}
+		item.AncienneSalle = ancienneSalle
+		item.Annulee = annulee == 1
+		item.Estimee = estimee == 1
+		if date.Valid {
+			parsed, err := time.Parse(time.RFC3339Nano, date.String)
+			if err != nil {
+				return schedule{}, fmt.Errorf("parse schedule session date: %w", err)
+			}
+			item.Date = &parsed
+		}
+		result.Sessions = append(result.Sessions, item)
+	}
+	if err := rows.Err(); err != nil {
+		return schedule{}, fmt.Errorf("read schedule sessions: %w", err)
+	}
+	return result, nil
+}
