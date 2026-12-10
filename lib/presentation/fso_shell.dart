@@ -11,6 +11,7 @@ import 'notifications_screen.dart';
 import 'parametres_screen.dart';
 import 'planning_screen.dart';
 import 'profil_screen.dart';
+import 'selection_screen.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import 'providers/planning_provider.dart';
@@ -95,7 +96,14 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
   void _allerVers(int onglet) => setState(() => _onglet = onglet);
 
   void _changerSelection() {
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const SelectionScreen(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: AppMotion.page,
+      ),
+    );
   }
 
   @override
@@ -136,10 +144,8 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               duration: AppMotion.page,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
               child: KeyedSubtree(
                 key: ValueKey('onglet-$_onglet'),
                 child: contenu,
@@ -150,7 +156,11 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: laterale
           ? null
-          : _BarreBasse(onglet: _onglet, alertesNonLues: alertesNonLues, onOnglet: _allerVers),
+          : _BarreBasse(
+              onglet: _onglet,
+              alertesNonLues: alertesNonLues,
+              onOnglet: _allerVers,
+            ),
     );
   }
 }
@@ -371,9 +381,7 @@ class _BarreLaterale extends StatelessWidget {
       width: _FsoShellState.largeurLaterale,
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
-        border: Border(
-          right: BorderSide(color: couleurs.outlineVariant),
-        ),
+        border: Border(right: BorderSide(color: couleurs.outlineVariant)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
       child: Column(
@@ -599,8 +607,8 @@ class _MergedDateBadgePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = w * 0.07;
     canvas.drawLine(
-      Offset(rect.left + w * 0.02, rect.top + h * 0.26),
-      Offset(rect.right - w * 0.02, rect.top + h * 0.26),
+      Offset(rect.left + w * 0.02, rect.top + h * 0.20),
+      Offset(rect.right - w * 0.02, rect.top + h * 0.20),
       barre,
     );
 

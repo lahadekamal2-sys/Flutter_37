@@ -25,8 +25,8 @@ extension on int {
   String toPrecision(int largeur) => toString().padLeft(largeur, '0');
 }
 
-/// Génère un calendrier iCalendar des séances non annulées de la semaine
-/// courante (Lundi → Samedi). Horaires flottants locaux, RFC 5545.
+/// Génère un calendrier iCalendar des séances confirmées et non annulées de la
+/// semaine courante (Lundi → Samedi). Horaires flottants locaux, RFC 5545.
 String genererIcsSemaine({
   required PlanningParJour planning,
   required DateTime maintenant,
@@ -51,7 +51,7 @@ String genererIcsSemaine({
       ..sort((a, b) => a.horaire.compareTo(b.horaire));
     final date = DateTime(lundi.year, lundi.month, lundi.day + jour);
     for (final seance in seances) {
-      if (seance.annulee) continue;
+      if (seance.annulee || seance.estimee) continue;
       final heures = lireHoraire(seance.horaire);
       if (heures == null) continue;
       numero++;
@@ -61,9 +61,7 @@ String genererIcsSemaine({
           '${_deuxChiffres(date.day)}T';
       tampon
         ..writeln('BEGIN:VEVENT')
-        ..writeln(
-          'UID:emploi-fso-${date.toIso8601String()}-$numero@fso-oujda',
-        )
+        ..writeln('UID:emploi-fso-${date.toIso8601String()}-$numero@fso-oujda')
         ..writeln('DTSTAMP:${_horodatage(maintenant.toUtc())}Z')
         ..writeln(
           'DTSTART:$prefixe${_deuxChiffres(heures.debut ~/ 60)}'
@@ -94,10 +92,14 @@ String resumerSemaine(PlanningParJour planning) {
     if (seances.isEmpty) continue;
     lignes.add(joursSemaine[jour]);
     for (final seance in seances) {
-      final etat = seance.annulee ? ' · annulée' : '';
+      final etat = [
+        if (seance.annulee) 'annulée',
+        if (seance.estimee) 'brouillon estimé',
+      ];
       lignes.add(
         '  ${seance.horaire} · ${seance.type} ${seance.matiere} · '
-        '${seance.salle} (${seance.enseignant})$etat',
+        '${seance.salle} (${seance.enseignant})'
+        '${etat.isEmpty ? '' : ' · ${etat.join(' · ')}'}',
       );
     }
   }

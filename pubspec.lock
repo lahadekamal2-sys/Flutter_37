@@ -17,6 +17,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
+  bawarii_ui:
+    dependency: "direct main"
+    description:
+      name: bawarii_ui
+      sha256: "47dc257f966a3178613a013759f52287a9f96222ba856be52455b97d5821a27d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -316,6 +324,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
+  nadeem_font:
+    dependency: "direct main"
+    description:
+      name: nadeem_font
+      sha256: b6db87a6babbdd2b021e8b6d2824c21a03dd2c8c79ad90d60c8aa3efdcc6ab45
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.1"
   nested:
     dependency: transitive
     description:

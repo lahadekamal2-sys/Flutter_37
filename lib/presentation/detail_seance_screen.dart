@@ -32,18 +32,14 @@ class DetailSeanceScreen extends StatelessWidget {
     final rappels = context.watch<RappelsProvider>();
     final planning = context.watch<PlanningProvider>();
     final selectionCourante = planning.selection ?? selection;
-    final rappelActif = rappels.estActif(
-      selectionCourante,
-      jour,
-      seance,
-    );
+    final rappelActif = rappels.estActif(selectionCourante, jour, seance);
     final accent = FsoPalette.couleurType(seance.type, sombre: sombre);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(t(context, 'Détail de la séance')),
         actions: [
-          if (!seance.annulee)
+          if (!seance.annulee && !seance.estimee)
             TextButton.icon(
               onPressed: () => _changerRappel(context, !rappelActif),
               icon: Icon(
@@ -71,6 +67,17 @@ class DetailSeanceScreen extends StatelessWidget {
               couleur: FsoPalette.redAccent,
               icone: Icons.block_rounded,
               texte: t(context, 'Séance annulée'),
+            ),
+            const SizedBox(height: 12),
+          ] else if (seance.estimee) ...[
+            _bandeauAlerte(
+              context,
+              couleur: FsoPalette.amberAccent,
+              icone: Icons.schedule_rounded,
+              texte: t(
+                context,
+                'Brouillon estimé · rappels désactivés jusqu’à confirmation',
+              ),
             ),
             const SizedBox(height: 12),
           ] else if (salleModifiee(seance)) ...[
@@ -117,7 +124,8 @@ class DetailSeanceScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      '${joursSemaine[jour]} · ${seance.horaire}',
+                      '${joursSemaine[jour]} · '
+                      '${formaterHoraire(seance.horaire)}',
                       style: TextStyle(
                         color: couleurs.onSurfaceVariant,
                         fontSize: 13,
@@ -151,7 +159,7 @@ class DetailSeanceScreen extends StatelessWidget {
           // Plan interactif du campus FSO Oujda (CustomPainter).
           _planCampus(context),
           const SizedBox(height: 14),
-          if (!seance.annulee) ...[
+          if (!seance.annulee && !seance.estimee) ...[
             SwitchListTile(
               secondary: const Icon(Icons.notifications_none),
               title: Text(
@@ -257,9 +265,9 @@ class DetailSeanceScreen extends StatelessWidget {
             child: CustomPaint(
               painter: _PlanCampusPainter(
                 lignes: Theme.of(context).colorScheme.outlineVariant,
-                remplissage: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest,
+                remplissage: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerLowest,
                 selection: couleurs.primary,
                 texte: couleurs.onSurfaceVariant,
                 batiActif: local.bloc,
@@ -289,10 +297,7 @@ class DetailSeanceScreen extends StatelessWidget {
           width: 148,
           child: Text(
             label,
-            style: TextStyle(
-              color: couleurs.onSurfaceVariant,
-              fontSize: 12.5,
-            ),
+            style: TextStyle(color: couleurs.onSurfaceVariant, fontSize: 12.5),
           ),
         ),
         Expanded(
@@ -365,13 +370,15 @@ class LocalisationCampus {
       etage: '1er étage',
       capacite: 30,
     ),
-    RegExp(r'bloc\s*[a-e]|salle\s*[a-e]', caseSensitive: false):
-        const LocalisationCampus(
-          bloc: 2,
-          batiment: 'Bloc pédagogique',
-          etage: '1er étage',
-          capacite: 60,
-        ),
+    RegExp(
+      r'bloc\s*[a-e]|salle\s*[a-e]',
+      caseSensitive: false,
+    ): const LocalisationCampus(
+      bloc: 2,
+      batiment: 'Bloc pédagogique',
+      etage: '1er étage',
+      capacite: 60,
+    ),
   };
 
   static const _defaut = LocalisationCampus(
@@ -416,10 +423,30 @@ class _PlanCampusPainter extends CustomPainter {
     );
 
     final blocs = [
-      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.12, rect.width * 0.42, rect.height * 0.30),
-      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.12, rect.width * 0.40, rect.height * 0.30),
-      Rect.fromLTWH(rect.width * 0.06, rect.height * 0.52, rect.width * 0.42, rect.height * 0.34),
-      Rect.fromLTWH(rect.width * 0.54, rect.height * 0.52, rect.width * 0.40, rect.height * 0.34),
+      Rect.fromLTWH(
+        rect.width * 0.06,
+        rect.height * 0.12,
+        rect.width * 0.42,
+        rect.height * 0.30,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.54,
+        rect.height * 0.12,
+        rect.width * 0.40,
+        rect.height * 0.30,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.06,
+        rect.height * 0.52,
+        rect.width * 0.42,
+        rect.height * 0.34,
+      ),
+      Rect.fromLTWH(
+        rect.width * 0.54,
+        rect.height * 0.52,
+        rect.width * 0.40,
+        rect.height * 0.34,
+      ),
     ];
     const noms = ['Bloc A', 'Bloc B', 'Labos', 'Bloc C'];
 

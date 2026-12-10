@@ -1,4 +1,5 @@
 import 'package:emploi_du_temps/domain/entities/seance.dart';
+
 import 'cours_importes.dart';
 
 class DonneesExemplePlanning {

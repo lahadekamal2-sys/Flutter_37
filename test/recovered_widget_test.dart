@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -345,7 +346,10 @@ void main() {
     expect(find.text('Semestre'), findsOneWidget);
     expect(find.text('Groupe'), findsOneWidget);
     expect(find.text('CONTINUER'), findsOneWidget);
-    expect(find.byKey(const ValueKey('university-name-bubble')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('university-name-bubble')),
+      findsOneWidget,
+    );
   });
 
   test('Le modèle de séance se sérialise pour SQLite', () {
@@ -384,10 +388,7 @@ void main() {
     expect(find.text('CONTINUER'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(find.byType(Card), findsNothing);
-    expect(
-      tester.getSize(find.byType(SelectionScreen)).height,
-      greaterThan(0),
-    );
+    expect(tester.getSize(find.byType(SelectionScreen)).height, greaterThan(0));
   });
 
   test('Le libellé de filière ne répète pas semestre et groupe', () {
@@ -510,7 +511,7 @@ void main() {
     );
 
     expect(find.text('Samedi'), findsOneWidget);
-    expect(find.text('09:00 - 10:00'), findsOneWidget);
+    expect(find.text('9h - 10h'), findsOneWidget);
     expect(find.text('Cours du samedi'), findsOneWidget);
   });
 
@@ -562,7 +563,7 @@ void main() {
     expect(find.text('Paramètres'), findsOneWidget);
   });
 
-  testWidgets('Le planning recharge par geste et affiche les données locales', (
+  testWidgets('Le planning recharge par geste sans bandeau superflu', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app());
@@ -573,7 +574,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(RefreshIndicator), findsOneWidget);
-    expect(find.textContaining('Données locales'), findsOneWidget);
+    expect(find.textContaining('Données locales'), findsNothing);
+    expect(find.textContaining('aucune modification'), findsNothing);
     expect(find.byTooltip('Rechercher une séance'), findsOneWidget);
     expect(find.byTooltip('Exporter'), findsOneWidget);
   });
@@ -595,7 +597,9 @@ void main() {
     await tester.tap(find.text('Jour').last);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining(joursSemaine[DateTime.now().weekday - 1].substring(0, 3)),
+      find.textContaining(
+        joursSemaine[DateTime.now().weekday - 1].substring(0, 3),
+      ),
       findsWidgets,
     );
   });
@@ -619,7 +623,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Développement Mobile'), findsOneWidget);
-    expect(find.text('08:15 - 09:45'), findsOneWidget);
+    expect(find.text('8h15 - 9h45'), findsOneWidget);
     await tester.tap(find.text('Développement Mobile'));
     await tester.pumpAndSettle();
     expect(find.text('Détail de la séance'), findsOneWidget);
@@ -658,6 +662,12 @@ void main() {
     expect(find.text('Volume/sem.'), findsOneWidget);
     expect(find.text('Séances'), findsOneWidget);
     expect(find.text('Modules'), findsOneWidget);
+
+    await tester.tap(find.text('Modifier').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionScreen), findsOneWidget);
+    await tester.tap(find.text('CONTINUER'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Paramètres').last);
     await tester.pumpAndSettle();
@@ -920,6 +930,40 @@ void main() {
   });
 
   group('Règles du planning', () {
+    test('Les créneaux officiels et leur format sont respectés', () {
+      expect(creneauxProposes.toSet(), {
+        '08:00 - 09:00',
+        '08:00 - 09:45',
+        '08:00 - 10:00',
+        '08:00 - 12:00',
+        '08:15 - 09:45',
+        '08:15 - 10:15',
+        '09:00 - 10:00',
+        '09:00 - 12:00',
+        '10:00 - 11:00',
+        '10:00 - 11:45',
+        '10:00 - 12:00',
+        '10:00 - 13:00',
+        '10:30 - 12:30',
+        '12:00 - 13:00',
+        '12:00 - 14:00',
+        '12:30 - 14:00',
+        '14:00 - 15:00',
+        '14:00 - 16:00',
+        '14:15 - 15:45',
+        '15:00 - 17:00',
+        '16:00 - 17:00',
+        '16:00 - 18:00',
+        '16:15 - 18:15',
+        '17:00 - 19:00',
+        '18:00 - 19:00',
+      });
+      expect(formaterHeure('08:00'), '8h');
+      expect(formaterHeure('08:15'), '8h15');
+      expect(formaterHeure('14:15'), '14h15');
+      expect(formaterHoraire('16:00 - 18:00'), '16h - 18h');
+    });
+
     test('Les horaires qui se chevauchent sont détectés', () {
       expect(horairesSeChevauchent('08:00 - 10:00', '09:00 - 11:00'), isTrue);
       expect(horairesSeChevauchent('08:00 - 10:00', '10:00 - 12:00'), isFalse);
@@ -952,8 +996,12 @@ void main() {
     });
 
     test('Les annulations et rétablissements sont détectés', () {
-      final avant = {0: [_seance()]};
-      final apres = {0: [_seance(annulee: true)]};
+      final avant = {
+        0: [_seance()],
+      };
+      final apres = {
+        0: [_seance(annulee: true)],
+      };
       final modifications = detecterModifications(avant, apres);
       expect(modifications, hasLength(1));
       expect(modifications.first, isA<AnnulationSeance>());
@@ -963,7 +1011,7 @@ void main() {
 
     test('Les collisions globales sont détectées par motif', () {
       final plannings = {
-        '${_g1.cle}': {
+        _g1.cle: {
           0: [_seance(salle: 'Salle 1', matiere: 'A')],
         },
         'GI|S3|G1': {
@@ -986,7 +1034,7 @@ void main() {
       );
       // Salle non définie : pas de collision de salle.
       final planningsGeneriques = {
-        '${_g1.cle}': {
+        _g1.cle: {
           0: [_seance(salle: 'À confirmer')],
         },
         'GI|S3|G1': {
@@ -996,6 +1044,30 @@ void main() {
       expect(
         detecterCollisions(planningsGeneriques).any((c) => c.motif == 'salle'),
         isFalse,
+      );
+
+      final coursCommun = _seance(matiere: 'Cours commun', salle: 'Amphi A');
+      expect(
+        detecterCollisions({
+          'IA|S5|G1': {
+            0: [coursCommun.copyWith(groupe: 'G1')],
+          },
+          'IA|S5|G2': {
+            0: [coursCommun.copyWith(groupe: 'G2')],
+          },
+        }),
+        isEmpty,
+      );
+      expect(
+        detecterCollisions({
+          'IA|S5|G1': {
+            0: [_seance()],
+          },
+          'IA|S5|G2': {
+            1: [_seance()],
+          },
+        }),
+        isEmpty,
       );
     });
 
@@ -1201,6 +1273,46 @@ void main() {
       }
     });
 
+    test(
+      'Une séance estimée ne reçoit aucun rappel avant confirmation',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final espion = NotificationsEspion();
+        final rappels = RappelsProvider(
+          preferences: const SharedPreferencesRepository(),
+          notifications: espion,
+          horloge: () => DateTime(2026, 12, 2, 8),
+        );
+        await rappels.definirActives(true);
+        final estimee = _seance().copyWith(estimee: true);
+
+        await expectLater(
+          rappels.basculer(
+            selection: _g1,
+            jour: 0,
+            seance: estimee,
+            actif: true,
+          ),
+          throwsA(isA<RappelImpossible>()),
+        );
+        expect(espion.programmees, isEmpty);
+
+        final confirmee = _seance();
+        await rappels.basculer(
+          selection: _g1,
+          jour: 0,
+          seance: confirmee,
+          actif: true,
+        );
+        await rappels.synchroniser(_g1, {
+          0: [confirmee.copyWith(estimee: true)],
+        });
+
+        expect(rappels.nombreRappels, 0);
+        expect(espion.programmees, isEmpty);
+      },
+    );
+
     test('Un changement de salle crée une alerte et garde le rappel', () async {
       SharedPreferences.setMockInitialValues({});
       final espion = NotificationsEspion();
@@ -1232,6 +1344,28 @@ void main() {
       expect(espion.affichees.single, contains('Salle 1 → Salle 2'));
     });
 
+    test('Un changement de salle notifie même si les rappels de cours sont désactivés', () async {
+      SharedPreferences.setMockInitialValues({});
+      final espion = NotificationsEspion();
+      final rappels = RappelsProvider(
+        preferences: const SharedPreferencesRepository(),
+        notifications: espion,
+      );
+      final avant = _seance();
+
+      await rappels.suivreModification(
+        selection: _g1,
+        ancienJour: 0,
+        ancienne: avant,
+        nouveauJour: 0,
+        nouvelle: avant.copyWith(salle: 'Salle 2', ancienneSalle: 'Salle 1'),
+      );
+
+      expect(rappels.actives, isFalse);
+      expect(rappels.alertes.single.type, TypeAlerte.salle);
+      expect(espion.affichees.single, contains('Salle 1 → Salle 2'));
+    });
+
     test('Une annulation crée une alerte et supprime le rappel', () async {
       SharedPreferences.setMockInitialValues({});
       final espion = NotificationsEspion();
@@ -1252,8 +1386,12 @@ void main() {
 
       await rappels.enregistrerModifications(
         selection: _g1,
-        ancien: {0: [avant]},
-        nouveau: {0: [_seance(annulee: true)]},
+        ancien: {
+          0: [avant],
+        },
+        nouveau: {
+          0: [_seance(annulee: true)],
+        },
       );
 
       expect(rappels.alertes.first.titre, 'Séance annulée');
@@ -1312,14 +1450,17 @@ void main() {
 
     test('Une annonce officielle arrive dans l’historique', () async {
       SharedPreferences.setMockInitialValues({});
+      final espion = NotificationsEspion();
       final rappels = RappelsProvider(
         preferences: const SharedPreferencesRepository(),
-        notifications: NotificationsEspion(),
+        notifications: espion,
         horloge: () => DateTime(2026, 12, 2, 8),
       );
       await rappels.publierAnnonce('Examen S5', 'Semaine du 15 décembre.');
+      expect(rappels.actives, isFalse);
       expect(rappels.alertes.first.titre, 'Examen S5');
       expect(rappels.alertes.first.type, TypeAlerte.annonce);
+      expect(espion.affichees.single, 'Examen S5|Semaine du 15 décembre.');
     });
 
     test('Un rappel non sauvegardé est annulé', () async {
@@ -1364,10 +1505,7 @@ void main() {
     test('Configuration refusée sous 4 caractères', () async {
       SharedPreferences.setMockInitialValues({});
       final code = AdminCodeSecurise();
-      expect(
-        () => code.configurer('abc'),
-        throwsArgumentError,
-      );
+      expect(() => code.configurer('abc'), throwsArgumentError);
     });
 
     test('Vérification SHA-256 salée puis blocage après échecs', () async {
@@ -1399,11 +1537,15 @@ void main() {
   });
 
   group('Export .ics', () {
-    test('Le calendrier RFC 5545 exclut les séances annulées', () {
+    test('Le calendrier RFC 5545 exclut les annulées et les estimées', () {
       final planning = {
         0: [
           _seance(matiere: 'A, B; C', salle: 'Salle 1'),
           _seance(matiere: 'Annulée', annulee: true, horaire: '10:00 - 11:30'),
+          _seance(
+            matiere: 'Brouillon',
+            horaire: '12:00 - 13:00',
+          ).copyWith(estimee: true),
         ],
       };
       final ics = genererIcsSemaine(
@@ -1413,8 +1555,10 @@ void main() {
       expect(ics, contains('BEGIN:VCALENDAR'));
       expect(ics, contains('VERSION:2.0'));
       expect(ics, contains('BEGIN:VEVENT'));
+      expect('BEGIN:VEVENT'.allMatches(ics), hasLength(1));
       expect(ics, contains(r'A\, B\; C'));
       expect(ics, isNot(contains('Annulée')));
+      expect(ics, isNot(contains('Brouillon')));
       // Lundi de la semaine du mercredi 2 décembre 2026 : le 30 novembre.
       expect(ics, contains('DTSTART:20261130T080000'));
       expect(ics, contains('DTEND:20261130T100000'));
@@ -1422,10 +1566,31 @@ void main() {
     });
 
     test('Le résumé texte liste les jours et séances', () {
-      final resume = resumerSemaine({0: [_seance()]});
+      final resume = resumerSemaine({
+        0: [_seance().copyWith(estimee: true)],
+      });
       expect(resume, contains('Lundi'));
       expect(resume, contains('08:00 - 10:00'));
+      expect(resume, contains('brouillon estimé'));
       expect(resumerSemaine({}), 'Aucune séance cette semaine.');
+    });
+  });
+
+  group('Système de design', () {
+    testWidgets('Les polices de la fiche sont embarquées', (
+      WidgetTester tester,
+    ) async {
+      final manifeste = jsonDecode(
+        await rootBundle.loadString('FontManifest.json'),
+      ) as List<dynamic>;
+      final familles = manifeste
+          .map((entree) => (entree as Map)['family'] as String)
+          .toSet();
+      // §1.1 : Manrope (400–800) pour fr/en et IBM Plex Sans Arabic (400 et
+      // 700) pour l'arabe, embarquées via `bawarii_ui` / `nadeem_font` —
+      // aucune police n'est téléchargée au lancement (100 % local).
+      expect(familles, contains('packages/bawarii_ui/Manrope'));
+      expect(familles, contains('packages/nadeem_font/IBMPlexSansArabic'));
     });
   });
 
@@ -1440,36 +1605,46 @@ void main() {
   });
 
   group('Sauvegarde JSON', () {
-    test('Export puis import restituent le catalogue et les plannings', () async {
-      final stockage = StockageMemoire();
-      final gestion = AdminRepository(
-        catalogue: stockage,
-        stockagePlanning: stockage,
-        administration: stockage,
-        listerPlannings: stockage.listerPlannings,
-      );
-      await stockage.ecrire(_g1, {0: [_seance()]});
-      await gestion.ajouterLocal(
-        LocalSalle(nom: 'Amphi A', batiment: 'Amphi', etage: 'RDC', capacite: 300),
-      );
+    test(
+      'Export puis import restituent le catalogue et les plannings',
+      () async {
+        final stockage = StockageMemoire();
+        final gestion = AdminRepository(
+          catalogue: stockage,
+          stockagePlanning: stockage,
+          administration: stockage,
+          listerPlannings: stockage.listerPlannings,
+        );
+        await stockage.ecrire(_g1, {
+          0: [_seance()],
+        });
+        await gestion.ajouterLocal(
+          LocalSalle(
+            nom: 'Amphi A',
+            batiment: 'Amphi',
+            etage: 'RDC',
+            capacite: 300,
+          ),
+        );
 
-      final sauvegarde = await gestion.exporterJson();
-      final decode = jsonDecode(sauvegarde) as Map<String, dynamic>;
-      expect(decode['plannings'], contains(_g1.cle));
+        final sauvegarde = await gestion.exporterJson();
+        final decode = jsonDecode(sauvegarde) as Map<String, dynamic>;
+        expect(decode['plannings'], contains(_g1.cle));
 
-      // Second stockage : l'import restaure tout.
-      final autre = StockageMemoire();
-      final gestionBis = AdminRepository(
-        catalogue: autre,
-        stockagePlanning: autre,
-        administration: autre,
-        listerPlannings: autre.listerPlannings,
-      );
-      await gestionBis.importerJson(sauvegarde);
-      final planningRestaure = await gestionBis.lirePlanning(_g1);
-      expect(planningRestaure[0]!.single.matiere, 'Algèbre');
-      expect(await gestionBis.listerLocaux(), hasLength(1));
-    });
+        // Second stockage : l'import restaure tout.
+        final autre = StockageMemoire();
+        final gestionBis = AdminRepository(
+          catalogue: autre,
+          stockagePlanning: autre,
+          administration: autre,
+          listerPlannings: autre.listerPlannings,
+        );
+        await gestionBis.importerJson(sauvegarde);
+        final planningRestaure = await gestionBis.lirePlanning(_g1);
+        expect(planningRestaure[0]!.single.matiere, 'Algèbre');
+        expect(await gestionBis.listerLocaux(), hasLength(1));
+      },
+    );
   });
 }
 
@@ -1522,4 +1697,3 @@ class _StockageEnPanne extends StockageMemoire {
 }
 
 void _ignorerSeance(Seance seance) {}
-

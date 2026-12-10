@@ -27,8 +27,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _correspond(Alerte alerte) => switch (_filtre) {
     _FiltreAlertes.salles =>
       alerte.type == TypeAlerte.salle ||
-      alerte.type == TypeAlerte.annulation ||
-      alerte.type == TypeAlerte.retablissement,
+          alerte.type == TypeAlerte.annulation ||
+          alerte.type == TypeAlerte.retablissement,
     _FiltreAlertes.annonces =>
       alerte.type == TypeAlerte.annonce || alerte.type == TypeAlerte.test,
     _FiltreAlertes.toutes => true,
@@ -201,10 +201,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         FsoPalette.greenAccent,
       ),
       TypeAlerte.annonce => (Icons.campaign_rounded, couleurs.primary),
-      TypeAlerte.rappel => (
-        Icons.notifications_none_rounded,
-        couleurs.primary,
-      ),
+      TypeAlerte.rappel => (Icons.notifications_none_rounded, couleurs.primary),
       TypeAlerte.test => (Icons.notifications_active_rounded, couleurs.primary),
     };
     final horodatage =
@@ -368,7 +365,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       builder: (dialogue) => AlertDialog(
         title: Text(t(context, 'Vider l\'historique des alertes ?')),
         content: Text(
-          t(context, 'Cette action supprime définitivement toutes les alertes.'),
+          t(
+            context,
+            'Cette action supprime définitivement toutes les alertes.',
+          ),
         ),
         actions: [
           TextButton(

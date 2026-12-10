@@ -318,11 +318,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                   ),
                 ),
               ),
-              Container(
-                width: 1,
-                height: 64,
-                color: FsoPalette.lightOutline,
-              ),
+              Container(width: 1, height: 64, color: FsoPalette.lightOutline),
               Expanded(
                 child: _ligneSelection(
                   context,
@@ -414,7 +410,10 @@ class _SelectionScreenState extends State<SelectionScreen>
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(titre, style: Theme.of(context).textTheme.titleMedium),
+                child: Text(
+                  titre,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
               Flexible(
                 child: SingleChildScrollView(
@@ -430,8 +429,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          trailing:
-                              option == selectionnee
+                          trailing: option == selectionnee
                               ? const Icon(
                                   Icons.check_rounded,
                                   color: FsoPalette.primary,
@@ -466,8 +464,8 @@ String libelleFiliere(String filiere) {
       .replaceAll(RegExp(r'[-,|]\s*$'), '')
       .trim();
   return RegExp(
-    r'^(.+?)\s+\1$',
-    caseSensitive: false,
-  ).firstMatch(nettoyee)?.group(1) ??
-  nettoyee;
+        r'^(.+?)\s+\1$',
+        caseSensitive: false,
+      ).firstMatch(nettoyee)?.group(1) ??
+      nettoyee;
 }

@@ -1,5 +1,6 @@
 import 'package:emploi_du_temps/domain/entities/selection.dart';
 import 'package:emploi_du_temps/domain/repositories.dart';
+
 import 'donnees_exemple_planning.dart';
 
 /// Données de démonstration, en attendant la base officielle.

@@ -21,15 +21,12 @@ abstract interface class StockageAdministration {
 /// (fiche §4 écran 8) : catalogue, clonage, locaux, journal d'audit et
 /// sauvegarde JSON complète, 100 % locaux.
 class AdminRepository implements GestionAcademique {
-  AdminRepository({
-    required CatalogueStockage catalogue,
-    required StockagePlanning stockagePlanning,
-    required StockageAdministration administration,
-    required Future<List<Selection>> Function() listerPlannings,
-  }) : _catalogue = catalogue,
-       _stockagePlanning = stockagePlanning,
-       _administration = administration,
-       _listerPlannings = listerPlannings;
+  const AdminRepository({
+    required this._catalogue,
+    required this._stockagePlanning,
+    required this._administration,
+    required this._listerPlannings,
+  });
 
   final CatalogueStockage _catalogue;
   final StockagePlanning _stockagePlanning;
@@ -112,10 +109,7 @@ class AdminRepository implements GestionAcademique {
         ],
     };
     await _stockagePlanning.ecrire(cible, copie);
-    await journaliser(
-      'Clonage',
-      '${source.cle} → ${cible.cle}',
-    );
+    await journaliser('Clonage', '${source.cle} → ${cible.cle}');
   }
 
   // ─── Plannings ────────────────────────────────────────────────────────
@@ -141,13 +135,15 @@ class AdminRepository implements GestionAcademique {
   @override
   Future<void> ajouterLocal(LocalSalle local) async {
     final locaux = await _administration.lireLocaux();
-    locaux.add(LocalSalle(
-      nom: local.nom,
-      batiment: local.batiment,
-      etage: local.etage,
-      capacite: local.capacite,
-      bloc: local.bloc,
-    ));
+    locaux.add(
+      LocalSalle(
+        nom: local.nom,
+        batiment: local.batiment,
+        etage: local.etage,
+        capacite: local.capacite,
+        bloc: local.bloc,
+      ),
+    );
     await _administration.ecrireLocaux(locaux);
     await journaliser('Ajout local', '${local.nom} (${local.batiment})');
   }
@@ -165,13 +161,15 @@ class AdminRepository implements GestionAcademique {
   @override
   Future<void> journaliser(String action, String cible) async {
     final journal = await _administration.lireJournal()
-      ..insert(0, EntreeJournal(action: action, cible: cible, date: DateTime.now()));
+      ..insert(
+        0,
+        EntreeJournal(action: action, cible: cible, date: DateTime.now()),
+      );
     await _administration.ecrireJournal(journal.take(100).toList());
   }
 
   @override
-  Future<List<EntreeJournal>> chargerJournal() =>
-      _administration.lireJournal();
+  Future<List<EntreeJournal>> chargerJournal() => _administration.lireJournal();
 
   // ─── Sauvegarde JSON complète ─────────────────────────────────────────
 
@@ -196,7 +194,8 @@ class AdminRepository implements GestionAcademique {
         for (final local in await _administration.lireLocaux()) local.toMap(),
       ],
       'journal': [
-        for (final entree in await _administration.lireJournal()) entree.toMap(),
+        for (final entree in await _administration.lireJournal())
+          entree.toMap(),
       ],
     });
   }
@@ -209,7 +208,8 @@ class AdminRepository implements GestionAcademique {
       final catalogue = <String, Map<String, List<String>>>{};
       for (final filiere in catalogueDecode.entries) {
         final semestres = <String, List<String>>{};
-        for (final semestre in (filiere.value as Map<String, dynamic>).entries) {
+        for (final semestre
+            in (filiere.value as Map<String, dynamic>).entries) {
           semestres[semestre.key] = [
             for (final groupe in semestre.value as List<dynamic>)
               groupe as String,

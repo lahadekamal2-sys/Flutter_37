@@ -1,5 +1,3 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -57,23 +55,16 @@ enum Langue {
 /// En l'absence de ce widget (tests unitaires isolés), la langue par défaut
 /// reste le français : les clés sont alors affichées telles quelles.
 class LangueCourante extends InheritedWidget {
-  const LangueCourante({
-    super.key,
-    required this.langue,
-    required super.child,
-  });
+  const LangueCourante({super.key, required this.langue, required super.child});
 
   final Langue langue;
 
   static Langue de(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<LangueCourante>()
-          ?.langue ??
+      context.dependOnInheritedWidgetOfExactType<LangueCourante>()?.langue ??
       Langue.francais;
 
   @override
-  bool updateShouldNotify(LangueCourante ancienne) =>
-      ancienne.langue != langue;
+  bool updateShouldNotify(LangueCourante ancienne) => ancienne.langue != langue;
 }
 
 /// Traduit [cle] (chaîne française de référence) dans la langue courante.
@@ -116,6 +107,14 @@ const _traductions = <Langue, Map<String, String>>{
     'Salle modifiée': 'Room changed',
     'Ancienne salle': 'Old room',
     'Nouvelle salle': 'New room',
+    'Brouillon estimé': 'Estimated draft',
+    'Les rappels restent désactivés jusqu’à confirmation.':
+        'Reminders stay off until confirmed.',
+    'Brouillon estimé · rappels désactivés jusqu’à confirmation':
+        'Estimated draft · reminders off until confirmed',
+    'Brouillon estimé · rappels désactivés': 'Estimated draft · reminders off',
+    'Brouillon estimé · modifier pour confirmer':
+        'Estimated draft · edit to confirm',
     // Détail
     'Détail de la séance': 'Session details',
     'Rappel actif': 'Reminder on',
@@ -233,6 +232,14 @@ const _traductions = <Langue, Map<String, String>>{
     'Salle modifiée': 'تغيير القاعة',
     'Ancienne salle': 'القاعة القديمة',
     'Nouvelle salle': 'القاعة الجديدة',
+    'Brouillon estimé': 'مسودة تقديرية',
+    'Les rappels restent désactivés jusqu’à confirmation.':
+        'تظل التنبيهات معطلة حتى التأكيد.',
+    'Brouillon estimé · rappels désactivés jusqu’à confirmation':
+        'مسودة تقديرية · التنبيهات معطلة حتى التأكيد',
+    'Brouillon estimé · rappels désactivés': 'مسودة تقديرية · التنبيهات معطلة',
+    'Brouillon estimé · modifier pour confirmer':
+        'مسودة تقديرية · عدّل للتأكيد',
     // Détail
     'Détail de la séance': 'تفاصيل الحصة',
     'Rappel actif': 'التنبيه مفعّل',

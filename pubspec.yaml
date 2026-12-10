@@ -45,6 +45,12 @@ dependencies:
   url_launcher: ^6.3.2
   material_ui: ^1.12.0
 
+  # Polices de la fiche (§1.1), embarquées via paquets : les TTF sont
+  # servis par ces dépendances puis copiés dans l'APK — rien n'est
+  # téléchargé au lancement, l'application reste 100 % locale.
+  bawarii_ui: ^0.1.0
+  nadeem_font: ^0.0.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -71,18 +77,15 @@ flutter:
   assets:
     - assets/splash/logo-fso.jpg
     - assets/campus/campus-esplanade.jpg
+    - assets/data/planning_ia_s5.json
 
-  # Polices (fiche §1) : Manrope + IBM Plex Sans Arabic embarquées en base64
-  # dans lib/data/polices/ et chargées par FontLoader au démarrage (main.dart).
-  # Aucun fichier binaire dans le dépôt : régénération possible via
-  # `python3 tool/generer_polices.py assets/fonts lib/data/polices`.
-  # 100 % hors ligne — aucune dépendance à google_fonts.
-
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
-
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
+  # ─── POLICES DE LA FICHE TECHNIQUE (§1) ─────────────────────────────
+  # Manrope (400–800) et IBM Plex Sans Arabic (400–700) sont déclarées par
+  # les paquets `bawarii_ui` et `nadeem_font` ci-dessus : elles entrent dans
+  # l'APK via le FontManifest (voir test « Les polices de la fiche sont
+  # embarquées ») et sont référencées par leurs noms préfixés dans
+  # `FsoTypographie` (app_theme.dart). Aucune section `fonts:` locale n'est
+  # nécessaire, aucun binaire dans ce dépôt.
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a

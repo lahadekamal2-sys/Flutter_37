@@ -29,7 +29,6 @@ class ProfilScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
     final planning = context.watch<PlanningProvider>();
     final seances = [
       for (final jour in planning.seances.entries)
@@ -57,7 +56,13 @@ class ProfilScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
-              _carteIdentite(context, couleurs, heuresTexte, nombreSeances, modules.length),
+              _carteIdentite(
+                context,
+                couleurs,
+                heuresTexte,
+                nombreSeances,
+                modules.length,
+              ),
               const SizedBox(height: 24),
               Text(
                 t(context, 'Mes modules du semestre'),
@@ -139,40 +144,6 @@ class ProfilScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              const SizedBox(height: 24),
-              Text(
-                t(context, 'Préférences'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
-              _surface(
-                context,
-                Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(Icons.tune_rounded, color: couleurs.primary),
-                      title: Text(t(context, 'Paramètres')),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: onOpenSettings,
-                    ),
-                    Divider(height: 1, color: couleurs.outlineVariant),
-                    ListTile(
-                      leading: Icon(
-                        Icons.swap_horiz_rounded,
-                        color: couleurs.primary,
-                      ),
-                      title: Text(t(context, 'Modifier')),
-                      subtitle: Text(
-                        '${t(context, 'Filière')} · ${t(context, 'Semestre')} · '
-                        '${t(context, 'Groupe')}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: onChangeSelection,
-                    ),
-                  ],
-                ),
-              ),
-              if (sombre) const SizedBox(height: 8),
             ],
           ),
         ),

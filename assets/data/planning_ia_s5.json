@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "filiere": "IA — Intelligence artificielle",
+  "semestre": "S5",
+  "groupes": ["G1", "G2", "G3", "G4"],
+  "seances": [
+    {"jour": 0, "groupe": "G3", "type": "TP", "matiere": "Java S1", "horaire": "08:15 - 10:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 1", "estimee": true},
+    {"jour": 0, "groupe": "G4", "type": "TP", "matiere": "Python S2", "horaire": "08:15 - 10:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 2", "estimee": true},
+    {"jour": 0, "groupe": "G4", "type": "TP", "matiere": "Java S1", "horaire": "10:30 - 12:30", "enseignant": "Pr. Fictif", "salle": "Salle Info 1", "estimee": true},
+    {"jour": 0, "groupe": "G3", "type": "TP", "matiere": "Python S2", "horaire": "10:30 - 12:30", "enseignant": "Pr. Fictif", "salle": "Salle Info 2", "estimee": true},
+    {"jour": 0, "groupe": "Tous", "type": "CM", "matiere": "IHM en Java", "horaire": "14:00 - 16:00", "enseignant": "Pr. Fictif", "salle": "Amphi M", "estimee": true},
+    {"jour": 0, "groupe": "Tous", "type": "CM", "matiere": "Python pour IA", "horaire": "16:15 - 18:15", "enseignant": "Pr. Fictif", "salle": "Amphi M", "estimee": true},
+
+    {"jour": 1, "groupe": "G1", "type": "TP", "matiere": "Python S1", "horaire": "08:15 - 10:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 3", "estimee": true},
+    {"jour": 1, "groupe": "G3", "type": "TP", "matiere": "Cloud S2", "horaire": "08:15 - 10:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 4", "estimee": true},
+    {"jour": 1, "groupe": "G2", "type": "TP", "matiere": "Python S1", "horaire": "10:30 - 12:30", "enseignant": "Pr. Fictif", "salle": "Salle Info 3", "estimee": true},
+    {"jour": 1, "groupe": "G4", "type": "TP", "matiere": "Cloud S2", "horaire": "10:30 - 12:30", "enseignant": "Pr. Fictif", "salle": "Salle Info 4", "estimee": true},
+    {"jour": 1, "groupe": "Tous", "type": "CM", "matiere": "Innovation", "horaire": "14:00 - 16:00", "enseignant": "Pr. Fictif", "salle": "Amphi F", "estimee": true},
+    {"jour": 1, "groupe": "Tous", "type": "CM", "matiere": "Théorie des langues et compilation", "horaire": "16:15 - 18:15", "enseignant": "Pr. Fictif", "salle": "Amphi F", "estimee": true},
+
+    {"jour": 2, "groupe": "G1", "type": "TD", "matiere": "Théorie des langues et compilation", "horaire": "08:15 - 10:15", "enseignant": "Pr. Fictif", "salle": "Salle TD 1", "estimee": true},
+    {"jour": 2, "groupe": "G2", "type": "TD", "matiere": "Théorie des langues et compilation", "horaire": "10:30 - 12:30", "enseignant": "Pr. Fictif", "salle": "Salle TD 2", "estimee": true},
+    {"jour": 2, "groupe": "Tous", "type": "CM", "matiere": "BLoC D", "horaire": "12:30 - 14:00", "enseignant": "Pr. Fictif", "salle": "Salle 4", "estimee": true},
+    {"jour": 2, "groupe": "G1", "type": "TP", "matiere": "Cloud S2", "horaire": "14:00 - 16:00", "enseignant": "Pr. Fictif", "salle": "Salle Info 5", "estimee": true},
+    {"jour": 2, "groupe": "G2", "type": "TP", "matiere": "Java S1", "horaire": "14:00 - 16:00", "enseignant": "Pr. Fictif", "salle": "Salle Info 6", "estimee": true},
+    {"jour": 2, "groupe": "G1", "type": "TP", "matiere": "Java S1", "horaire": "16:15 - 18:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 5", "estimee": true},
+    {"jour": 2, "groupe": "G2", "type": "TP", "matiere": "Cloud S2", "horaire": "16:15 - 18:15", "enseignant": "Pr. Fictif", "salle": "Salle Info 6", "estimee": true},
+    {"jour": 2, "groupe": "G4", "type": "TP", "matiere": "Dev_mobile", "horaire": "16:00 - 18:00", "enseignant": "Pr Serraj", "salle": "Salle Info 7", "estimee": false},
+
+    {"jour": 3, "groupe": "Tous", "type": "CM", "matiere": "Langue Anglais", "horaire": "10:00 - 12:00", "enseignant": "Pr. Fictif", "salle": "Amphi E", "estimee": true},
+    {"jour": 3, "groupe": "Tous", "type": "CM", "matiere": "Développement mobile", "horaire": "14:00 - 16:00", "enseignant": "Pr. Fictif", "salle": "Amphi E", "estimee": true},
+    {"jour": 3, "groupe": "Tous", "type": "CM", "matiere": "Cloud computing et IoT", "horaire": "16:15 - 18:15", "enseignant": "Pr. Fictif", "salle": "Amphi F", "estimee": true},
+
+    {"jour": 4, "groupe": "G1", "type": "TP", "matiere": "Dev_mobile", "horaire": "08:00 - 12:00", "enseignant": "Pr Serraj", "salle": "Salle Info 7", "estimee": false},
+    {"jour": 4, "groupe": "G3", "type": "TP", "matiere": "Déc_mobile", "horaire": "14:00 - 16:00", "enseignant": "Pr Serraj", "salle": "Salle Info 8", "estimee": false},
+    {"jour": 4, "groupe": "G2", "type": "TP", "matiere": "Déc_mobile", "horaire": "16:00 - 18:00", "enseignant": "Pr Serraj", "salle": "Salle Info 8", "estimee": false}
+  ]
+}
