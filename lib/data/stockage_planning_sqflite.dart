@@ -23,7 +23,7 @@ class StockagePlanningSqflite
   Future<Database> _ouvrir() async {
     return openDatabase(
       p.join(await getDatabasesPath(), 'emploi_du_temps.db'),
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         // Une ligne par planning enregistré, même s'il ne contient rien.
         await db.execute('CREATE TABLE plannings (cle TEXT PRIMARY KEY)');
@@ -43,6 +43,7 @@ class StockagePlanningSqflite
             salle TEXT NOT NULL,
             ancienneSalle TEXT,
             annulee INTEGER NOT NULL DEFAULT 0,
+            estimee INTEGER NOT NULL DEFAULT 0,
             date TEXT
           )
         ''');
@@ -126,6 +127,11 @@ class StockagePlanningSqflite
               date TEXT NOT NULL
             )
           ''');
+        }
+        if (oldVersion < 6) {
+          await db.execute(
+            'ALTER TABLE seances ADD COLUMN estimee INTEGER NOT NULL DEFAULT 0',
+          );
         }
       },
     );

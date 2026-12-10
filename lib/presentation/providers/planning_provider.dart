@@ -14,7 +14,8 @@ class ConflitHoraire implements Exception {
 
   @override
   String toString() =>
-      'créneau déjà occupé par « ${occupant.matiere} » (${occupant.horaire})';
+      'créneau déjà occupé par « ${occupant.matiere} » '
+      '(${formaterHoraire(occupant.horaire)})';
 }
 
 /// État du planning ; les modifications passent par le dépôt persistant.

@@ -77,6 +77,7 @@ flutter:
   assets:
     - assets/splash/logo-fso.jpg
     - assets/campus/campus-esplanade.jpg
+    - assets/data/planning_ia_s5.json
 
   # ─── POLICES DE LA FICHE TECHNIQUE (§1) ─────────────────────────────
   # Manrope (400–800) et IBM Plex Sans Arabic (400–700) sont déclarées par

@@ -82,9 +82,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
     }
   }
 
-  String _heure(int minutes) =>
-      '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
-      '${(minutes % 60).toString().padLeft(2, '0')}';
+  String _heure(int minutes) => formaterHeure(
+    '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
+  );
 
   String _duree(int minutes) {
     if (minutes < 60) return t(context, '$minutes min');
@@ -143,23 +143,27 @@ class _AccueilScreenState extends State<AccueilScreen> {
       if (prochaine != null) break;
     }
 
-    return RefreshIndicator.adaptive(
-      onRefresh: _rafraichir,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-            children: [
-              _banniere(context),
-              const SizedBox(height: 12),
-              _segmentFiltres(context),
-              const SizedBox(height: 20),
-              _sectionAujourdhui(context, seancesDuJour),
-              const SizedBox(height: 20),
-              _sectionProchaine(context, prochaine),
-            ],
+    return SafeArea(
+      top: true,
+      bottom: false,
+      child: RefreshIndicator.adaptive(
+        onRefresh: _rafraichir,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+              children: [
+                _banniere(context),
+                const SizedBox(height: 12),
+                _segmentFiltres(context),
+                const SizedBox(height: 20),
+                _sectionAujourdhui(context, seancesDuJour),
+                const SizedBox(height: 20),
+                _sectionProchaine(context, prochaine),
+              ],
+            ),
           ),
         ),
       ),
@@ -442,7 +446,7 @@ class TuileSeance extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        seance.horaire.split(' - ').first,
+                        formaterHeure(seance.horaire.split(' - ').first),
                         style: TextStyle(
                           color: accent,
                           fontSize: 12.5,
@@ -470,7 +474,7 @@ class TuileSeance extends StatelessWidget {
                           context,
                           '${t(context, 'Dans')} ${duree(minutesAvant)}',
                           null,
-                          couleurs.primary,
+                          accent,
                           null,
                           null,
                         ),
@@ -508,6 +512,17 @@ class TuileSeance extends StatelessWidget {
                       fontFeatures: FsoTypographie.chiffresTabulaires,
                     ),
                   ),
+                  if (seance.estimee) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      t(context, 'Brouillon estimé · rappels désactivés'),
+                      style: TextStyle(
+                        color: FsoPalette.amberAccent,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -616,7 +631,9 @@ class _BoutonRappelRapide extends StatelessWidget {
         ? rappels.estActif(selection, jour, seance)
         : false;
 
-    if (seance.annulee) return const SizedBox(width: 8);
+    if (seance.annulee || seance.estimee) {
+      return const SizedBox(width: 8);
+    }
 
     return IconButton(
       visualDensity: VisualDensity.compact,
@@ -716,7 +733,7 @@ class CarteProchaineSeance extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${joursSemaine[jour]} · ${heureDebut ?? seance.horaire.split(' - ').first}',
+                      '${joursSemaine[jour]} · ${heureDebut ?? formaterHeure(seance.horaire.split(' - ').first)}',
                       style: TextStyle(
                         color: couleurs.primary,
                         fontSize: 11,
@@ -753,7 +770,11 @@ class CarteProchaineSeance extends StatelessWidget {
                 spacing: 14,
                 runSpacing: 5,
                 children: [
-                  _puce(context, Icons.access_time_rounded, seance.horaire),
+                  _puce(
+                    context,
+                    Icons.access_time_rounded,
+                    formaterHoraire(seance.horaire),
+                  ),
                   _puce(context, Icons.location_on_outlined, seance.salle),
                   _puce(
                     context,

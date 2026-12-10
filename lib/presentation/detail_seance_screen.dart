@@ -39,7 +39,7 @@ class DetailSeanceScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(t(context, 'Détail de la séance')),
         actions: [
-          if (!seance.annulee)
+          if (!seance.annulee && !seance.estimee)
             TextButton.icon(
               onPressed: () => _changerRappel(context, !rappelActif),
               icon: Icon(
@@ -67,6 +67,17 @@ class DetailSeanceScreen extends StatelessWidget {
               couleur: FsoPalette.redAccent,
               icone: Icons.block_rounded,
               texte: t(context, 'Séance annulée'),
+            ),
+            const SizedBox(height: 12),
+          ] else if (seance.estimee) ...[
+            _bandeauAlerte(
+              context,
+              couleur: FsoPalette.amberAccent,
+              icone: Icons.schedule_rounded,
+              texte: t(
+                context,
+                'Brouillon estimé · rappels désactivés jusqu’à confirmation',
+              ),
             ),
             const SizedBox(height: 12),
           ] else if (salleModifiee(seance)) ...[
@@ -113,7 +124,8 @@ class DetailSeanceScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      '${joursSemaine[jour]} · ${seance.horaire}',
+                      '${joursSemaine[jour]} · '
+                      '${formaterHoraire(seance.horaire)}',
                       style: TextStyle(
                         color: couleurs.onSurfaceVariant,
                         fontSize: 13,
@@ -147,7 +159,7 @@ class DetailSeanceScreen extends StatelessWidget {
           // Plan interactif du campus FSO Oujda (CustomPainter).
           _planCampus(context),
           const SizedBox(height: 14),
-          if (!seance.annulee) ...[
+          if (!seance.annulee && !seance.estimee) ...[
             SwitchListTile(
               secondary: const Icon(Icons.notifications_none),
               title: Text(

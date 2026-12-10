@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/entities/seance.dart';
 import '../domain/regles/regles_planning.dart';
+import 'langues.dart';
 
 class AjouterSeanceScreen extends StatefulWidget {
   const AjouterSeanceScreen({super.key, this.seanceInitiale});
@@ -27,6 +28,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   late int _jourIndex;
   late String _type;
   late String _horaire;
+  late bool _estimee;
 
   /// Les horaires proposés, plus celui de la séance modifiée s'il diffère.
   List<String> get _horaires => <String>{
@@ -50,6 +52,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
             : 0);
     _type = initiale?.value.type ?? _types.keys.first;
     _horaire = initiale?.value.horaire ?? creneauxProposes.first;
+    _estimee = initiale?.value.estimee ?? false;
   }
 
   @override
@@ -78,6 +81,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
       horaire: _horaire,
       salle: nouvelleSalle,
       ancienneSalle: ancienneSalleApresModification(ancienne, nouvelleSalle),
+      estimee: _estimee,
     );
     Navigator.of(context).pop(MapEntry(_jourIndex, seance));
   }
@@ -152,8 +156,10 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
               decoration: const InputDecoration(labelText: 'Horaire'),
               items: _horaires
                   .map(
-                    (creneau) =>
-                        DropdownMenuItem(value: creneau, child: Text(creneau)),
+                    (creneau) => DropdownMenuItem(
+                      value: creneau,
+                      child: Text(formaterHoraire(creneau)),
+                    ),
                   )
                   .toList(),
               onChanged: (value) {
@@ -165,6 +171,20 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
               controller: _salleController,
               label: 'Salle',
               validator: _champObligatoire,
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _estimee,
+              title: Text(t(context, 'Brouillon estimé')),
+              subtitle: Text(
+                t(
+                  context,
+                  'Les rappels restent désactivés jusqu’à confirmation.',
+                ),
+              ),
+              onChanged: (value) {
+                if (value != null) setState(() => _estimee = value);
+              },
             ),
             const SizedBox(height: 24),
             FilledButton(
