@@ -11,6 +11,14 @@ typedef PlanningCatalogue = Map<String, Map<String, List<String>>>;
 /// Jour (0 = lundi … 5 = samedi) → séances de ce jour.
 typedef PlanningParJour = Map<int, List<Seance>>;
 
+enum ThemePreference { clair, sombre, automatique }
+
+class SourceIndisponibleException implements Exception {
+  const SourceIndisponibleException();
+}
+
+abstract interface class SessionAdministrateurExpiree implements Exception {}
+
 abstract interface class CatalogueRepository {
   Future<PlanningCatalogue> chargerCatalogue();
 }
@@ -29,28 +37,48 @@ abstract interface class SourcePlanningEcriture implements SourcePlanning {
 abstract interface class PlanningRepository implements SourcePlanning {
   Future<void> enregistrer(Selection selection, PlanningParJour planning);
 
+  Future<DateTime?> derniereSynchronisation(Selection selection);
+  bool get derniereLectureHorsLigne;
+  bool get actualisationAutomatiqueDisponible;
+
   /// Oublie la copie locale et revient aux données de la source.
   Future<void> reinitialiser(Selection selection);
+}
+
+class PlanningVersionConflict implements Exception {
+  const PlanningVersionConflict(this.versionServeur);
+
+  final int versionServeur;
+
+  @override
+  String toString() =>
+      'Le planning a été modifié par un autre administrateur (version $versionServeur).';
 }
 
 class Reglages {
   const Reglages({
     this.selection,
     this.themeSombre,
+    this.themePreference,
     this.notificationsActives,
     this.rappelMinutes = 15,
+    this.profilMemorise = false,
   });
 
   final Selection? selection;
   final bool? themeSombre;
+  final ThemePreference? themePreference;
   final bool? notificationsActives;
   final int rappelMinutes;
+  final bool profilMemorise;
 }
 
 abstract interface class PreferencesRepository {
   Future<Reglages> chargerReglages();
   Future<void> sauvegarderSelection(Selection selection);
+  Future<void> sauvegarderProfilMemorise(bool memorise);
   Future<void> sauvegarderTheme({required bool sombre});
+  Future<void> sauvegarderPreferenceTheme(ThemePreference preference);
   Future<void> sauvegarderNotificationsActives(bool actives);
   Future<void> sauvegarderRappelMinutes(int minutes);
   Future<Set<String>> chargerRappels();
@@ -64,6 +92,11 @@ abstract interface class AdminAuthorizer {
   String? get motifIndisponibilite;
 
   Future<bool> verifierCode(String code);
+}
+
+abstract interface class EtatReseauRepository {
+  Stream<bool> get changements;
+  Future<bool> get reseauDisponible;
 }
 
 abstract interface class ServiceNotifications {

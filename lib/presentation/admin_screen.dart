@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/entities/seance.dart';
+import '../domain/repositories.dart';
 import '../domain/regles/regles_planning.dart';
 import 'ajouter_seance_screen.dart';
 import 'providers/planning_provider.dart';
@@ -103,6 +104,28 @@ class _AdminScreenState extends State<AdminScreen> {
 
   void _afficherErreur(String message, Object error) {
     if (!mounted) return;
+    if (error is PlanningVersionConflict) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Un autre administrateur a modifié ce planning. Il a été rechargé ; vérifiez vos changements avant de réessayer.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (error is SessionAdministrateurExpiree) {
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Session expirée. Reconnectez-vous comme administrateur.',
+          ),
+        ),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$message : $error')));
   }
@@ -120,33 +143,81 @@ class _AdminScreenState extends State<AdminScreen> {
         label: const Text('Nouvelle séance'),
         onPressed: _ajouterSeance,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
+      body: _construireContenu(planning, colors),
+    );
+  }
+
+  Widget _construireContenu(PlanningProvider planning, ColorScheme colors) {
+    if (planning.chargement && planning.totalSeances == 0) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (planning.erreur != null && planning.totalSeances == 0) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: _carteStat(
-                  'Séances actives',
-                  '${planning.totalSeances}',
-                  colors,
-                ),
+              const Text('Impossible de charger les séances.'),
+              const SizedBox(height: 8),
+              Text(
+                '${planning.erreur}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.onSurfaceVariant),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _carteStat(
-                  'Salles modifiées',
-                  '${planning.totalSallesModifiees}',
-                  colors,
-                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: planning.selection == null
+                    ? null
+                    : () => planning.charger(planning.selection!),
+                child: const Text('Réessayer'),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (planning.erreur != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Données locales affichées; actualisation impossible : ${planning.erreur}',
+              style: TextStyle(color: colors.error),
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: _carteStat(
+                'Séances actives',
+                '${planning.totalSeances}',
+                colors,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _carteStat(
+                'Salles modifiées',
+                '${planning.totalSallesModifiees}',
+                colors,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        if (planning.totalSeances == 0)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 36),
+            child: Center(child: Text('Aucune séance dans ce groupe.')),
+          )
+        else
           for (var jourIndex = 0; jourIndex < joursSemaine.length; jourIndex++)
             ..._construireSeancesDuJour(planning, jourIndex),
-        ],
-      ),
+      ],
     );
   }
 

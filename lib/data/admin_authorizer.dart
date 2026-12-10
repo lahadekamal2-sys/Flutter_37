@@ -1,17 +1,15 @@
 import '../domain/repositories.dart';
 
-/// Accès de démonstration : le code vient du fichier `.env`, non suivi par Git.
-/// Il reste intégré à l'application compilée : ce n'est pas une vraie sécurité.
+/// Autorisation locale réservée à la démonstration et au développement.
+/// La production doit utiliser [ApiPlanningRepository].
 class LocalAdminAuthorizer implements AdminAuthorizer {
-  const LocalAdminAuthorizer({String? codeAttendu})
-    : _codeAttendu = codeAttendu ?? const String.fromEnvironment('ADMIN_CODE');
+  const LocalAdminAuthorizer(this._codeAttendu);
 
   final String _codeAttendu;
 
   @override
   String? get motifIndisponibilite => _codeAttendu.isEmpty
-      ? 'Aucun code admin configuré. Lancez l’application avec '
-            '--dart-define-from-file=.env'
+      ? 'La gestion locale est désactivée. Connectez-vous au serveur pour administrer les données.'
       : null;
 
   @override

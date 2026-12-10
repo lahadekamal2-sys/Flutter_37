@@ -4,10 +4,11 @@ import 'package:sqflite/sqflite.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/repositories.dart';
+import 'catalogue_stockage.dart';
 import 'stockage_planning.dart';
 
 /// Stockage SQLite sur le téléphone (Android et iOS).
-class StockagePlanningSqflite implements StockagePlanning {
+class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
   Future<Database>? _ouverture;
 
   Future<Database> get _base => _ouverture ??= _ouvrir();
@@ -15,7 +16,7 @@ class StockagePlanningSqflite implements StockagePlanning {
   Future<Database> _ouvrir() async {
     return openDatabase(
       p.join(await getDatabasesPath(), 'emploi_du_temps.db'),
-      version: 1,
+      version: 3,
       onCreate: (db, version) async {
         // Une ligne par planning enregistré, même s'il ne contient rien.
         await db.execute('CREATE TABLE plannings (cle TEXT PRIMARY KEY)');
@@ -37,6 +38,44 @@ class StockagePlanningSqflite implements StockagePlanning {
             date TEXT
           )
         ''');
+        await db.execute('''
+          CREATE TABLE synchronisations (
+            cle TEXT PRIMARY KEY,
+            date TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE catalogue (
+            filiere TEXT NOT NULL,
+            semestre TEXT NOT NULL,
+            groupe TEXT NOT NULL,
+            PRIMARY KEY (filiere, semestre, groupe)
+          )
+        ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('''
+            CREATE TABLE synchronisations (
+              cle TEXT PRIMARY KEY,
+              date TEXT NOT NULL
+            )
+          ''');
+        }
+        if (oldVersion < 3) {
+          await db.execute('''
+            CREATE TABLE catalogue (
+              filiere TEXT NOT NULL,
+              semestre TEXT NOT NULL,
+              groupe TEXT NOT NULL,
+              PRIMARY KEY (filiere, semestre, groupe)
+            )
+          ''');
+          await db.execute('''
+            INSERT OR IGNORE INTO catalogue (filiere, semestre, groupe)
+            SELECT filiere, semestre, groupe FROM seances
+          ''');
+        }
       },
     );
   }
@@ -74,6 +113,11 @@ class StockagePlanningSqflite implements StockagePlanning {
       await txn.insert('plannings', {
         'cle': selection.cle,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert('catalogue', {
+        'filiere': selection.filiere,
+        'semestre': selection.semestre,
+        'groupe': selection.groupe,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
       await txn.delete('seances', where: 'cle = ?', whereArgs: [selection.cle]);
       for (final journee in planning.entries) {
         for (final seance in journee.value) {
@@ -91,8 +135,80 @@ class StockagePlanningSqflite implements StockagePlanning {
   Future<void> effacer(Selection selection) async {
     final db = await _base;
     await db.transaction((txn) async {
-      for (final table in ['plannings', 'seances']) {
-        await txn.delete(table, where: 'cle = ?', whereArgs: [selection.cle]);
+      await txn.delete(
+        'plannings',
+        where: 'cle = ?',
+        whereArgs: [selection.cle],
+      );
+      await txn.delete('seances', where: 'cle = ?', whereArgs: [selection.cle]);
+      await txn.delete(
+        'synchronisations',
+        where: 'cle = ?',
+        whereArgs: [selection.cle],
+      );
+    });
+  }
+
+  @override
+  Future<DateTime?> lireDateSynchronisation(Selection selection) async {
+    final db = await _base;
+    final lignes = await db.query(
+      'synchronisations',
+      columns: ['date'],
+      where: 'cle = ?',
+      whereArgs: [selection.cle],
+      limit: 1,
+    );
+    if (lignes.isEmpty) return null;
+    return DateTime.tryParse(lignes.single['date'] as String)?.toUtc();
+  }
+
+  @override
+  Future<void> enregistrerDateSynchronisation(
+    Selection selection,
+    DateTime date,
+  ) async {
+    final db = await _base;
+    await db.insert('synchronisations', {
+      'cle': selection.cle,
+      'date': date.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<PlanningCatalogue> lireCatalogue() async {
+    final lignes = await (await _base).query(
+      'catalogue',
+      orderBy: 'filiere, semestre, groupe',
+    );
+    final catalogue = <String, Map<String, List<String>>>{};
+    for (final ligne in lignes) {
+      final filiere = ligne['filiere']! as String;
+      final semestre = ligne['semestre']! as String;
+      final groupe = ligne['groupe']! as String;
+      catalogue
+          .putIfAbsent(filiere, () => {})
+          .putIfAbsent(semestre, () => [])
+          .add(groupe);
+    }
+    return catalogue;
+  }
+
+  @override
+  Future<void> ecrireCatalogue(PlanningCatalogue catalogue) async {
+    final db = await _base;
+    await db.transaction((transaction) async {
+      await transaction.delete('catalogue');
+      for (final filiere in catalogue.entries) {
+        for (final semestre in filiere.value.entries) {
+          for (final groupe in semestre.value) {
+            await transaction.insert('catalogue', {
+              'filiere': filiere.key,
+              'semestre': semestre.key,
+              'groupe': groupe,
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
+          }
+        }
       }
     });
   }

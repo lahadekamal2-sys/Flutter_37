@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/selection.dart';
@@ -15,13 +17,16 @@ class ReglagesProvider extends ChangeNotifier {
 
   PlanningCatalogue _catalogue = {};
   Selection? _selection;
-  bool _themeSombre = true;
+  ThemePreference _preferenceTheme = ThemePreference.automatique;
+  bool _profilMemorise = false;
   bool _pret = false;
   Object? _erreur;
 
   bool get pret => _pret;
   Object? get erreur => _erreur;
-  bool get themeSombre => _themeSombre;
+  bool get themeSombre => _preferenceTheme == ThemePreference.sombre;
+  ThemePreference get preferenceTheme => _preferenceTheme;
+  bool get profilMemorise => _profilMemorise;
 
   /// Non nulle dès que [pret] est vrai et que [erreur] est nulle.
   Selection? get selection => _selection;
@@ -49,13 +54,24 @@ class ReglagesProvider extends ChangeNotifier {
       var reglages = const Reglages();
       try {
         reglages = await _preferences.chargerReglages();
-      } catch (error) {
-        // Des préférences illisibles ne doivent pas bloquer l'application.
-        debugPrint('Préférences illisibles : $error');
+      } catch (_) {
+        developer.log(
+          'Impossible de charger les préférences locales.',
+          name: 'ReglagesProvider',
+          level: 900,
+        );
       }
       _catalogue = catalogue;
-      _themeSombre = reglages.themeSombre ?? true;
+      _preferenceTheme =
+          reglages.themePreference ??
+          (reglages.themeSombre == null
+              ? ThemePreference.automatique
+              : reglages.themeSombre!
+              ? ThemePreference.sombre
+              : ThemePreference.clair);
       _selection = _normaliser(reglages.selection);
+      _profilMemorise =
+          reglages.profilMemorise && reglages.selection == _selection;
     } catch (error) {
       _erreur = error;
     }
@@ -95,12 +111,22 @@ class ReglagesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> validerSelection() =>
-      _preferences.sauvegarderSelection(_selection!);
+  Future<void> validerSelection({required bool profilMemorise}) async {
+    await _preferences.sauvegarderSelection(_selection!);
+    await _preferences.sauvegarderProfilMemorise(profilMemorise);
+    _profilMemorise = profilMemorise;
+    notifyListeners();
+  }
 
   Future<void> changerTheme({required bool sombre}) async {
-    _themeSombre = sombre;
+    await changerPreferenceTheme(
+      sombre ? ThemePreference.sombre : ThemePreference.clair,
+    );
+  }
+
+  Future<void> changerPreferenceTheme(ThemePreference preference) async {
+    await _preferences.sauvegarderPreferenceTheme(preference);
+    _preferenceTheme = preference;
     notifyListeners();
-    await _preferences.sauvegarderTheme(sombre: sombre);
   }
 }

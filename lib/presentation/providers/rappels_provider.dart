@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/alerte.dart';
@@ -10,11 +12,10 @@ import '../../domain/repositories.dart';
 /// Rappels programmés, alertes et historique.
 class RappelsProvider extends ChangeNotifier {
   RappelsProvider({
-    required PreferencesRepository preferences,
+    required this._preferences,
     required ServiceNotifications notifications,
     DateTime Function()? horloge,
-  }) : _preferences = preferences,
-       _service = notifications,
+  }) : _service = notifications,
        _horloge = horloge ?? DateTime.now;
 
   static const idTest = 999999999;
@@ -29,16 +30,29 @@ class RappelsProvider extends ChangeNotifier {
   bool _actives = false;
   int _rappelMinutes = 15;
   Future<void>? _lecture;
+  Object? _erreur;
 
   bool get disponible => _service.disponible;
   bool get actives => _actives;
+  Object? get erreur => _erreur;
   int get rappelMinutes => _rappelMinutes;
   int get nombreRappels => _rappels.length;
+  int get nombreAlertesNonLues =>
+      _alertes.where((alerte) => !alerte.lue).length;
 
   /// Les plus récentes en premier.
   List<Alerte> get alertes => List.unmodifiable(_alertes);
 
-  Future<void> charger() => _lecture ??= _lire();
+  Future<void> charger() async {
+    try {
+      await (_lecture ??= _lire());
+    } catch (error, stackTrace) {
+      _lecture = null;
+      _erreur = error;
+      notifyListeners();
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
 
   Future<void> _lire() async {
     final reglages = await _preferences.chargerReglages();
@@ -48,6 +62,7 @@ class RappelsProvider extends ChangeNotifier {
         : 15;
     _rappels = await _preferences.chargerRappels();
     _alertes = await _preferences.chargerAlertes();
+    _erreur = null;
     notifyListeners();
   }
 
@@ -63,18 +78,45 @@ class RappelsProvider extends ChangeNotifier {
     await charger();
     final cle = cleRappel(selection, jour, seance);
     if (actif) {
+      if (_rappels.contains(cle)) return;
       await _verifierEnvoiPossible();
       await _programmer(cle, jour, seance);
-      _rappels.add(cle);
-      await _ajouterAlerte(
-        'Rappel activé',
-        '${seance.matiere} · ${joursSemaine[jour]} ${seance.horaire}',
-      );
+      final rappelsMisAJour = Set<String>.of(_rappels)..add(cle);
+      try {
+        await _preferences.sauvegarderRappels(rappelsMisAJour);
+        await _ajouterAlerte(
+          'Rappel activé',
+          '${seance.matiere} · ${joursSemaine[jour]} ${seance.horaire}',
+        );
+      } catch (error, stackTrace) {
+        await _journaliserEchecCompensation(
+          'Impossible de restaurer les rappels après un échec de sauvegarde.',
+          () => _preferences.sauvegarderRappels(_rappels),
+        );
+        await _journaliserEchecCompensation(
+          'Impossible d’annuler le rappel après un échec de sauvegarde.',
+          () => _annuler(cle),
+        );
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      _rappels = rappelsMisAJour;
     } else {
+      if (!_rappels.contains(cle)) return;
       await _annuler(cle);
-      _rappels.remove(cle);
+      final rappelsMisAJour = Set<String>.of(_rappels)..remove(cle);
+      try {
+        await _preferences.sauvegarderRappels(rappelsMisAJour);
+      } catch (error, stackTrace) {
+        if (_actives && disponible) {
+          await _journaliserEchecCompensation(
+            'Impossible de reprogrammer un rappel après un échec de sauvegarde.',
+            () => _programmer(cle, jour, seance),
+          );
+        }
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      _rappels = rappelsMisAJour;
     }
-    await _preferences.sauvegarderRappels(_rappels);
     notifyListeners();
   }
 
@@ -93,6 +135,9 @@ class RappelsProvider extends ChangeNotifier {
     final concernes = _rappels
         .where((cle) => cle.startsWith('${selection.cle}|'))
         .toList();
+    if (_actives && disponible && concernes.isNotEmpty) {
+      await _verifierPermission();
+    }
     for (final cle in concernes) {
       await _annuler(cle);
       final trouvee = presentes[cle];
@@ -168,8 +213,8 @@ class RappelsProvider extends ChangeNotifier {
     await charger();
     avanceRappelPour(minutes);
     if (_rappelMinutes == minutes) return;
-    _rappelMinutes = minutes;
     await _preferences.sauvegarderRappelMinutes(minutes);
+    _rappelMinutes = minutes;
     notifyListeners();
   }
 
@@ -188,9 +233,20 @@ class RappelsProvider extends ChangeNotifier {
 
   Future<void> viderHistorique() async {
     await charger();
+    await _preferences.sauvegarderAlertes(const []);
     _alertes = [];
     notifyListeners();
-    await _preferences.sauvegarderAlertes(_alertes);
+  }
+
+  Future<void> marquerToutesLues() async {
+    await charger();
+    if (nombreAlertesNonLues == 0) return;
+    final alertesLues = _alertes
+        .map((alerte) => alerte.copyWith(lue: true))
+        .toList();
+    await _preferences.sauvegarderAlertes(alertesLues);
+    _alertes = alertesLues;
+    notifyListeners();
   }
 
   Future<void> _verifierEnvoiPossible() async {
@@ -222,15 +278,37 @@ class RappelsProvider extends ChangeNotifier {
       maintenant: _horloge(),
       avanceMinutes: _rappelMinutes,
     );
-    for (var semaine = 0; semaine < dates.length; semaine++) {
-      await _service.programmer(
-        id: idNotification(cle, semaine),
-        titre: 'Dans $_rappelMinutes min : ${seance.matiere}',
-        // La salle est celle connue au moment de la programmation ; la liste
-        // est renouvelée après chaque modification.
-        texte: '${seance.type} · ${seance.horaire} · ${seance.salle}',
-        quand: dates[semaine],
+    if (dates.isEmpty) {
+      throw const RappelImpossible(
+        'Impossible de programmer un rappel pour cet horaire.',
       );
+    }
+    try {
+      for (var semaine = 0; semaine < dates.length; semaine++) {
+        await _service.programmer(
+          id: idNotification(cle, semaine),
+          titre: 'Dans $_rappelMinutes min : ${seance.matiere}',
+          // La salle est celle connue au moment de la programmation ; la liste
+          // est renouvelée après chaque modification.
+          texte: '${seance.type} · ${seance.horaire} · ${seance.salle}',
+          quand: dates[semaine],
+        );
+      }
+    } catch (error, stackTrace) {
+      for (var semaine = 0; semaine < semainesProgrammees; semaine++) {
+        try {
+          await _service.annuler(idNotification(cle, semaine));
+        } catch (cleanupError, cleanupStackTrace) {
+          developer.log(
+            'Impossible de nettoyer un rappel partiellement programmé.',
+            name: 'RappelsProvider',
+            error: cleanupError,
+            stackTrace: cleanupStackTrace,
+            level: 900,
+          );
+        }
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -241,11 +319,29 @@ class RappelsProvider extends ChangeNotifier {
   }
 
   Future<void> _ajouterAlerte(String titre, String detail) async {
-    _alertes = [
+    final alertes = [
       Alerte(titre: titre, detail: detail, date: _horloge()),
       ..._alertes,
     ].take(_tailleHistorique).toList();
-    await _preferences.sauvegarderAlertes(_alertes);
+    await _preferences.sauvegarderAlertes(alertes);
+    _alertes = alertes;
+  }
+
+  Future<void> _journaliserEchecCompensation(
+    String message,
+    Future<void> Function() compensation,
+  ) async {
+    try {
+      await compensation();
+    } catch (error, stackTrace) {
+      developer.log(
+        message,
+        name: 'RappelsProvider',
+        error: error,
+        stackTrace: stackTrace,
+        level: 900,
+      );
+    }
   }
 }
 

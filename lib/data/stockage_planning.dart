@@ -9,4 +9,9 @@ abstract interface class StockagePlanning {
 
   Future<void> ecrire(Selection selection, PlanningParJour planning);
   Future<void> effacer(Selection selection);
+  Future<DateTime?> lireDateSynchronisation(Selection selection);
+  Future<void> enregistrerDateSynchronisation(
+    Selection selection,
+    DateTime date,
+  );
 }
