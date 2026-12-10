@@ -107,6 +107,10 @@ const _traductions = <Langue, Map<String, String>>{
     'Salle modifiée': 'Room changed',
     'Ancienne salle': 'Old room',
     'Nouvelle salle': 'New room',
+    'Ajouter une séance': 'Add a session',
+    'Mémoriser mon profil': 'Remember my profile',
+    'Rouvrir directement mon planning sur cet appareil.':
+        'Open my timetable directly on this device.',
     'Brouillon estimé': 'Estimated draft',
     'Les rappels restent désactivés jusqu’à confirmation.':
         'Reminders stay off until confirmed.',
@@ -232,6 +236,10 @@ const _traductions = <Langue, Map<String, String>>{
     'Salle modifiée': 'تغيير القاعة',
     'Ancienne salle': 'القاعة القديمة',
     'Nouvelle salle': 'القاعة الجديدة',
+    'Ajouter une séance': 'إضافة حصة',
+    'Mémoriser mon profil': 'تذكّر ملفي الشخصي',
+    'Rouvrir directement mon planning sur cet appareil.':
+        'افتح جدولي مباشرة على هذا الجهاز.',
     'Brouillon estimé': 'مسودة تقديرية',
     'Les rappels restent désactivés jusqu’à confirmation.':
         'تظل التنبيهات معطلة حتى التأكيد.',

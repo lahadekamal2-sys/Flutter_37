@@ -1032,8 +1032,8 @@ class _OngletFilieresState extends State<_OngletFilieres> {
   }
 }
 
-/// Onglet Séances : sélecteurs de scope, liste par jour, modifier / changer
-/// de salle / annuler-rétablir / supprimer, collisions en temps réel.
+/// Onglet Séances : sélecteurs de scope, liste par jour, ajout et gestion des
+/// séances, collisions en temps réel.
 class _OngletSeances extends StatefulWidget {
   @override
   State<_OngletSeances> createState() => _OngletSeancesState();
@@ -1044,6 +1044,8 @@ class _OngletSeancesState extends State<_OngletSeances> {
   Selection? _scope;
   PlanningParJour? _planning;
   List<Collision>? _collisions;
+  TabController? _tabController;
+  int? _dernierOnglet;
 
   @override
   void initState() {
@@ -1051,39 +1053,75 @@ class _OngletSeancesState extends State<_OngletSeances> {
     _recharger();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DefaultTabController.of(context);
+    if (identical(controller, _tabController)) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController = controller;
+    _dernierOnglet = controller.index;
+    controller.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final index = _tabController?.index;
+    if (index == null) return;
+    if (index == 2 && _dernierOnglet != 2) _recharger();
+    _dernierOnglet = index;
+  }
+
   Future<void> _recharger() async {
     final gestion = context.read<GestionAcademique>();
     final planningEtudiant = context.read<PlanningProvider>();
     final catalogue = await gestion.lireCatalogue();
     _catalogue = catalogue;
-    // Le scope affiché par défaut est celui de l'étudiant courant.
-    if (_scope == null ||
-        !catalogue.containsKey(_scope!.filiere) ||
-        !catalogue[_scope!.filiere]!.containsKey(_scope!.semestre)) {
-      final etudiant = planningEtudiant.selection;
-      if (etudiant != null &&
-          catalogue.containsKey(etudiant.filiere) &&
-          catalogue[etudiant.filiere]!.containsKey(etudiant.semestre)) {
-        _scope = etudiant;
-      } else {
-        final filieres = catalogue.keys.toList()..sort();
-        if (filieres.isEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _scope = null;
-            _planning = {};
-            _collisions = [];
-          });
-          return;
-        }
-        final filiere = filieres.first;
+    Selection? selectionDisponible(Selection? selection) {
+      if (selection == null) return null;
+      final groupes = catalogue[selection.filiere]?[selection.semestre];
+      if (groupes == null || groupes.isEmpty) return null;
+      return Selection(
+        filiere: selection.filiere,
+        semestre: selection.semestre,
+        groupe: groupes.contains(selection.groupe)
+            ? selection.groupe
+            : groupes.first,
+      );
+    }
+
+    // Keep the current scope when possible, but recover if a group was removed.
+    _scope =
+        selectionDisponible(_scope) ??
+        selectionDisponible(planningEtudiant.selection);
+    if (_scope == null) {
+      final filieres = catalogue.keys.toList()..sort();
+      for (final filiere in filieres) {
         final semestres = catalogue[filiere]!.keys.toList()..sort();
-        final groupes = catalogue[filiere]![semestres.first] ?? const [];
-        _scope = Selection(
-          filiere: filiere,
-          semestre: semestres.first,
-          groupe: groupes.isNotEmpty ? groupes.first : '',
-        );
+        for (final semestre in semestres) {
+          final groupes = catalogue[filiere]![semestre] ?? const [];
+          if (groupes.isEmpty) continue;
+          _scope = Selection(
+            filiere: filiere,
+            semestre: semestre,
+            groupe: groupes.first,
+          );
+          break;
+        }
+        if (_scope != null) break;
+      }
+      if (_scope == null) {
+        if (!mounted) return;
+        setState(() {
+          _planning = {};
+          _collisions = [];
+        });
+        return;
       }
     }
     final plannings = <String, PlanningParJour>{};
@@ -1110,7 +1148,18 @@ class _OngletSeancesState extends State<_OngletSeances> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_scope != null) _selecteursScope(context, catalogue),
+        if (_scope != null) ...[
+          _selecteursScope(context, catalogue),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _ajouterSeance(context, gestion),
+              icon: const Icon(Icons.add),
+              label: Text(t(context, 'Ajouter une séance')),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         if (_collisions != null && _collisions!.isNotEmpty)
           Padding(
@@ -1389,6 +1438,25 @@ class _OngletSeancesState extends State<_OngletSeances> {
     );
   }
 
+  Future<void> _ajouterSeance(
+    BuildContext context,
+    GestionAcademique gestion,
+  ) async {
+    final scope = _scope;
+    if (scope == null) return;
+    final resultat = await Navigator.of(context).push<MapEntry<int, Seance>>(
+      MaterialPageRoute(builder: (_) => AjouterSeanceScreen(selection: scope)),
+    );
+    if (resultat == null || !context.mounted) return;
+    await _appliquerAjout(
+      context,
+      gestion,
+      scope: scope,
+      jour: resultat.key,
+      nouvelle: resultat.value,
+    );
+  }
+
   Future<void> _modifierSeance(
     BuildContext context,
     int jour,
@@ -1410,6 +1478,40 @@ class _OngletSeancesState extends State<_OngletSeances> {
       nouveauJour: resultat.key,
       nouvelle: resultat.value,
     );
+  }
+
+  Future<void> _appliquerAjout(
+    BuildContext context,
+    GestionAcademique gestion, {
+    required Selection scope,
+    required int jour,
+    required Seance nouvelle,
+  }) async {
+    final messager = ScaffoldMessenger.of(context);
+    final ancien = _planning;
+    if (ancien == null) return;
+    try {
+      final planning = Map<int, List<Seance>>.of(ancien);
+      final occupant = seanceEnConflit([...?planning[jour]], nouvelle.horaire);
+      if (occupant != null) throw ConflitHoraire(occupant);
+      planning[jour] = [...?planning[jour], nouvelle];
+      await _ecrireEtSignaler(
+        context,
+        gestion,
+        scope,
+        ancien,
+        planning,
+        action: 'Ajout séance',
+        cible: '${nouvelle.matiere} · ${scope.groupe}',
+      );
+      await _recharger();
+    } on ConflitHoraire catch (erreur) {
+      messager.showSnackBar(
+        SnackBar(content: Text('Conflit : ${erreur.occupant.matiere}')),
+      );
+    } catch (erreur) {
+      messager.showSnackBar(SnackBar(content: Text('$erreur')));
+    }
   }
 
   Future<void> _changerSalle(
