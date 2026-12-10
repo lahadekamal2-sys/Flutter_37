@@ -251,3 +251,53 @@ func (s *store) getSchedule(ctx context.Context, selected selection) (schedule, 
 	}
 	return result, nil
 }
+
+func (s *store) saveSchedule(ctx context.Context, selected selection, sessions []session) (string, error) {
+	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("begin schedule update: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO schedules (filiere, semestre, groupe, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (filiere, semestre, groupe)
+		DO UPDATE SET updated_at = excluded.updated_at
+	`, selected.Filiere, selected.Semestre, selected.Groupe, updatedAt); err != nil {
+		return "", fmt.Errorf("save schedule metadata: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO catalogue (filiere, semestre, groupe)
+		VALUES (?, ?, ?)
+	`, selected.Filiere, selected.Semestre, selected.Groupe); err != nil {
+		return "", fmt.Errorf("save catalogue entry: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM schedule_sessions
+		WHERE filiere = ? AND semestre = ? AND groupe = ?
+	`, selected.Filiere, selected.Semestre, selected.Groupe); err != nil {
+		return "", fmt.Errorf("replace schedule sessions: %w", err)
+	}
+	for _, item := range sessions {
+		var date any
+		if item.Date != nil {
+			date = item.Date.UTC().Format(time.RFC3339Nano)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO schedule_sessions (
+				filiere, semestre, groupe, jour, type, matiere, enseignant,
+				horaire, salle, ancienne_salle, annulee, estimee, date
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, selected.Filiere, selected.Semestre, selected.Groupe, item.Jour,
+			item.Type, item.Matiere, item.Enseignant, item.Horaire, item.Salle,
+			item.AncienneSalle, item.Annulee, item.Estimee, date); err != nil {
+			return "", fmt.Errorf("save schedule session: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("commit schedule update: %w", err)
+	}
+	return updatedAt, nil
+}
