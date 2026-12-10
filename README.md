@@ -1,21 +1,42 @@
 # Emploi du temps — FSO
 
-Application Flutter multiplateforme pour consulter et gérer les emplois du
-temps de la Faculté des Sciences d’Oujda.
+Application mobile Flutter **100 % hors ligne** pour consulter et gérer les
+emplois du temps de la Faculté des Sciences d’Oujda. Aucun serveur distant :
+les données sont embarquées puis stockées localement sur l’appareil.
 
-## Architecture
+## Architecture en couches
 
-- `lib/domain/` : entités, règles métier et interfaces.
-- `lib/data/` : SQLite, API facultative, préférences et notifications.
-- `lib/presentation/` : écrans, widgets et gestion d’état avec Provider.
-- `backend/` : service Go séparé, avec SQLite.
+- `lib/domain/` : entités (`Seance`, `Selection`, `Alerte`), règles métier
+  (détection de changement de salle, conflits d’horaires) et contrats
+  (`repositories.dart`).
+- `lib/data/` : implémentations concrètes — `StockagePlanningSqflite`
+  (SQLite), `StockagePlanningPreferences` (web/desktop), catalogue,
+  notifications locales et `planning_initial_provisoire.dart` (données de
+  départ embarquées, provisoires et à remplacer par les données officielles).
+- `lib/presentation/` : écrans, widgets et gestion d’état avec `Provider`.
 
-L’application utilise le stockage local lorsqu’aucune URL serveur n’est
-configurée. Au premier lancement sur une base vide, elle crée un catalogue et
-des séances d’exemple dans `lib/data/planning_initial_provisoire.dart`. Ces
-horaires, salles et groupes sont provisoires, non officiels et à remplacer par
-les données validées. Le seed ne remplace jamais une base déjà remplie. Le
-backend Go reste vide au premier démarrage et doit être alimenté séparément.
+Le paquet `provider` notifie l’UI lors d’un changement de filière, de thème
+ou de salle sans reconstruire toute l’application.
+
+## Fonctionnement hors ligne (offline-first)
+
+1. Au premier lancement, les données initiales de
+   `planning_initial_provisoire.dart` sont écrites dans la base SQLite
+   locale si celle-ci est vide.
+2. Toutes les lectures et écritures (consultation, modifications admin,
+   changements de salle) passent par le stockage local.
+3. La bannière du planning affiche la date de dernière mise à jour locale.
+
+## Fonctionnalités
+
+- Sélection filière → semestre → groupe au premier lancement.
+- Calendrier hebdomadaire interactif (`table_calendar`) et grille horaire.
+- Notifications locales programmées 15 minutes avant la séance
+  (`flutter_local_notifications`, permission Android 13+
+  `POST_NOTIFICATIONS`, reprogrammation après redémarrage).
+- Indicateur visuel (bordure rouge + alerte) pour les salles modifiées.
+- Mode administrateur local protégé par un code fourni à la compilation.
+- Thème clair/sombre/automatique et animations de splash.
 
 ## Développement
 
@@ -25,16 +46,14 @@ flutter analyze
 flutter test
 ```
 
-Le serveur facultatif se lance depuis `backend/` avec `go test ./...` puis
-`go run .`. Sa base est vide au premier démarrage; les instructions et routes
-sont décrites dans [`backend/README.md`](./backend/README.md).
-
-Pour connecter l’application à un serveur local :
+Pour lancer l’app avec un code administrateur :
 
 ```sh
-flutter run --dart-define=SCHEDULE_API_URL=http://10.0.2.2:8080
+flutter run --dart-define=ADMIN_CODE=mon-code
 ```
 
-`10.0.2.2` désigne la machine hôte depuis l’émulateur Android standard. Un
-téléphone physique doit utiliser l’adresse réseau de l’hôte. En production,
-configurer une URL HTTPS et garder les secrets exclusivement côté serveur.
+Générer l’APK Android :
+
+```sh
+flutter build apk --release
+```
