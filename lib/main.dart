@@ -5,8 +5,9 @@ import 'package:flutter/widgets.dart' show WidgetsFlutterBinding, runApp;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+import 'data/admin_code.dart';
+import 'data/admin_repository.dart';
 import 'app_composition.dart';
-import 'data/admin_authorizer.dart';
 import 'data/catalogue_local_repository.dart';
 import 'data/catalogue_stockage.dart';
 import 'data/planning_initial_provisoire.dart';
@@ -40,20 +41,40 @@ Future<void> main() async {
       ),
       preferences: preferences,
       notifications: NotificationsLocales(),
-      adminAuthorizer: LocalAdminAuthorizer(
-        const String.fromEnvironment('ADMIN_CODE'),
+      adminSecurise: AdminCodeSecurise(),
+      gestionAcademique: AdminRepository(
+        catalogue: stockage.catalogue,
+        stockagePlanning: stockage.planning,
+        administration: stockage.administration,
+        listerPlannings: stockage.global.listerPlannings,
       ),
     ),
   );
 }
 
-({StockagePlanning planning, CatalogueStockage catalogue}) _creerStockage() {
+({
+  StockagePlanning planning,
+  CatalogueStockage catalogue,
+  StockagePlanningGlobal global,
+  StockageAdministration administration,
+})
+_creerStockage() {
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)) {
     final stockage = StockagePlanningSqflite();
-    return (planning: stockage, catalogue: stockage);
+    return (
+      planning: stockage,
+      catalogue: stockage,
+      global: stockage,
+      administration: stockage,
+    );
   }
   final stockage = const StockagePlanningPreferences();
-  return (planning: stockage, catalogue: stockage);
+  return (
+    planning: stockage,
+    catalogue: stockage,
+    global: stockage,
+    administration: const AdministrationPreferences(),
+  );
 }

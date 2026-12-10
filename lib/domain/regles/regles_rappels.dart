@@ -5,7 +5,7 @@ import '../entities/seance.dart';
 import '../entities/selection.dart';
 import 'regles_planning.dart';
 
-const dureesRappelMinutes = [5, 15, 30];
+const dureesRappelMinutes = [5, 10, 15, 30];
 const avanceRappel = Duration(minutes: 15);
 
 /// Convertit une préférence autorisée en durée ; toute autre valeur est refusée.
@@ -14,7 +14,7 @@ Duration avanceRappelPour(int minutes) {
     throw ArgumentError.value(
       minutes,
       'minutes',
-      'Valeur attendue : 5, 15 ou 30.',
+      'Valeur attendue : 5, 10, 15 ou 30.',
     );
   }
   return Duration(minutes: minutes);

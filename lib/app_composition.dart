@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'domain/repositories.dart';
+import '../data/admin_code.dart';
+import '../domain/repositories.dart';
 import 'presentation/application_root.dart';
 import 'presentation/providers/planning_provider.dart';
 import 'presentation/providers/rappels_provider.dart';
 import 'presentation/providers/reglages_provider.dart';
 
+/// Assemblage des dépendances et des providers de l'application.
 class FsoApplication extends StatelessWidget {
   const FsoApplication({
     super.key,
@@ -14,7 +16,8 @@ class FsoApplication extends StatelessWidget {
     required this.planning,
     required this.preferences,
     required this.notifications,
-    required this.adminAuthorizer,
+    required this.adminSecurise,
+    required this.gestionAcademique,
     this.child,
   });
 
@@ -22,13 +25,15 @@ class FsoApplication extends StatelessWidget {
   final PlanningRepository planning;
   final PreferencesRepository preferences;
   final ServiceNotifications notifications;
-  final AdminAuthorizer adminAuthorizer;
+  final AdminCodeSecurise adminSecurise;
+  final GestionAcademique gestionAcademique;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
-      Provider<AdminAuthorizer>.value(value: adminAuthorizer),
+      Provider<AdminCodeSecurise>.value(value: adminSecurise),
+      Provider<GestionAcademique>.value(value: gestionAcademique),
       ChangeNotifierProvider(
         create: (_) =>
             ReglagesProvider(preferences: preferences, catalogue: catalogue)

@@ -143,8 +143,11 @@ class RappelsProvider extends ChangeNotifier {
       final trouvee = presentes[cle];
       if (trouvee == null) {
         _rappels.remove(cle);
-      } else if (_actives) {
+      } else if (_actives && !trouvee.$2.annulee) {
+        // Une séance annulée ne déclenche plus de rappel.
         await _programmer(cle, trouvee.$1, trouvee.$2);
+      } else if (trouvee.$2.annulee) {
+        _rappels.remove(cle);
       }
     }
     await _preferences.sauvegarderRappels(_rappels);
@@ -169,7 +172,9 @@ class RappelsProvider extends ChangeNotifier {
         ..add(nouvelleCle);
       // Les notifications déjà programmées contiennent l'ancienne salle.
       // Les recréer garantit que les prochaines affichent la salle actuelle.
-      if (_actives) await _programmer(nouvelleCle, nouveauJour, nouvelle);
+      if (_actives && !nouvelle.annulee) {
+        await _programmer(nouvelleCle, nouveauJour, nouvelle);
+      }
       await _preferences.sauvegarderRappels(_rappels);
       notifyListeners();
     }
@@ -186,7 +191,14 @@ class RappelsProvider extends ChangeNotifier {
             _horloge().difference(alerte.date).inSeconds.abs() <= 60,
       );
       if (!derniereAlerteIdentique) {
-        await _ajouterAlerte(titre, texte);
+        await _ajouterAlerte(
+          titre,
+          texte,
+          type: TypeAlerte.salle,
+          jour: nouveauJour,
+          horaire: nouvelle.horaire,
+          matiere: nouvelle.matiere,
+        );
         notifyListeners();
         if (_actives && disponible && await _service.demanderPermission()) {
           await _service.afficher(
@@ -196,6 +208,122 @@ class RappelsProvider extends ChangeNotifier {
           );
         }
       }
+    }
+  }
+
+  /// Compare l'ancien et le nouveau planning puis génère automatiquement les
+  /// alertes : changement de salle, annulation, rétablissement (fiche §5).
+  Future<void> enregistrerModifications({
+    required Selection selection,
+    required PlanningParJour ancien,
+    required PlanningParJour nouveau,
+  }) async {
+    await charger();
+    for (final modification in detecterModifications(ancien, nouveau)) {
+      switch (modification) {
+        case SalleChangee():
+          await suivreModification(
+            selection: selection,
+            ancienJour: modification.ancienJour,
+            ancienne: modification.ancienne,
+            nouveauJour: modification.nouveauJour,
+            nouvelle: modification.nouvelle,
+          );
+        case AnnulationSeance():
+          await _signalerEvenement(
+            selection,
+            modification.nouveauJour,
+            modification.nouvelle,
+            titre: 'Séance annulée',
+            type: TypeAlerte.annulation,
+            texte:
+                '${modification.nouvelle.matiere} '
+                '(${selection.groupe}), '
+                '${joursSemaine[modification.nouveauJour]} '
+                '${modification.nouvelle.horaire} : '
+                'cette séance a été marquée comme annulée.',
+            supprimerRappel: true,
+          );
+        case RetablissementSeance():
+          await _signalerEvenement(
+            selection,
+            modification.nouveauJour,
+            modification.nouvelle,
+            titre: 'Séance rétablie',
+            type: TypeAlerte.retablissement,
+            texte:
+                '${modification.nouvelle.matiere} '
+                '(${selection.groupe}), '
+                '${joursSemaine[modification.nouveauJour]} '
+                '${modification.nouvelle.horaire} : '
+                'la séance est de nouveau programmée.',
+            reprogrammerRappel: true,
+          );
+      }
+    }
+  }
+
+  /// Publie une alerte typée, l'affiche et met à jour les rappels si besoin.
+  Future<void> _signalerEvenement(
+    Selection selection,
+    int jour,
+    Seance seance, {
+    required String titre,
+    required TypeAlerte type,
+    required String texte,
+    bool supprimerRappel = false,
+    bool reprogrammerRappel = false,
+  }) async {
+    final cle = cleRappel(selection, jour, seance);
+    if (supprimerRappel && _rappels.contains(cle)) {
+      await _annuler(cle);
+      _rappels.remove(cle);
+      await _preferences.sauvegarderRappels(_rappels);
+      notifyListeners();
+    }
+    if (reprogrammerRappel &&
+        _actives &&
+        disponible &&
+        !_rappels.contains(cle)) {
+      try {
+        await _programmer(cle, jour, seance);
+        _rappels.add(cle);
+        await _preferences.sauvegarderRappels(_rappels);
+        notifyListeners();
+      } catch (_) {
+        // Impossible de programmer : pas bloquant pour l'alerte.
+      }
+    }
+    await _ajouterAlerte(
+      titre,
+      texte,
+      type: type,
+      jour: jour,
+      horaire: seance.horaire,
+      matiere: seance.matiere,
+    );
+    notifyListeners();
+    if (_actives && disponible && await _service.demanderPermission()) {
+      await _service.afficher(
+        id: idNotification('$type|$cle', 9),
+        titre: titre,
+        texte: texte,
+      );
+    }
+  }
+
+  /// Publie une annonce officielle vers le centre d'alertes (fiche §4 —
+  /// écran 8, onglet Système).
+  Future<void> publierAnnonce(String titre, String texte) async {
+    await charger();
+    await _ajouterAlerte(titre, texte, type: TypeAlerte.annonce);
+    notifyListeners();
+    if (disponible && await _service.demanderPermission()) {
+      await _service.afficher(
+        id: idNotification('annonce|$titre|${_horloge()}', 9),
+        titre: titre,
+        texte: texte,
+      );
     }
   }
 
@@ -246,6 +374,23 @@ class RappelsProvider extends ChangeNotifier {
         .toList();
     await _preferences.sauvegarderAlertes(alertesLues);
     _alertes = alertesLues;
+    notifyListeners();
+  }
+
+  /// Marque une alerte précise comme lue (clic sur une ligne, fiche §4 —
+  /// écran 5) et la persiste.
+  Future<void> marquerLue(Alerte alerte) async {
+    await charger();
+    final index = _alertes.indexOf(alerte);
+    if (index < 0 || _alertes[index].lue) return;
+    final alertes = [
+      for (var position = 0; position < _alertes.length; position++)
+        position == index
+            ? _alertes[position].copyWith(lue: true)
+            : _alertes[position],
+    ];
+    await _preferences.sauvegarderAlertes(alertes);
+    _alertes = alertes;
     notifyListeners();
   }
 
@@ -318,9 +463,24 @@ class RappelsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _ajouterAlerte(String titre, String detail) async {
+  Future<void> _ajouterAlerte(
+    String titre,
+    String detail, {
+    TypeAlerte type = TypeAlerte.rappel,
+    int? jour,
+    String? horaire,
+    String? matiere,
+  }) async {
     final alertes = [
-      Alerte(titre: titre, detail: detail, date: _horloge()),
+      Alerte(
+        titre: titre,
+        detail: detail,
+        date: _horloge(),
+        type: type,
+        jour: jour,
+        horaire: horaire,
+        matiere: matiere,
+      ),
       ..._alertes,
     ].take(_tailleHistorique).toList();
     await _preferences.sauvegarderAlertes(alertes);

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/selection.dart';
 import '../../domain/repositories.dart';
+import '../langues.dart';
 
 /// Catalogue, sélection de l'étudiant et thème.
 class ReglagesProvider extends ChangeNotifier {
@@ -18,6 +19,7 @@ class ReglagesProvider extends ChangeNotifier {
   PlanningCatalogue _catalogue = {};
   Selection? _selection;
   ThemePreference _preferenceTheme = ThemePreference.automatique;
+  Langue _langue = Langue.francais;
   bool _profilMemorise = false;
   bool _pret = false;
   Object? _erreur;
@@ -26,6 +28,7 @@ class ReglagesProvider extends ChangeNotifier {
   Object? get erreur => _erreur;
   bool get themeSombre => _preferenceTheme == ThemePreference.sombre;
   ThemePreference get preferenceTheme => _preferenceTheme;
+  Langue get langue => _langue;
   bool get profilMemorise => _profilMemorise;
 
   /// Non nulle dès que [pret] est vrai et que [erreur] est nulle.
@@ -69,6 +72,7 @@ class ReglagesProvider extends ChangeNotifier {
               : reglages.themeSombre!
               ? ThemePreference.sombre
               : ThemePreference.clair);
+      _langue = Langue.depuisCode(reglages.langue);
       _selection = _normaliser(reglages.selection);
       _profilMemorise =
           reglages.profilMemorise && reglages.selection == _selection;
@@ -127,6 +131,13 @@ class ReglagesProvider extends ChangeNotifier {
   Future<void> changerPreferenceTheme(ThemePreference preference) async {
     await _preferences.sauvegarderPreferenceTheme(preference);
     _preferenceTheme = preference;
+    notifyListeners();
+  }
+
+  Future<void> changerLangue(Langue langue) async {
+    if (_langue == langue) return;
+    await _preferences.sauvegarderLangue(langue.code);
+    _langue = langue;
     notifyListeners();
   }
 }

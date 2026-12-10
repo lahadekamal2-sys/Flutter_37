@@ -1,14 +1,21 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../domain/entities/local.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/repositories.dart';
+import 'admin_repository.dart' show StockageAdministration;
 import 'catalogue_stockage.dart';
 import 'stockage_planning.dart';
 
 /// Stockage SQLite sur le téléphone (Android et iOS).
-class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
+class StockagePlanningSqflite
+    implements
+        StockagePlanning,
+        CatalogueStockage,
+        StockagePlanningGlobal,
+        StockageAdministration {
   Future<Database>? _ouverture;
 
   Future<Database> get _base => _ouverture ??= _ouvrir();
@@ -16,7 +23,7 @@ class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
   Future<Database> _ouvrir() async {
     return openDatabase(
       p.join(await getDatabasesPath(), 'emploi_du_temps.db'),
-      version: 3,
+      version: 5,
       onCreate: (db, version) async {
         // Une ligne par planning enregistré, même s'il ne contient rien.
         await db.execute('CREATE TABLE plannings (cle TEXT PRIMARY KEY)');
@@ -35,7 +42,26 @@ class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
             horaire TEXT NOT NULL,
             salle TEXT NOT NULL,
             ancienneSalle TEXT,
+            annulee INTEGER NOT NULL DEFAULT 0,
             date TEXT
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE locaux (
+            rang INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom TEXT NOT NULL UNIQUE,
+            batiment TEXT NOT NULL,
+            etage TEXT NOT NULL,
+            capacite INTEGER NOT NULL DEFAULT 0,
+            bloc INTEGER NOT NULL DEFAULT 1
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE journal (
+            rang INTEGER PRIMARY KEY AUTOINCREMENT,
+            action TEXT NOT NULL,
+            cible TEXT NOT NULL,
+            date TEXT NOT NULL
           )
         ''');
         await db.execute('''
@@ -74,6 +100,31 @@ class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
           await db.execute('''
             INSERT OR IGNORE INTO catalogue (filiere, semestre, groupe)
             SELECT filiere, semestre, groupe FROM seances
+          ''');
+        }
+        if (oldVersion < 4) {
+          await db.execute(
+            'ALTER TABLE seances ADD COLUMN annulee INTEGER NOT NULL DEFAULT 0',
+          );
+        }
+        if (oldVersion < 5) {
+          await db.execute('''
+            CREATE TABLE locaux (
+              rang INTEGER PRIMARY KEY AUTOINCREMENT,
+              nom TEXT NOT NULL UNIQUE,
+              batiment TEXT NOT NULL,
+              etage TEXT NOT NULL,
+              capacite INTEGER NOT NULL DEFAULT 0,
+              bloc INTEGER NOT NULL DEFAULT 1
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE journal (
+              rang INTEGER PRIMARY KEY AUTOINCREMENT,
+              action TEXT NOT NULL,
+              cible TEXT NOT NULL,
+              date TEXT NOT NULL
+            )
           ''');
         }
       },
@@ -209,6 +260,70 @@ class StockagePlanningSqflite implements StockagePlanning, CatalogueStockage {
             }, conflictAlgorithm: ConflictAlgorithm.ignore);
           }
         }
+      }
+    });
+  }
+
+  @override
+  Future<List<Selection>> listerPlannings() async {
+    final lignes = await (await _base).query('plannings');
+    final selections = <Selection>[];
+    for (final ligne in lignes) {
+      try {
+        selections.add(Selection.depuisCle(ligne['cle'] as String));
+      } on FormatException {
+        // Clé illisible : ignorée sans casser la console.
+      }
+    }
+    return selections;
+  }
+
+  // ─── Locaux & journal d'audit (console d'administration) ─────────────
+
+  @override
+  Future<List<LocalSalle>> lireLocaux() async {
+    final lignes = await (await _base).query('locaux', orderBy: 'nom');
+    return [for (final ligne in lignes) LocalSalle.fromMap(ligne)];
+  }
+
+  @override
+  Future<void> ecrireLocaux(List<LocalSalle> locaux) async {
+    final db = await _base;
+    await db.transaction((txn) async {
+      await txn.delete('locaux');
+      for (final local in locaux) {
+        await txn.insert('locaux', {
+          'nom': local.nom,
+          'batiment': local.batiment,
+          'etage': local.etage,
+          'capacite': local.capacite,
+          'bloc': local.bloc,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+  }
+
+  @override
+  Future<List<EntreeJournal>> lireJournal() async {
+    final lignes = await (await _base).query(
+      'journal',
+      orderBy: 'rang DESC',
+      limit: 100,
+    );
+    return [for (final ligne in lignes) EntreeJournal.fromMap(ligne)];
+  }
+
+  @override
+  Future<void> ecrireJournal(List<EntreeJournal> journal) async {
+    final db = await _base;
+    await db.transaction((txn) async {
+      await txn.delete('journal');
+      for (final entree in journal) {
+        await txn.insert('journal', {
+          'action': entree.action,
+          'cible': entree.cible,
+          'date': entree.date.toIso8601String(),
+        });
       }
     });
   }

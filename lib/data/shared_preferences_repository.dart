@@ -55,6 +55,7 @@ class SharedPreferencesRepository implements PreferencesRepository {
           ? rappelMinutes!
           : 15,
       profilMemorise: stockage.getBool('profilMemorise') ?? false,
+      langue: stockage.getString('langue'),
     );
   }
 
@@ -99,6 +100,14 @@ class SharedPreferencesRepository implements PreferencesRepository {
     await _verifierEcriture(
       (await _stockage).setString('themePreference', preference.name),
       'le thème',
+    );
+  }
+
+  @override
+  Future<void> sauvegarderLangue(String code) async {
+    await _verifierEcriture(
+      (await _stockage).setString('langue', code),
+      'la langue de l\’interface',
     );
   }
 

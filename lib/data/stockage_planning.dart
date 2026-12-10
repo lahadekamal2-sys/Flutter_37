@@ -15,3 +15,9 @@ abstract interface class StockagePlanning {
     DateTime date,
   );
 }
+
+/// Énumération de tous les plannings enregistrés — requis par la console
+/// d'administration (aperçu, collisions, clonage, sauvegarde).
+abstract interface class StockagePlanningGlobal {
+  Future<List<Selection>> listerPlannings();
+}
