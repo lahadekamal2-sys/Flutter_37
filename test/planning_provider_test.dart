@@ -11,13 +11,6 @@ class _DepotPlanning implements PlanningRepository {
   final ancienneDateDemandee = Completer<void>();
   final dateRecente = DateTime.utc(2026, 12, 4, 12);
   int chargements = 0;
-  bool conflitProchaineEcriture = false;
-
-  @override
-  bool get derniereLectureHorsLigne => false;
-
-  @override
-  bool get actualisationAutomatiqueDisponible => false;
 
   @override
   Future<PlanningParJour> charger(Selection selection) async {
@@ -48,12 +41,7 @@ class _DepotPlanning implements PlanningRepository {
   Future<void> enregistrer(
     Selection selection,
     PlanningParJour planning,
-  ) async {
-    if (conflitProchaineEcriture) {
-      conflitProchaineEcriture = false;
-      throw const PlanningVersionConflict(2);
-    }
-  }
+  ) async {}
 
   @override
   Future<void> reinitialiser(Selection selection) async {}
@@ -80,20 +68,22 @@ void main() {
     },
   );
 
-  test('Recharge le planning après un conflit de version', () async {
+  test('Ajouter une séance met à jour l’état local', () async {
     const selection = Selection(filiere: 'IA', semestre: 'S5', groupe: 'G2');
     final depot = _DepotPlanning();
     final provider = PlanningProvider(depot);
     await provider.charger(selection);
-    final seance = provider.seances[0]!.single;
-    depot.conflitProchaineEcriture = true;
-
-    await expectLater(
-      provider.supprimer(0, seance),
-      throwsA(isA<PlanningVersionConflict>()),
+    const seance = Seance(
+      type: 'TD',
+      matiere: 'Réseaux',
+      enseignant: 'Professeur',
+      horaire: '10:00 - 12:00',
+      salle: 'Salle 2',
     );
 
-    expect(depot.chargements, 2);
-    expect(provider.seances[0]!.single.matiere, 'G2');
+    await provider.ajouter(1, seance);
+
+    expect(provider.seances[1]?.single.matiere, 'Réseaux');
+    expect(depot.chargements, 1);
   });
 }

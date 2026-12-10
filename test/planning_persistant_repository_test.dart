@@ -38,70 +38,92 @@ class _StockageMemoire implements StockagePlanning {
 }
 
 class _SourcePlanning implements SourcePlanning {
-  _SourcePlanning({this.erreur});
+  _SourcePlanning({this.erreur, this.planning = const {}});
 
   final Object? erreur;
+  final PlanningParJour planning;
 
   @override
   Future<PlanningParJour> charger(Selection selection) async {
     final exception = erreur;
     if (exception != null) throw exception;
-    return {0: []};
+    return planning;
   }
 }
 
 void main() {
   const selection = Selection(filiere: 'IA', semestre: 'S5', groupe: 'G1');
 
-  test(
-    'Enregistre la date de synchronisation et la conserve hors ligne',
-    () async {
-      final stockage = _StockageMemoire();
-      final source = _SourcePlanning();
-      final depot = PlanningPersistantRepository(
-        source: source,
-        stockage: stockage,
-        sourcePrioritaire: true,
-      );
-
-      await depot.charger(selection);
-      final date = await depot.derniereSynchronisation(selection);
-      expect(date, isNotNull);
-
-      final depotHorsLigne = PlanningPersistantRepository(
-        source: _SourcePlanning(erreur: const SourceIndisponibleException()),
-        stockage: stockage,
-        sourcePrioritaire: true,
-      );
-      await depotHorsLigne.charger(selection);
-
-      expect(depotHorsLigne.derniereLectureHorsLigne, isTrue);
-      expect(await depotHorsLigne.derniereSynchronisation(selection), date);
-    },
-  );
-
-  test('ne masque pas une réponse API invalide avec le cache local', () async {
-    final stockage = _StockageMemoire()
-      ..plannings[selection.cle] = {0: <Seance>[]};
+  test('la première lecture copie la source dans le stockage local', () async {
+    final stockage = _StockageMemoire();
     final depot = PlanningPersistantRepository(
-      source: _SourcePlanning(erreur: const FormatException('JSON invalide')),
+      source: _SourcePlanning(planning: {0: []}),
       stockage: stockage,
-      sourcePrioritaire: true,
     );
 
-    await expectLater(depot.charger(selection), throwsFormatException);
-    expect(depot.derniereLectureHorsLigne, isFalse);
+    expect(await depot.charger(selection), {0: []});
+    expect(stockage.plannings[selection.cle], {0: []});
+    expect(stockage.dates[selection.cle], isNotNull);
   });
 
-  test('Refuse une écriture distante sans source modifiable', () async {
+  test('les lectures suivantes relisent uniquement l’appareil', () async {
+    final stockage = _StockageMemoire();
+    final depot = PlanningPersistantRepository(
+      source: _SourcePlanning(planning: {0: []}),
+      stockage: stockage,
+    );
+    await depot.charger(selection);
+
+    final modifie = {
+      0: [
+        Seance(
+          type: 'CM',
+          matiere: 'IA',
+          enseignant: 'Professeur',
+          horaire: '08:00 - 10:00',
+          salle: 'Amphi A',
+        ),
+      ],
+    };
+    await stockage.ecrire(selection, modifie);
+
+    expect(await depot.charger(selection), modifie);
+  });
+
+  test('les modifications locales sont enregistrées et datées', () async {
     final stockage = _StockageMemoire();
     final depot = PlanningPersistantRepository(
       source: _SourcePlanning(),
       stockage: stockage,
-      sourcePrioritaire: true,
     );
+    final planning = {
+      0: [
+        Seance(
+          type: 'TD',
+          matiere: 'IA',
+          enseignant: 'Professeur',
+          horaire: '08:00 - 10:00',
+          salle: 'Salle 2',
+        ),
+      ],
+    };
 
-    await expectLater(depot.enregistrer(selection, const {}), throwsStateError);
-    expect(stockage.plannings, isEmpty);
+    await depot.enregistrer(selection, planning);
+
+    expect(stockage.plannings[selection.cle], planning);
+    expect(await depot.derniereSynchronisation(selection), isNotNull);
+  });
+
+  test('réinitialiser efface la copie locale', () async {
+    final stockage = _StockageMemoire();
+    final depot = PlanningPersistantRepository(
+      source: _SourcePlanning(planning: {0: []}),
+      stockage: stockage,
+    );
+    await depot.charger(selection);
+
+    await depot.reinitialiser(selection);
+
+    expect(stockage.plannings[selection.cle], isNull);
   });
 }

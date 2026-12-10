@@ -17,15 +17,6 @@ class _CatalogueStockage implements CatalogueStockage {
   }
 }
 
-class _CatalogueSource implements CatalogueRepository {
-  _CatalogueSource(this.charger);
-
-  final Future<PlanningCatalogue> Function() charger;
-
-  @override
-  Future<PlanningCatalogue> chargerCatalogue() => charger();
-}
-
 void main() {
   const catalogue = {
     'Informatique': {
@@ -33,53 +24,12 @@ void main() {
     },
   };
 
-  test(
-    'le catalogue distant valide est conservé dans le stockage local',
-    () async {
-      final stockage = _CatalogueStockage();
-      final repository = CatalogueLocalRepository(
-        stockage: stockage,
-        sourceDistante: _CatalogueSource(() async => catalogue),
-      );
-
-      expect(await repository.chargerCatalogue(), catalogue);
-      expect(stockage.catalogue, catalogue);
-    },
-  );
-
-  test('le dernier catalogue local est utilisé si le serveur échoue', () async {
+  test('le catalogue local est utilisé directement', () async {
     final stockage = _CatalogueStockage()..catalogue = catalogue;
-    final repository = CatalogueLocalRepository(
-      stockage: stockage,
-      sourceDistante: _CatalogueSource(
-        () async => throw const SourceIndisponibleException(),
-      ),
-    );
+    final repository = CatalogueLocalRepository(stockage: stockage);
 
     expect(await repository.chargerCatalogue(), catalogue);
   });
-
-  test('ne masque pas un catalogue invalide par le cache', () async {
-    final stockage = _CatalogueStockage()..catalogue = catalogue;
-    final repository = CatalogueLocalRepository(
-      stockage: stockage,
-      sourceDistante: _CatalogueSource(
-        () async => throw const FormatException('réponse invalide'),
-      ),
-    );
-
-    await expectLater(repository.chargerCatalogue(), throwsFormatException);
-  });
-
-  test(
-    'sans source distante, le catalogue local est utilisé directement',
-    () async {
-      final stockage = _CatalogueStockage()..catalogue = catalogue;
-      final repository = CatalogueLocalRepository(stockage: stockage);
-
-      expect(await repository.chargerCatalogue(), catalogue);
-    },
-  );
 
   test('le stockage preferences relit un catalogue valide', () async {
     SharedPreferences.setMockInitialValues({});
