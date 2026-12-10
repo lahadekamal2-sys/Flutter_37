@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 // ignore: deprecated_member_use
@@ -11,7 +10,6 @@ import 'package:table_calendar/table_calendar.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
-import '../domain/repositories.dart';
 import 'accueil_screen.dart';
 import 'detail_seance_screen.dart';
 import 'grille_hebdo_widget.dart';
@@ -39,39 +37,15 @@ class _PlanningScreenState extends State<PlanningScreen>
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   bool? _modeGrille;
-  bool? _reseauDisponible;
   bool _synchronisationEnCours = false;
   int _ongletSelectionne = 0;
-  Timer? _actualisationTimer;
   late final Selection _selection;
-  late final EtatReseauRepository _etatReseau;
-  StreamSubscription<bool>? _abonnementReseau;
 
   @override
   void initState() {
     super.initState();
     _selection = context.read<ReglagesProvider>().selection!;
-    _etatReseau = context.read<EtatReseauRepository>();
     WidgetsBinding.instance.addObserver(this);
-    _abonnementReseau = _etatReseau.changements.listen(
-      _onNetworkChanged,
-      onError: (Object error, StackTrace stackTrace) {
-        developer.log(
-          'Impossible de suivre les changements de réseau.',
-          name: 'PlanningScreen',
-          error: error,
-          stackTrace: stackTrace,
-          level: 900,
-        );
-      },
-    );
-    if (context.read<PlanningProvider>().actualisationAutomatiqueDisponible) {
-      _actualisationTimer = Timer.periodic(
-        const Duration(seconds: 60),
-        (_) => unawaited(_charger()),
-      );
-    }
-    unawaited(_actualiserEtatReseau());
     // Un provider ne peut pas prévenir ses écouteurs pendant la construction.
     WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
   }
@@ -110,50 +84,17 @@ class _PlanningScreenState extends State<PlanningScreen>
     }
   }
 
-  Future<void> _actualiserEtatReseau() async {
-    try {
-      final disponible = await _etatReseau.reseauDisponible;
-      if (!mounted) return;
-      setState(() => _reseauDisponible = disponible);
-      if (disponible && context.read<PlanningProvider>().horsLigne) {
-        await _charger();
-      }
-    } catch (error, stackTrace) {
-      developer.log(
-        'Impossible de vérifier la disponibilité du réseau.',
-        name: 'PlanningScreen',
-        error: error,
-        stackTrace: stackTrace,
-        level: 900,
-      );
-    }
-  }
-
-  void _onNetworkChanged(bool disponible) {
-    if (!mounted) return;
-    final etaitDeconnecte = _reseauDisponible == false;
-    setState(() => _reseauDisponible = disponible);
-    if (disponible &&
-        (etaitDeconnecte || context.read<PlanningProvider>().horsLigne)) {
-      unawaited(_charger());
-    }
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_actualiserEtatReseau());
-      if (context.read<PlanningProvider>().actualisationAutomatiqueDisponible) {
-        unawaited(_charger());
-      }
+      // Relit les données locales et reprogramme les rappels au retour.
+      unawaited(_charger());
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _actualisationTimer?.cancel();
-    unawaited(_abonnementReseau?.cancel());
     super.dispose();
   }
 
@@ -251,9 +192,9 @@ class _PlanningScreenState extends State<PlanningScreen>
                 ),
                 if (_ongletSelectionne == 1) ...[
                   IconButton(
-                    key: const ValueKey('synchroniser-planning'),
-                    tooltip: 'Synchroniser',
-                    icon: const Icon(Icons.sync),
+                    key: const ValueKey('recharger-planning'),
+                    tooltip: 'Recharger',
+                    icon: const Icon(Icons.refresh),
                     onPressed: planning.chargement ? null : _charger,
                   ),
                   IconButton(
@@ -476,35 +417,22 @@ class _PlanningScreenState extends State<PlanningScreen>
   Widget _buildEtatSynchronisation(PlanningProvider planning) {
     final couleurs = Theme.of(context).colorScheme;
     final date = planning.derniereSynchronisation;
-    final horsLigne = planning.horsLigne || _reseauDisponible == false;
     final heure = date == null
         ? null
         : DateFormat('dd/MM à HH:mm', 'fr_FR').format(date.toLocal());
-    final message = horsLigne
-        ? heure == null
-              ? 'Hors ligne · aucune donnée synchronisée disponible'
-              : 'Hors ligne · données du $heure'
-        : _reseauDisponible == true
-        ? heure == null
-              ? 'En ligne · aucune synchronisation enregistrée'
-              : 'En ligne · synchronisé à $heure'
-        : heure == null
-        ? 'État du réseau inconnu · aucune synchronisation enregistrée'
-        : 'État du réseau inconnu · données du $heure';
+    final message = heure == null
+        ? 'Données locales · aucune modification enregistrée'
+        : 'Données locales · mises à jour le $heure';
     return Material(
-      color: horsLigne
-          ? couleurs.errorContainer
-          : couleurs.surfaceContainerHighest,
+      color: couleurs.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
             Icon(
-              horsLigne ? Icons.cloud_off : Icons.cloud_done_outlined,
+              Icons.event_available_outlined,
               size: 18,
-              color: horsLigne
-                  ? couleurs.onErrorContainer
-                  : couleurs.onSurfaceVariant,
+              color: couleurs.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
             Expanded(
