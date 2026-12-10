@@ -21,6 +21,7 @@ class SelectionScreen extends StatefulWidget {
 
 class _SelectionScreenState extends State<SelectionScreen>
     with SingleTickerProviderStateMixin {
+  bool? _memoriserProfil;
   late final AnimationController _entryController;
   late final Animation<double> _headerEntry;
   late final Animation<double> _carteEntry;
@@ -61,10 +62,13 @@ class _SelectionScreenState extends State<SelectionScreen>
     super.dispose();
   }
 
-  Future<void> _continuer(BuildContext context) async {
+  Future<void> _continuer(
+    BuildContext context, {
+    required bool memoriserProfil,
+  }) async {
     try {
       await context.read<ReglagesProvider>().validerSelection(
-        profilMemorise: true,
+        profilMemorise: memoriserProfil,
       );
     } catch (error) {
       if (!context.mounted) return;
@@ -202,7 +206,35 @@ class _SelectionScreenState extends State<SelectionScreen>
                           SizedBox(height: compact ? 14 : 22),
                           _enter(
                             _carteEntry,
-                            _carteSelecteurs(context, selection, reglages),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _carteSelecteurs(context, selection, reglages),
+                                CheckboxListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  value:
+                                      _memoriserProfil ??
+                                      reglages.profilMemorise,
+                                  title: Text(
+                                    t(context, 'Mémoriser mon profil'),
+                                  ),
+                                  subtitle: Text(
+                                    t(
+                                      context,
+                                      'Rouvrir directement mon planning sur cet appareil.',
+                                    ),
+                                  ),
+                                  onChanged: (value) {
+                                    if (value == null) return;
+                                    setState(() => _memoriserProfil = value);
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                           SizedBox(height: compact ? 12 : 20),
                           _enter(
@@ -218,7 +250,12 @@ class _SelectionScreenState extends State<SelectionScreen>
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
-                                onPressed: () => _continuer(context),
+                                onPressed: () => _continuer(
+                                  context,
+                                  memoriserProfil:
+                                      _memoriserProfil ??
+                                      reglages.profilMemorise,
+                                ),
                                 child: Text(
                                   t(context, 'CONTINUER'),
                                   style: const TextStyle(

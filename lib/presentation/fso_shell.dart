@@ -280,8 +280,8 @@ class _BarreBasse extends StatelessWidget {
                     actif: onglet == 1,
                     label: t(context, 'Planning'),
                     onTap: () => onOnglet(1),
-                    icone: Icons.calendar_view_week_outlined,
-                    iconeActive: Icons.calendar_view_week_rounded,
+                    icone: Icons.calendar_month_outlined,
+                    iconeActive: Icons.calendar_month_rounded,
                   ),
                   _OngletBasse(
                     actif: onglet == 2,
@@ -414,7 +414,7 @@ class _BarreLaterale extends StatelessWidget {
           _BoutonLateral(
             actif: onglet == 1,
             label: t(context, 'Planning'),
-            icone: Icons.calendar_view_week_outlined,
+            icone: Icons.calendar_month_outlined,
             onTap: () => onOnglet(1),
           ),
           _BoutonLateral(

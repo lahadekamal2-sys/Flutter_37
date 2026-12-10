@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/entities/seance.dart';
+import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import 'langues.dart';
 
 class AjouterSeanceScreen extends StatefulWidget {
-  const AjouterSeanceScreen({super.key, this.seanceInitiale});
+  const AjouterSeanceScreen({super.key, this.seanceInitiale, this.selection});
 
   final MapEntry<int, Seance>? seanceInitiale;
+  final Selection? selection;
 
   @override
   State<AjouterSeanceScreen> createState() => _AjouterSeanceScreenState();
@@ -70,9 +72,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
     final nouvelleSalle = _salleController.text.trim();
     final seance = Seance(
       id: ancienne?.id,
-      filiere: ancienne?.filiere ?? '',
-      semestre: ancienne?.semestre ?? '',
-      groupe: ancienne?.groupe ?? '',
+      filiere: ancienne?.filiere ?? widget.selection?.filiere ?? '',
+      semestre: ancienne?.semestre ?? widget.selection?.semestre ?? '',
+      groupe: ancienne?.groupe ?? widget.selection?.groupe ?? '',
       jour: _jourIndex,
       date: ancienne?.date,
       type: _type,
