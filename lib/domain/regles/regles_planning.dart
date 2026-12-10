@@ -148,3 +148,225 @@ PlanningParJour copierPlanning(PlanningParJour planning) => {
       entree.key: List<Seance>.of(entree.value)
         ..sort((a, b) => a.horaire.compareTo(b.horaire)),
 };
+
+/// Modifications détectées entre deux versions du planning (fiche §5) :
+/// changement de salle, annulation, rétablissement.
+sealed class ModificationPlanning {
+  const ModificationPlanning({
+    required this.ancienJour,
+    required this.ancienne,
+    required this.nouveauJour,
+    required this.nouvelle,
+  });
+
+  final int ancienJour;
+  final Seance ancienne;
+  final int nouveauJour;
+  final Seance nouvelle;
+}
+
+class SalleChangee extends ModificationPlanning {
+  const SalleChangee({
+    required super.ancienJour,
+    required super.ancienne,
+    required super.nouveauJour,
+    required super.nouvelle,
+  });
+}
+
+class AnnulationSeance extends ModificationPlanning {
+  const AnnulationSeance({
+    required super.ancienJour,
+    required super.ancienne,
+    required super.nouveauJour,
+    required super.nouvelle,
+  });
+}
+
+class RetablissementSeance extends ModificationPlanning {
+  const RetablissementSeance({
+    required super.ancienJour,
+    required super.ancienne,
+    required super.nouveauJour,
+    required super.nouvelle,
+  });
+}
+
+/// Compare avant/après et génère les modifications à signaler en alertes.
+List<ModificationPlanning> detecterModifications(
+  PlanningParJour ancien,
+  PlanningParJour nouveau,
+) {
+  final modifications = <ModificationPlanning>[];
+  for (final changement in detecterChangementsSalle(ancien, nouveau)) {
+    modifications.add(
+      SalleChangee(
+        ancienJour: changement.ancienJour,
+        ancienne: changement.ancienne,
+        nouveauJour: changement.nouveauJour,
+        nouvelle: changement.nouvelle,
+      ),
+    );
+  }
+
+  final anciennes = <String, (int, Seance)>{};
+  for (final journee in ancien.entries) {
+    for (final seance in journee.value) {
+      anciennes[_cleIdentiteSeance(journee.key, seance)] = (
+        journee.key,
+        seance,
+      );
+    }
+  }
+  for (final journee in nouveau.entries) {
+    for (final seance in journee.value) {
+      final precedente = anciennes[_cleIdentiteSeance(journee.key, seance)];
+      if (precedente == null) continue;
+      final etaitAnnulee = precedente.$2.annulee;
+      final estAnnulee = seance.annulee;
+      if (!etaitAnnulee && estAnnulee) {
+        modifications.add(
+          AnnulationSeance(
+            ancienJour: precedente.$1,
+            ancienne: precedente.$2,
+            nouveauJour: journee.key,
+            nouvelle: seance,
+          ),
+        );
+      } else if (etaitAnnulee && !estAnnulee) {
+        modifications.add(
+          RetablissementSeance(
+            ancienJour: precedente.$1,
+            ancienne: precedente.$2,
+            nouveauJour: journee.key,
+            nouvelle: seance,
+          ),
+        );
+      }
+    }
+  }
+  return modifications;
+}
+
+/// Statut en direct d'une séance par rapport à l'heure courante (fiche §5).
+enum StatutSeance { enCours, aVenir, passee }
+
+/// Position d'un horaire par rapport à [maintenant].
+StatutSeance statutHoraire(String horaire, DateTime maintenant) {
+  final heures = lireHoraire(horaire);
+  if (heures == null) return StatutSeance.passee;
+  final minutes = maintenant.hour * 60 + maintenant.minute;
+  if (minutes < heures.debut) return StatutSeance.aVenir;
+  if (minutes >= heures.fin) return StatutSeance.passee;
+  return StatutSeance.enCours;
+}
+
+/// Valeur non encore définie par l'administration (salle ou enseignant).
+bool valeurGenerique(String valeur) {
+  final texte = normaliser(texte: valeur);
+  return texte.contains('confirmer') ||
+      texte.contains('definir') ||
+      texte.contains('provisoire') ||
+      texte.trim().isEmpty;
+}
+
+String normaliser({required String texte}) => texte
+    .toLowerCase()
+    .replaceAll(RegExp(r'[éèêë]'), 'e')
+    .replaceAll(RegExp(r'[àâä]'), 'a')
+    .replaceAll(RegExp(r'[ùûü]'), 'u')
+    .replaceAll(RegExp(r'[ôö]'), 'o')
+    .replaceAll(RegExp(r'[îï]'), 'i')
+    .replaceAll(RegExp(r'[ç]'), 'c');
+
+/// Collision détectée par l'administration en temps réel (fiche §4 écran 8) :
+/// même groupe, même salle non générique ou même enseignant nommé sur des
+/// créneaux qui se chevauchent.
+class Collision {
+  const Collision({
+    required this.cleA,
+    required this.seanceA,
+    required this.cleB,
+    required this.seanceB,
+    required this.motif,
+  });
+
+  final String cleA;
+  final Seance seanceA;
+  final String cleB;
+  final Seance seanceB;
+  final String motif;
+
+  @override
+  String toString() =>
+      '$motif : $cleA (${seanceA.horaire} ${seanceA.matiere}) vs '
+      '$cleB (${seanceB.horaire} ${seanceB.matiere})';
+}
+
+/// Détection globale des collisions sur tous les plannings enregistrés.
+List<Collision> detecterCollisions(
+  Map<String, PlanningParJour> planningsParCle,
+) {
+  final collisions = <Collision>[];
+  final cles = planningsParCle.keys.toList()..sort();
+  for (var a = 0; a < cles.length; a++) {
+    for (var b = a; b < cles.length; b++) {
+      final cleA = cles[a];
+      final cleB = cles[b];
+      final planningA = planningsParCle[cleA]!;
+      final planningB = planningsParCle[cleB]!;
+      final joursCommuns = planningA.keys.toSet()
+        ..intersection(planningB.keys.toSet());
+      for (final jour in joursCommuns) {
+        for (final seanceA in planningA[jour]!) {
+          for (final seanceB in planningB[jour]!) {
+            if (identical(seanceA, seanceB)) continue;
+            if (cleA == cleB && identical(seanceA, seanceB)) continue;
+            if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) {
+              continue;
+            }
+            if (cleA == cleB) {
+              collisions.add(
+                Collision(
+                  cleA: cleA,
+                  seanceA: seanceA,
+                  cleB: cleB,
+                  seanceB: seanceB,
+                  motif: 'groupe',
+                ),
+              );
+              continue;
+            }
+            if (!valeurGenerique(seanceA.salle) &&
+                !valeurGenerique(seanceB.salle) &&
+                seanceA.salle == seanceB.salle) {
+              collisions.add(
+                Collision(
+                  cleA: cleA,
+                  seanceA: seanceA,
+                  cleB: cleB,
+                  seanceB: seanceB,
+                  motif: 'salle',
+                ),
+              );
+            }
+            if (!valeurGenerique(seanceA.enseignant) &&
+                !valeurGenerique(seanceB.enseignant) &&
+                seanceA.enseignant == seanceB.enseignant) {
+              collisions.add(
+                Collision(
+                  cleA: cleA,
+                  seanceA: seanceA,
+                  cleB: cleB,
+                  seanceB: seanceB,
+                  motif: 'enseignant',
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+  return collisions;
+}

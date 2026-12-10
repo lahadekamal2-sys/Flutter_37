@@ -4,9 +4,16 @@ import 'package:provider/provider.dart';
 import '../domain/entities/selection.dart';
 import '../domain/entities/seance.dart';
 import '../domain/regles/regles_planning.dart';
+import 'app_theme.dart';
+import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
+import 'selection_screen.dart' show libelleFiliere;
+import 'widgets/fso_logo_mark.dart';
 
+/// Écran Profil — fiche §4 écran 6 : aucun titre, démarre directement sur la
+/// carte identité (logo + filière + Modifier intégré), ligne Semestre |
+/// Groupe, bilan Volume/sem · Séances · Modules, puis Mes modules.
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({
     super.key,
@@ -21,7 +28,8 @@ class ProfilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final couleurs = Theme.of(context).colorScheme;
+    final sombre = Theme.of(context).brightness == Brightness.dark;
     final planning = context.watch<PlanningProvider>();
     final rappels = context.watch<RappelsProvider>();
     final seances = [
@@ -30,355 +38,328 @@ class ProfilScreen extends StatelessWidget {
     ];
     final modules = <String, List<MapEntry<int, Seance>>>{};
     var minutesCours = 0;
-    var nombreRappels = 0;
+    var nombreSeances = 0;
     for (final entree in seances) {
       modules.putIfAbsent(entree.value.matiere, () => []).add(entree);
       final horaire = lireHoraire(entree.value.horaire);
       if (horaire != null) minutesCours += horaire.fin - horaire.debut;
-      if (rappels.estActif(selection, entree.key, entree.value)) {
-        nombreRappels++;
-      }
+      nombreSeances++;
     }
-    final heuresText = (minutesCours / 60)
+    final heuresTexte = (minutesCours / 60)
         .toStringAsFixed(1)
         .replaceFirst(RegExp(r'\.0$'), '');
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 24, 18, 28),
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mon profil étudiant',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Votre parcours et votre emploi du temps',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: onChangeSelection,
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Modifier'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+    return SafeArea(
+      top: true,
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/splash/logo-fso.jpg',
-                          fit: BoxFit.cover,
-                          semanticLabel:
-                              'Logo de la Faculté des Sciences d’Oujda',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            selection.filiere,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Faculté des Sciences d’Oujda',
-                            style: TextStyle(
-                              color: colors.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              _carteIdentite(context, couleurs, heuresTexte, nombreSeances, modules.length),
+              const SizedBox(height: 24),
+              Text(
+                t(context, 'Mes modules du semestre'),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              Divider(height: 1, color: colors.outlineVariant),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    _informationAcademique(
-                      context,
-                      'FILIÈRE',
-                      selection.filiere.split(' — ').first,
-                    ),
-                    _informationAcademique(
-                      context,
-                      'SEMESTRE',
-                      selection.semestre,
-                    ),
-                    _informationAcademique(context, 'GROUPE', selection.groupe),
-                  ],
-                ),
-              ),
-              Container(
-                color: colors.surfaceContainerLow,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    _statistique(context, '$heuresText h', 'Cours / semaine'),
-                    _statistique(context, '${modules.length}', 'Modules'),
-                    _statistique(context, '$nombreRappels', 'Rappels actifs'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Mes modules',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ),
-            Text(
-              '${modules.length}',
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (modules.isEmpty)
-          _surface(
-            context,
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Text(
-                'Les modules apparaîtront dès que le planning sera chargé.',
-                style: TextStyle(color: colors.onSurfaceVariant),
-              ),
-            ),
-          )
-        else
-          _surface(
-            context,
-            Column(
-              children: [
-                for (final entree in modules.entries.indexed) ...[
-                  if (entree.$1 > 0)
-                    Divider(height: 1, color: colors.outlineVariant),
+              const SizedBox(height: 10),
+              if (modules.isEmpty)
+                _surface(
+                  context,
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
+                    padding: const EdgeInsets.all(18),
+                    child: Text(
+                      t(
+                        context,
+                        'Les modules apparaîtront dès que le planning sera chargé.',
+                      ),
+                      style: TextStyle(color: couleurs.onSurfaceVariant),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                )
+              else
+                _surface(
+                  context,
+                  Column(
+                    children: [
+                      for (final entree in modules.entries.indexed) ...[
+                        if (entree.$1 > 0)
+                          Divider(height: 1, color: couleurs.outlineVariant),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 13,
+                          ),
+                          child: Row(
                             children: [
-                              Text(
-                                entree.$2.key,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      entree.$2.key,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: couleurs.onSurface,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      entree.$2.value.first.value.enseignant,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: couleurs.onSurfaceVariant,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(width: 12),
                               Text(
-                                entree.$2.value.first.value.enseignant,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                entree.$2.value
+                                    .map((s) => s.value.type)
+                                    .toSet()
+                                    .join(' · '),
                                 style: TextStyle(
-                                  color: colors.onSurfaceVariant,
+                                  color: couleurs.primary,
                                   fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Text(
-                          entree.$2.value
-                              .map((s) => s.value.type)
-                              .toSet()
-                              .join(' · '),
-                          style: TextStyle(
-                            color: colors.primary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
                       ],
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 24),
+              Text(
+                t(context, 'Préférences'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              _surface(
+                context,
+                Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.tune_rounded, color: couleurs.primary),
+                      title: Text(t(context, 'Paramètres')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: onOpenSettings,
+                    ),
+                    Divider(height: 1, color: couleurs.outlineVariant),
+                    ListTile(
+                      leading: Icon(
+                        Icons.swap_horiz_rounded,
+                        color: couleurs.primary,
+                      ),
+                      title: Text(t(context, 'Modifier')),
+                      subtitle: Text(
+                        '${t(context, 'Filière')} · ${t(context, 'Semestre')} · '
+                        '${t(context, 'Groupe')}',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: onChangeSelection,
+                    ),
+                  ],
+                ),
+              ),
+              if (sombre) const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Carte identité unifiée (fiche §4 écran 6) : ligne du haut logo 56 px +
+  /// filière + Modifier intégré à droite ; ligne du milieu Semestre |
+  /// Groupe ; bilan du bas sur fond surface secondaire.
+  Widget _carteIdentite(
+    BuildContext context,
+    ColorScheme couleurs,
+    String heuresTexte,
+    int nombreSeances,
+    int nombreModules,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: couleurs.surface,
+        border: Border.all(color: couleurs.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const FsoLogoMark(taille: 56),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    libelleFiliere(selection.filiere),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: couleurs.onSurface,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      height: 1.25,
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: onChangeSelection,
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: Text(t(context, 'Modifier')),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
               ],
             ),
           ),
-        const SizedBox(height: 24),
+          Divider(height: 1, color: couleurs.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _colonne(
+                    context,
+                    t(context, 'Semestre'),
+                    selection.semestre,
+                  ),
+                ),
+                VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: couleurs.outlineVariant,
+                ),
+                Expanded(
+                  child: _colonne(
+                    context,
+                    t(context, 'Groupe'),
+                    selection.groupe,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? FsoPalette.darkElevated
+                : FsoPalette.lightElevated,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _statistique(
+                    context,
+                    '$heuresTexte h',
+                    t(context, 'Volume/sem.'),
+                  ),
+                ),
+                Expanded(
+                  child: _statistique(
+                    context,
+                    '$nombreSeances',
+                    t(context, 'Séances'),
+                  ),
+                ),
+                Expanded(
+                  child: _statistique(
+                    context,
+                    '$nombreModules',
+                    t(context, 'Modules'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _colonne(BuildContext context, String label, String valeur) {
+    final couleurs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         Text(
-          'Compte et préférences',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+          label.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: couleurs.onSurfaceVariant,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
         ),
-        const SizedBox(height: 10),
-        _surface(
-          context,
-          Column(
-            children: [
-              ListTile(
-                leading: Icon(Icons.tune_rounded, color: colors.primary),
-                title: const Text('Paramètres'),
-                subtitle: const Text('Thème, notifications et aide'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onOpenSettings,
-              ),
-              Divider(height: 1, color: colors.outlineVariant),
-              ListTile(
-                leading: Icon(Icons.swap_horiz_rounded, color: colors.primary),
-                title: const Text('Changer de groupe'),
-                subtitle: const Text('Filière, semestre ou groupe'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onChangeSelection,
-              ),
-            ],
+        const SizedBox(height: 4),
+        Text(
+          valeur,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: couleurs.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
     );
   }
 
-  Widget _informationAcademique(
-    BuildContext context,
-    String label,
-    String value,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
+  Widget _statistique(BuildContext context, String valeur, String label) {
+    final couleurs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          valeur,
+          style: TextStyle(
+            color: couleurs.onSurface,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            fontFeatures: FsoTypographie.chiffresTabulaires,
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: colors.onSurface,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statistique(BuildContext context, String value, String label) {
-    final colors = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: colors.onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: couleurs.onSurfaceVariant, fontSize: 10),
+        ),
+      ],
     );
   }
 
   Widget _surface(BuildContext context, Widget child) {
-    final colors = Theme.of(context).colorScheme;
+    final couleurs = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.outlineVariant),
+        color: couleurs.surface,
+        border: Border.all(color: couleurs.outlineVariant),
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(color: colors.surface, child: child),
+      child: Material(color: couleurs.surface, child: child),
     );
   }
 }

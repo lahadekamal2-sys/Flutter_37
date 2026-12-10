@@ -43,7 +43,8 @@ String normaliserTexteRecherche(String texte) {
   return resultat.replaceAll(RegExp(r'\s+'), ' ');
 }
 
-/// Retourne les séances dont la matière ou l'enseignant contient [requete].
+/// Retourne les séances dont la matière, l'enseignant ou la salle contient
+/// [requete] (fiche §4 — écran 3 : « Matière, enseignant ou salle... »).
 /// Une requête vide retourne toutes les séances du planning.
 List<Seance> rechercherSeances(PlanningParJour planning, String requete) {
   final terme = normaliserTexteRecherche(requete);
@@ -54,7 +55,8 @@ List<Seance> rechercherSeances(PlanningParJour planning, String requete) {
       for (final seance in journee.value)
         if (terme.isEmpty ||
             normaliserTexteRecherche(seance.matiere).contains(terme) ||
-            normaliserTexteRecherche(seance.enseignant).contains(terme))
+            normaliserTexteRecherche(seance.enseignant).contains(terme) ||
+            normaliserTexteRecherche(seance.salle).contains(terme))
           seance,
   ];
 }

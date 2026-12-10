@@ -10,7 +10,10 @@ import 'stockage_planning.dart';
 
 /// Repli pour le web et le bureau, où `sqflite` n'est pas disponible.
 class StockagePlanningPreferences
-    implements StockagePlanning, CatalogueStockage {
+    implements
+        StockagePlanning,
+        CatalogueStockage,
+        StockagePlanningGlobal {
   const StockagePlanningPreferences();
 
   static const _cleCatalogue = 'catalogue_planning_cache';
@@ -109,5 +112,24 @@ class StockagePlanningPreferences
     if (!await preferences.setString(_cleCatalogue, valeur)) {
       throw StateError('Écriture du catalogue local refusée.');
     }
+  }
+
+  @override
+  Future<List<Selection>> listerPlannings() async {
+    final preferences = await SharedPreferences.getInstance();
+    final cles = preferences
+        .getKeys()
+        .where((cle) => cle.startsWith('planning:'))
+        .toList()
+      ..sort();
+    final selections = <Selection>[];
+    for (final cle in cles) {
+      try {
+        selections.add(Selection.depuisCle(cle.substring('planning:'.length)));
+      } on FormatException {
+        // Clé illisible : ignorée.
+      }
+    }
+    return selections;
   }
 }
