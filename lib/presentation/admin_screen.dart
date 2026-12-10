@@ -104,28 +104,6 @@ class _AdminScreenState extends State<AdminScreen> {
 
   void _afficherErreur(String message, Object error) {
     if (!mounted) return;
-    if (error is PlanningVersionConflict) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Un autre administrateur a modifié ce planning. Il a été rechargé ; vérifiez vos changements avant de réessayer.',
-          ),
-        ),
-      );
-      return;
-    }
-    if (error is SessionAdministrateurExpiree) {
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Session expirée. Reconnectez-vous comme administrateur.',
-          ),
-        ),
-      );
-      return;
-    }
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$message : $error')));
   }
@@ -185,7 +163,7 @@ class _AdminScreenState extends State<AdminScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'Données locales affichées; actualisation impossible : ${planning.erreur}',
+              'Impossible de lire les données locales : ${planning.erreur}',
               style: TextStyle(color: colors.error),
             ),
           ),

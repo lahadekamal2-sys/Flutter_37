@@ -175,7 +175,7 @@ class ParametresScreen extends StatelessWidget {
                     ListTile(
                       key: const ValueKey('synchroniser-parametres'),
                       leading: Icon(Icons.sync, color: colors.primary),
-                      title: const Text('Synchroniser maintenant'),
+                      title: const Text('Recharger le planning'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _synchroniser(context),
                     ),
@@ -231,7 +231,7 @@ class ParametresScreen extends StatelessWidget {
     if (planning.erreur != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Synchronisation impossible : ${planning.erreur}'),
+          content: Text('Rechargement impossible : ${planning.erreur}'),
         ),
       );
       return;
@@ -250,13 +250,7 @@ class ParametresScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          planning.horsLigne
-              ? 'Hors ligne : planning chargé depuis le cache; synchronisation non effectuée.'
-              : 'Planning synchronisé.',
-        ),
-      ),
+      const SnackBar(content: Text('Planning rechargé depuis les données locales.')),
     );
   }
 
@@ -336,7 +330,7 @@ class _CodeAdminDialogState extends State<_CodeAdminDialog> {
         decoration: const InputDecoration(
           labelText: 'Code administrateur',
           helperText:
-              'Le serveur vérifie le code; il n’est pas enregistré ici.',
+              'Le code est vérifié localement; il n’est pas enregistré ici.',
           border: OutlineInputBorder(),
         ),
         onSubmitted: (value) => Navigator.pop(context, value),
