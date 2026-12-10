@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+// table_calendar (et ses InkWells) appartient à package:flutter/material : il
+// faut donc le Material de cette même bibliothèque au-dessus de lui.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legatoire show Material;
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -18,7 +22,6 @@ import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'providers/reglages_provider.dart';
-import 'widgets/alerte_salle.dart';
 
 enum _VuePlanning { jour, grille, calendrier }
 
@@ -473,7 +476,9 @@ class _PlanningScreenState extends State<PlanningScreen>
         children: [
           Material(
             color: couleurs.surface,
-            child: TableCalendar<Seance>(
+            child: legatoire.Material(
+              color: Colors.transparent,
+              child: TableCalendar<Seance>(
               firstDay: DateTime.utc(2020, 1, 1),
               lastDay: DateTime.utc(2100, 12, 31),
               focusedDay: _focusedDay,
@@ -578,6 +583,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                 },
               ),
             ),
+          ),
           ),
           const SizedBox(height: 8),
           _seancesDuJourSelectionne(planning),

@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 import '../domain/entities/selection.dart';
 import '../domain/entities/seance.dart';
 import '../domain/regles/regles_planning.dart';
+import 'admin_screen.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
-import 'providers/rappels_provider.dart';
 import 'selection_screen.dart' show libelleFiliere;
 import 'widgets/fso_logo_mark.dart';
 
@@ -31,7 +31,6 @@ class ProfilScreen extends StatelessWidget {
     final couleurs = Theme.of(context).colorScheme;
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final planning = context.watch<PlanningProvider>();
-    final rappels = context.watch<RappelsProvider>();
     final seances = [
       for (final jour in planning.seances.entries)
         for (final seance in jour.value) MapEntry(jour.key, seance),
@@ -181,6 +180,19 @@ class ProfilScreen extends StatelessWidget {
     );
   }
 
+  /// Accès caché à la console d'administration : appui long sur le blason
+  /// (fiche §4 écran 1 — le simple tap ne déclenche rien).
+  void _ouvrirConsoleAdmin(BuildContext contexte) {
+    Navigator.of(contexte).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const AdminScreen(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: AppMotion.page,
+      ),
+    );
+  }
+
   /// Carte identité unifiée (fiche §4 écran 6) : ligne du haut logo 56 px +
   /// filière + Modifier intégré à droite ; ligne du milieu Semestre |
   /// Groupe ; bilan du bas sur fond surface secondaire.
@@ -204,7 +216,10 @@ class ProfilScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const FsoLogoMark(taille: 56),
+                GestureDetector(
+                  onLongPress: () => _ouvrirConsoleAdmin(context),
+                  child: const FsoLogoMark(taille: 56),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(

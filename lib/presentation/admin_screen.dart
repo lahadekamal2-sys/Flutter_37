@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
 
 import '../data/admin_code.dart';
-import '../data/admin_repository.dart';
 import '../domain/entities/local.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
@@ -17,7 +15,6 @@ import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
-import 'providers/reglages_provider.dart';
 import 'widgets/alerte_salle.dart';
 import 'widgets/fso_logo_mark.dart';
 
@@ -55,8 +52,6 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   AdminCodeSecurise get _code => context.read<AdminCodeSecurise>();
-
-  GestionAcademique get _gestion => context.read<GestionAcademique>();
 
   Future<void> _chargerEtat() async {
     final configure = await _code.estConfigure;
@@ -1070,27 +1065,35 @@ class _OngletSeancesState extends State<_OngletSeances> {
     final gestion = context.read<GestionAcademique>();
     final catalogue = await gestion.lireCatalogue();
     _catalogue = catalogue;
+    // Le scope affiché par défaut est celui de l'étudiant courant.
     if (_scope == null ||
         !catalogue.containsKey(_scope!.filiere) ||
         !catalogue[_scope!.filiere]!.containsKey(_scope!.semestre)) {
-      final filieres = catalogue.keys.toList()..sort();
-      if (filieres.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _scope = null;
-          _planning = {};
-          _collisions = [];
-        });
-        return;
+      final etudiant = context.read<PlanningProvider>().selection;
+      if (etudiant != null &&
+          catalogue.containsKey(etudiant.filiere) &&
+          catalogue[etudiant.filiere]!.containsKey(etudiant.semestre)) {
+        _scope = etudiant;
+      } else {
+        final filieres = catalogue.keys.toList()..sort();
+        if (filieres.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _scope = null;
+            _planning = {};
+            _collisions = [];
+          });
+          return;
+        }
+        final filiere = filieres.first;
+        final semestres = catalogue[filiere]!.keys.toList()..sort();
+        final groupes = catalogue[filiere]![semestres.first] ?? const [];
+        _scope = Selection(
+          filiere: filiere,
+          semestre: semestres.first,
+          groupe: groupes.isNotEmpty ? groupes.first : '',
+        );
       }
-      final filiere = filieres.first;
-      final semestres = catalogue[filiere]!.keys.toList()..sort();
-      final groupes = catalogue[filiere]![semestres.first] ?? const [];
-      _scope = Selection(
-        filiere: filiere,
-        semestre: semestres.first,
-        groupe: groupes.isNotEmpty ? groupes.first : '',
-      );
     }
     final plannings = <String, PlanningParJour>{};
     for (final selection in await gestion.listerPlannings()) {
@@ -1439,21 +1442,60 @@ class _OngletSeancesState extends State<_OngletSeances> {
     );
   }
 
+  /// Écrit le planning modifié, journalise, recharge l'espace étudiant si le
+  /// scope correspond, puis génère les alertes (salle, annulation, rétabli).
+  Future<void> _ecrireEtSignaler(
+    BuildContext context,
+    GestionAcademique gestion,
+    Selection scope,
+    PlanningParJour ancien,
+    PlanningParJour nouveau, {
+    String action = 'Modification séance',
+    String cible = '',
+  }) async {
+    await gestion.enregistrerPlanning(scope, nouveau);
+    if (cible.isNotEmpty || action.isNotEmpty) {
+      await gestion.journaliser(action, cible);
+    }
+    if (!context.mounted) return;
+    final planningEtudiant = context.read<PlanningProvider>();
+    if (planningEtudiant.selection == scope) {
+      await planningEtudiant.charger(scope);
+    }
+    try {
+      await context.read<RappelsProvider>().enregistrerModifications(
+        selection: scope,
+        ancien: ancien,
+        nouveau: nouveau,
+      );
+    } catch (_) {
+      // L'alerte reste retracée dans le journal même si l'affichage échoue.
+    }
+  }
+
   Future<void> _basculerAnnulation(
     int jour,
     Seance seance,
     GestionAcademique gestion,
   ) async {
-    final planning = Map<int, List<Seance>>.of(_planning!);
+    final scope = _scope;
+    final ancien = _planning;
+    if (scope == null || ancien == null) return;
+    final planning = Map<int, List<Seance>>.of(ancien);
     final liste = [...?planning[jour]];
     final index = liste.indexWhere((s) => identical(s, seance));
     if (index < 0) return;
     liste[index] = seance.copyWith(annulee: !seance.annulee);
     planning[jour] = liste;
-    await gestion.enregistrerPlanning(_scope!, planning);
-    await gestion.journaliser(
-      seance.annulee ? 'Rétablissement séance' : 'Annulation séance',
-      '${seance.matiere} · ${_scope!.groupe}',
+    final contexte = context;
+    await _ecrireEtSignaler(
+      contexte,
+      gestion,
+      scope,
+      ancien,
+      planning,
+      action: seance.annulee ? 'Rétablissement séance' : 'Annulation séance',
+      cible: '${seance.matiere} · ${scope.groupe}',
     );
     _recharger();
   }
@@ -1485,14 +1527,21 @@ class _OngletSeancesState extends State<_OngletSeances> {
       ),
     );
     if (confirmer != true || !mounted) return;
-    final planning = Map<int, List<Seance>>.of(_planning!);
+    final scope = _scope;
+    final ancien = _planning;
+    if (scope == null || ancien == null) return;
+    final planning = Map<int, List<Seance>>.of(ancien);
     final liste = [...?planning[jour]];
     liste.removeWhere((s) => identical(s, seance));
     planning[jour] = liste;
-    await gestion.enregistrerPlanning(_scope!, planning);
-    await gestion.journaliser(
-      'Suppression séance',
-      '${seance.matiere} · ${_scope!.groupe}',
+    await _ecrireEtSignaler(
+      context,
+      gestion,
+      scope,
+      ancien,
+      planning,
+      action: 'Suppression séance',
+      cible: '${seance.matiere} · ${scope.groupe}',
     );
     _recharger();
   }
@@ -1506,8 +1555,11 @@ class _OngletSeancesState extends State<_OngletSeances> {
     required Seance nouvelle,
   }) async {
     final messager = ScaffoldMessenger.of(context);
-    final planning = Map<int, List<Seance>>.of(_planning!);
+    final scope = _scope;
+    final ancien = _planning;
+    if (scope == null || ancien == null) return;
     try {
+      final planning = Map<int, List<Seance>>.of(ancien);
       // Retirer l'ancienne version.
       final ancienneListe = [...?planning[ancienJour]];
       ancienneListe.removeWhere((s) => identical(s, ancienne));
@@ -1524,16 +1576,15 @@ class _OngletSeancesState extends State<_OngletSeances> {
       }
       final nouvelleListe = [...?planning[nouveauJour], nouvelle];
       planning[nouveauJour] = nouvelleListe;
-      await gestion.enregistrerPlanning(_scope!, planning);
-      await gestion.journaliser(
-        'Modification séance',
-        '${nouvelle.matiere} · ${_scope!.groupe}',
+      await _ecrireEtSignaler(
+        context,
+        gestion,
+        scope,
+        ancien,
+        planning,
+        action: 'Modification séance',
+        cible: '${nouvelle.matiere} · ${scope.groupe}',
       );
-      // Si le scope modifié est celui de l'étudiant courant, recharger.
-      final planningEtudiant = context.read<PlanningProvider>();
-      if (planningEtudiant.selection == _scope) {
-        await planningEtudiant.charger(_scope!);
-      }
       await _recharger();
     } on ConflitHoraire catch (erreur) {
       messager.showSnackBar(

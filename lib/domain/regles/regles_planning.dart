@@ -142,11 +142,11 @@ List<String> creneauxAAfficher(PlanningParJour planning) {
 }
 
 /// Copie modifiable dont chaque journée est triée par horaire.
+/// Les journées vides sont conservées : la structure d'origine fait foi.
 PlanningParJour copierPlanning(PlanningParJour planning) => {
   for (final entree in planning.entries)
-    if (entree.value.isNotEmpty)
-      entree.key: List<Seance>.of(entree.value)
-        ..sort((a, b) => a.horaire.compareTo(b.horaire)),
+    entree.key: List<Seance>.of(entree.value)
+      ..sort((a, b) => a.horaire.compareTo(b.horaire)),
 };
 
 /// Modifications détectées entre deux versions du planning (fiche §5) :

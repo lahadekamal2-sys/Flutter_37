@@ -1,6 +1,26 @@
 import 'dart:ui' show TextDirection;
 
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
+
+/// Délégués de localisation partagés (Material + Cupertino + Widgets).
+/// Le pluriel de GlobalMaterialLocalizations déclare aussi Cupertino.
+List<LocalizationsDelegate<dynamic>> deleguesLocalisation() => [
+  ...GlobalMaterialLocalizations.delegates,
+  GlobalWidgetsLocalizations.delegate,
+];
+
+/// Enveloppe l'application avec la langue courante et la direction RTL.
+/// À brancher sur MaterialApp.builder (production et tests).
+Widget envelopperLangue(BuildContext context, Widget? enfant, Langue langue) =>
+    LangueCourante(
+      langue: langue,
+      child: Directionality(
+        textDirection: langue.direction,
+        child: enfant ?? const SizedBox.shrink(),
+      ),
+    );
 
 /// Langues de l'interface — fiche §3 : bascule dynamique
 /// Français / English / العربية avec passage RTL automatique.

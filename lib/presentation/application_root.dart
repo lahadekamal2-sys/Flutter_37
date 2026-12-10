@@ -1,5 +1,3 @@
-import 'package:flutter_localizations/flutter_localizations.dart'
-    show GlobalCupertinoLocalizations, GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -26,19 +24,10 @@ class ApplicationRoot extends StatelessWidget {
       },
       locale: reglages.langue.locale,
       supportedLocales: [for (final langue in Langue.values) langue.locale],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: deleguesLocalisation(),
       // Diffuse la langue + force la direction RTL en arabe (fiche §3).
-      builder: (context, enfant) => LangueCourante(
-        langue: reglages.langue,
-        child: Directionality(
-          textDirection: reglages.langue.direction,
-          child: enfant ?? const SizedBox.shrink(),
-        ),
-      ),
+      builder: (context, enfant) =>
+          envelopperLangue(context, enfant, reglages.langue),
       home: const SplashScreen(),
     ),
   );

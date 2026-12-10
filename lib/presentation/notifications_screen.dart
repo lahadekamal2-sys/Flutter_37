@@ -2,8 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/entities/alerte.dart';
-import '../domain/entities/selection.dart';
-import '../domain/regles/regles_planning.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'langues.dart';

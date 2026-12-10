@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'fso_shell.dart';
-import 'langues.dart';
 import 'providers/reglages_provider.dart';
 import 'selection_screen.dart';
 import 'ump_splash_animation.dart';

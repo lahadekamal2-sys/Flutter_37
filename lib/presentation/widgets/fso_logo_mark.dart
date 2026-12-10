@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_theme.dart';
-
 /// Blason de la faculté en avatar circulaire — fiche §2 (FsoLogoMark) :
 /// fond blanc, bordure fine, aucune répétition décorative.
 class FsoLogoMark extends StatelessWidget {

@@ -9,7 +9,6 @@ import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
-import 'widgets/alerte_salle.dart';
 
 /// Écran Détail d'une séance — fiche §4 écran 4 : bandeaux d'alerte
 /// conditionnels, en-tête séance, carte d'informations avec bâtiment &
