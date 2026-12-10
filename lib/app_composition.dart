@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'domain/repositories.dart';
@@ -15,7 +14,6 @@ class FsoApplication extends StatelessWidget {
     required this.preferences,
     required this.notifications,
     required this.adminAuthorizer,
-    required this.etatReseau,
     this.child,
   });
 
@@ -24,14 +22,12 @@ class FsoApplication extends StatelessWidget {
   final PreferencesRepository preferences;
   final ServiceNotifications notifications;
   final AdminAuthorizer adminAuthorizer;
-  final EtatReseauRepository etatReseau;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider<AdminAuthorizer>.value(value: adminAuthorizer),
-      Provider<EtatReseauRepository>.value(value: etatReseau),
       ChangeNotifierProvider(
         create: (_) =>
             ReglagesProvider(preferences: preferences, catalogue: catalogue)

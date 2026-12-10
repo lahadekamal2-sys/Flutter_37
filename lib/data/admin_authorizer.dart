@@ -1,7 +1,7 @@
 import '../domain/repositories.dart';
 
-/// Autorisation locale réservée à la démonstration et au développement.
-/// La production doit utiliser [ApiPlanningRepository].
+/// Autorisation locale : le code est défini à la compilation via
+/// `--dart-define=ADMIN_CODE=...` et n'est jamais enregistré sur l'appareil.
 class LocalAdminAuthorizer implements AdminAuthorizer {
   const LocalAdminAuthorizer(this._codeAttendu);
 
@@ -9,7 +9,7 @@ class LocalAdminAuthorizer implements AdminAuthorizer {
 
   @override
   String? get motifIndisponibilite => _codeAttendu.isEmpty
-      ? 'La gestion locale est désactivée. Connectez-vous au serveur pour administrer les données.'
+      ? 'La gestion locale est désactivée : aucun code administrateur n’a été configuré.'
       : null;
 
   @override
