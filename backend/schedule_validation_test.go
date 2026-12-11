@@ -60,14 +60,14 @@ func TestSaveScheduleReplacesDataAndUpdatesTimestamp(t *testing.T) {
 	defer database.close()
 	selected := selection{Filiere: "Sciences", Semestre: "S1", Groupe: "G1"}
 
-	timestamp, err := database.saveSchedule(context.Background(), selected, []session{validSession(0, "08:00", "09:00")})
+	timestamp, err := database.saveSchedule(context.Background(), selected, []session{validSession(0, "08:00", "09:00")}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if parsed, err := time.Parse(time.RFC3339Nano, timestamp); err != nil || parsed.IsZero() {
 		t.Fatalf("invalid updated timestamp %q: %v", timestamp, err)
 	}
-	if _, err := database.saveSchedule(context.Background(), selected, []session{}); err != nil {
+	if _, err := database.saveSchedule(context.Background(), selected, []session{}, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := database.getSchedule(context.Background(), selected)

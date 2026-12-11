@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -34,8 +36,27 @@ func loadConfig() (config, error) {
 	if (cfg.adminUsername == "") != (cfg.adminPassword == "") {
 		return config{}, errors.New("ADMIN_USERNAME and ADMIN_PASSWORD must be configured together")
 	}
+	if cfg.adminUsername != "" {
+		if len([]rune(cfg.adminUsername)) > 64 || strings.TrimSpace(cfg.adminUsername) != cfg.adminUsername {
+			return config{}, errors.New("ADMIN_USERNAME must be trimmed and at most 64 characters")
+		}
+		if len(cfg.adminPassword) < 12 || len(cfg.adminPassword) > 72 {
+			return config{}, errors.New("ADMIN_PASSWORD must contain 12 to 72 bytes")
+		}
+	}
+	port, err := strconv.Atoi(cfg.port)
+	if err != nil || port < 1 || port > 65535 {
+		return config{}, errors.New("PORT must be between 1 and 65535")
+	}
 	for _, origin := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
+			parsed, err := url.Parse(origin)
+			if err != nil || parsed.Host == "" ||
+				(parsed.Scheme != "https" && parsed.Scheme != "http") ||
+				parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" ||
+				parsed.User != nil {
+				return config{}, fmt.Errorf("invalid CORS origin %q", origin)
+			}
 			cfg.corsAllowedOrigin = append(cfg.corsAllowedOrigin, origin)
 		}
 	}
@@ -63,6 +84,10 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.close()
+	if err := db.ensureAdminAccount(context.Background(), cfg.adminUsername, cfg.adminPassword); err != nil {
+		logger.Error("initialize admin account", "error", err)
+		os.Exit(1)
+	}
 
 	server := &http.Server{
 		Addr:              ":" + cfg.port,
