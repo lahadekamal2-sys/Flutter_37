@@ -1,9 +1,10 @@
 # Emploi du temps — FSO Oujda
 
-Application mobile Flutter **100 % hors ligne** pour consulter et gérer les
-emplois du temps de la Faculté des Sciences d'Oujda (Université Mohammed
-Ier). Aucun serveur distant, aucune permission réseau : les données sont
-embarquées puis stockées localement sur l'appareil (SQLite).
+Application mobile Flutter pour consulter et gérer les emplois du temps de
+la Faculté des Sciences d'Oujda (Université Mohammed Ier). Elle fonctionne
+sans serveur en mode local et peut se connecter à une API REST configurée.
+Catalogue et plannings sont mis en cache sur l'appareil pour rester lisibles
+hors ligne.
 
 Implémentée conformément à la **Fiche Technique Complète** — voir
 [`docs/fiche_technique.md`](docs/fiche_technique.md) — après un audit
@@ -12,8 +13,8 @@ d'incohérences documenté dans
 
 ## Fonctionnalités
 
-- **Splash FSO** animé 1650 ms (mortier universitaire en `CustomPaint`,
-  cascade F S O, sans sous-titre ni barre décorative, skippable d'un tap).
+- **Splash FSO** avec l'illustration fournie, affichée au lancement natif et
+  Flutter, fondu de 1650 ms et passage immédiat au toucher.
 - **Sélection** filière → semestre → groupe (tiroirs du bas à coches,
   cascade de réinitialisation). La sélection est proposée après le splash
   tant que « Mémoriser mon profil » n'est pas activé; sinon le planning s'ouvre
@@ -45,6 +46,8 @@ d'incohérences documenté dans
 - Thème clair / sombre / automatique (palette exacte de la fiche).
 - Notifications locales (`flutter_local_notifications`, permission Android
   13+ `POST_NOTIFICATIONS`, reprogrammation après redémarrage).
+- API optionnelle configurable avec `SCHEDULE_API_URL`, cache local des
+  lectures, erreurs HTTP explicites et jeton administrateur sécurisé.
 
 ## Architecture en couches
 
@@ -55,7 +58,7 @@ d'incohérences documenté dans
   plannings, séances, synchronisations, catalogue, locaux, journal), repli
   SharedPreferences (bureau/web), verrou administrateur (`admin_code.dart`),
   dépôt d'administration (`admin_repository.dart`), notifications locales,
-  données provisoires IA S5 chargées depuis
+  client API configurable. En mode local, données provisoires IA S5 chargées depuis
   [`assets/data/planning_ia_s5.json`](assets/data/planning_ia_s5.json).
   Les séances estimées restent signalées jusqu'à confirmation par
   l'administration; l'initialisation ne remplace un planning existant que
@@ -79,6 +82,10 @@ flutter analyze   # 0 erreur
 flutter test      # suite complète
 flutter build apk --release
 ```
+
+Pour utiliser un serveur, voir le [guide backend](backend/DEPLOY.md) et lancer
+l'application avec `--dart-define=SCHEDULE_API_URL=https://<serveur>`. Sans
+cette variable, l'application reste en mode local.
 
 La console d'administration s'ouvre par un **appui long sur le blason**
 (écran de sélection ou profil) : le code est configuré localement à la

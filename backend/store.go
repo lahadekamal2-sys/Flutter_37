@@ -324,9 +324,8 @@ func (s *store) ensureAdminAccount(ctx context.Context, username, password strin
 	if username == "" {
 		return nil
 	}
-	if len([]rune(username)) > 64 || strings.TrimSpace(username) != username ||
-		len(password) < 12 || len(password) > 72 {
-		return errors.New("bootstrap admin credentials do not meet the length requirements")
+	if err := validateAdminCredentials(username, password); err != nil {
+		return err
 	}
 	hash, err := hashPassword(password)
 	if err != nil {
@@ -337,6 +336,31 @@ func (s *store) ensureAdminAccount(ctx context.Context, username, password strin
 		VALUES (?, ?, ?)
 	`, username, hash, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 		return fmt.Errorf("create bootstrap admin account: %w", err)
+	}
+	return nil
+}
+
+func (s *store) createAdminAccount(ctx context.Context, username, password string) error {
+	if err := validateAdminCredentials(username, password); err != nil {
+		return err
+	}
+	hash, err := hashPassword(password)
+	if err != nil {
+		return fmt.Errorf("hash admin password: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO admin_accounts (username, password_hash, created_at)
+		VALUES (?, ?, ?)
+	`, username, hash, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("create admin account: %w", err)
+	}
+	return nil
+}
+
+func validateAdminCredentials(username, password string) error {
+	if strings.TrimSpace(username) != username || username == "" ||
+		len([]rune(username)) > 64 || len(password) < 12 || len(password) > 72 {
+		return errors.New("admin credentials must use a trimmed username (1-64 characters) and a 12-72 byte password")
 	}
 	return nil
 }

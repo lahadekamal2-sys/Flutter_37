@@ -72,6 +72,13 @@ func envOrDefault(key, fallback string) string {
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if len(os.Args) > 1 {
+		if err := runAdminCommand(os.Args[1:]); err != nil {
+			logger.Error("admin command failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
 	cfg, err := loadConfig()
 	if err != nil {
 		logger.Error("invalid configuration", "error", err)
@@ -114,4 +121,27 @@ func main() {
 		logger.Error("server stopped", "error", fmt.Errorf("listen: %w", err))
 		os.Exit(1)
 	}
+}
+
+func runAdminCommand(args []string) error {
+	if len(args) != 2 || args[0] != "admin" || args[1] != "create" {
+		return errors.New("usage: edt-server admin create")
+	}
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.adminUsername == "" {
+		return errors.New("ADMIN_USERNAME and ADMIN_PASSWORD are required")
+	}
+	database, err := openStore(cfg.databasePath)
+	if err != nil {
+		return err
+	}
+	defer database.close()
+	if err := database.createAdminAccount(context.Background(), cfg.adminUsername, cfg.adminPassword); err != nil {
+		return err
+	}
+	slog.Info("admin account created", "username", cfg.adminUsername)
+	return nil
 }
