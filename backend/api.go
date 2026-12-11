@@ -2,19 +2,29 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 )
 
 type api struct {
-	store  *store
-	config config
-	logger *slog.Logger
+	store   *store
+	config  config
+	logger  *slog.Logger
+	mu      sync.RWMutex
+	tokens  map[string]adminSession
+	limiter *loginLimiter
 }
 
 func newAPI(database *store, cfg config, logger *slog.Logger) *api {
-	return &api{store: database, config: cfg, logger: logger}
+	return &api{
+		store: database, config: cfg, logger: logger,
+		tokens: make(map[string]adminSession), limiter: newLoginLimiter(),
+	}
 }
 
 func (a *api) handler() http.Handler {
@@ -22,6 +32,10 @@ func (a *api) handler() http.Handler {
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/catalog", a.getCatalog)
 	mux.HandleFunc("GET /api/v1/schedules", a.getSchedule)
+	mux.HandleFunc("PUT /api/v1/schedules", a.putSchedule)
+	mux.HandleFunc("POST /api/v1/admin/login", a.login)
+	mux.HandleFunc("POST /api/v1/admin/logout", a.logout)
+	mux.HandleFunc("POST /api/v1/admin/session", a.legacySession)
 	return a.cors(mux)
 }
 
@@ -56,6 +70,98 @@ func (a *api) getSchedule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
+func (a *api) putSchedule(w http.ResponseWriter, r *http.Request) {
+	username, ok := a.authenticate(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Authentification requise.", nil)
+		return
+	}
+	var request scheduleRequest
+	if err := decodeJSON(w, r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", "Le corps JSON est invalide.", nil)
+		return
+	}
+	selected := selection{Filiere: request.Filiere, Semestre: request.Semestre, Groupe: request.Groupe}
+	sessions, err := request.toSessions()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_schedule", err.Error(), nil)
+		return
+	}
+	conflicts, err := validateSchedule(selected, sessions)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_schedule", err.Error(), nil)
+		return
+	}
+	if len(conflicts) > 0 {
+		writeError(w, http.StatusConflict, "schedule_conflict", "Des séances se chevauchent.", conflicts)
+		return
+	}
+	updatedAt, err := a.store.saveSchedule(r.Context(), selected, sessions, username)
+	if err != nil {
+		a.internalError(w, "save schedule", err)
+		return
+	}
+	result := schedule{selection: selected, Sessions: sessions, UpdatedAt: &updatedAt}
+	writeJSON(w, http.StatusOK, result)
+}
+
+type scheduleRequest struct {
+	Filiere  string           `json:"filiere"`
+	Semestre string           `json:"semestre"`
+	Groupe   string           `json:"groupe"`
+	Sessions []sessionRequest `json:"seances"`
+}
+
+type sessionRequest struct {
+	ID            *int64     `json:"id,omitempty"`
+	Jour          *int       `json:"jour"`
+	Type          *string    `json:"type"`
+	Matiere       *string    `json:"matiere"`
+	Enseignant    *string    `json:"enseignant"`
+	Horaire       *string    `json:"horaire"`
+	Salle         *string    `json:"salle"`
+	AncienneSalle string     `json:"ancienneSalle,omitempty"`
+	Annulee       bool       `json:"annulee,omitempty"`
+	Estimee       bool       `json:"estimee,omitempty"`
+	Date          *time.Time `json:"date,omitempty"`
+}
+
+func (request scheduleRequest) toSessions() ([]session, error) {
+	if request.Sessions == nil {
+		return nil, fieldError("seances", "est requis et doit être une liste")
+	}
+	result := make([]session, len(request.Sessions))
+	for i, item := range request.Sessions {
+		if item.Jour == nil || item.Type == nil || item.Matiere == nil ||
+			item.Enseignant == nil || item.Horaire == nil || item.Salle == nil {
+			return nil, fieldError("seances", "chaque séance doit contenir jour, type, matiere, enseignant, horaire et salle")
+		}
+		result[i] = session{
+			Jour: *item.Jour, Type: *item.Type, Matiere: *item.Matiere,
+			Enseignant: *item.Enseignant, Horaire: *item.Horaire, Salle: *item.Salle,
+			AncienneSalle: item.AncienneSalle, Annulee: item.Annulee, Estimee: item.Estimee, Date: item.Date,
+		}
+	}
+	return result, nil
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("multiple JSON values")
+		}
+		return err
+	}
+	return nil
+}
+
 func (a *api) cors(next http.Handler) http.Handler {
 	allowed := make(map[string]struct{}, len(a.config.corsAllowedOrigin))
 	for _, origin := range a.config.corsAllowedOrigin {
@@ -65,7 +171,7 @@ func (a *api) cors(next http.Handler) http.Handler {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
 			if _, ok := allowed[origin]; !ok {
-				http.Error(w, "origin not allowed", http.StatusForbidden)
+				writeError(w, http.StatusForbidden, "origin_forbidden", "Cette origine n'est pas autorisée.", nil)
 				return
 			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
