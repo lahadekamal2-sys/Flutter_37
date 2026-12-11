@@ -10,9 +10,12 @@ import 'data/admin_repository.dart';
 import 'app_composition.dart';
 import 'data/catalogue_local_repository.dart';
 import 'data/catalogue_stockage.dart';
+import 'data/api_catalogue_repository.dart';
+import 'data/api_planning_repository.dart';
 import 'data/planning_initial_provisoire.dart';
 import 'data/notifications_locales.dart';
 import 'data/planning_persistant_repository.dart';
+import 'data/schedule_api_client.dart';
 import 'data/shared_preferences_repository.dart';
 import 'data/stockage_planning.dart';
 import 'data/stockage_planning_preferences.dart';
@@ -26,19 +29,37 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   final stockage = _creerStockage();
+  const apiUrl = String.fromEnvironment('SCHEDULE_API_URL');
+  final api = apiUrl.isEmpty
+      ? null
+      : ScheduleApiClient(
+          baseUri: Uri.parse(apiUrl),
+          tokenStorage: const SecureAdminTokenStorage(),
+        );
   const preferences = SharedPreferencesRepository();
-  await initialiserPlanningProvisoireSiVide(
-    catalogue: stockage.catalogue,
-    planning: stockage.planning,
-  );
+  if (api == null) {
+    await initialiserPlanningProvisoireSiVide(
+      catalogue: stockage.catalogue,
+      planning: stockage.planning,
+    );
+  }
+  final catalogueLocal = CatalogueLocalRepository(stockage: stockage.catalogue);
 
   runApp(
     FsoApplication(
-      catalogue: CatalogueLocalRepository(stockage: stockage.catalogue),
-      planning: PlanningPersistantRepository(
-        source: StockagePlanningSource(stockage.planning),
-        stockage: stockage.planning,
-      ),
+      catalogue: api == null
+          ? catalogueLocal
+          : ApiCatalogueRepository(
+              api: api,
+              local: catalogueLocal,
+              stockage: stockage.catalogue,
+            ),
+      planning: api == null
+          ? PlanningPersistantRepository(
+              source: StockagePlanningSource(stockage.planning),
+              stockage: stockage.planning,
+            )
+          : ApiPlanningRepository(api: api, stockage: stockage.planning),
       preferences: preferences,
       notifications: NotificationsLocales(),
       adminSecurise: AdminCodeSecurise(),
@@ -48,6 +69,7 @@ Future<void> main() async {
         administration: stockage.administration,
         listerPlannings: stockage.global.listerPlannings,
       ),
+      scheduleApiClient: api,
     ),
   );
 }

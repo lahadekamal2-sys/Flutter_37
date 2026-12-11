@@ -50,6 +50,8 @@ dependencies:
   # téléchargé au lancement, l'application reste 100 % locale.
   bawarii_ui: ^0.1.0
   nadeem_font: ^0.0.1
+  http: ^1.7.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

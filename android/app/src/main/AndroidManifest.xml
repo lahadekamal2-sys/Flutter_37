@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Application 100 % locale : aucune permission réseau requise. -->
+    <!-- Nécessaire uniquement si SCHEDULE_API_URL configure une API distante. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Rappels à l'heure exacte : usage prévu pour une application d'agenda. -->
