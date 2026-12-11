@@ -64,7 +64,9 @@ class Seance {
     horaire: map['horaire'] as String,
     salle: map['salle'] as String,
     ancienneSalle: map['ancienneSalle'] as String?,
-    annulee: (map['annulee'] as num?)?.toInt() == 1,
+    annulee: map['annulee'] is bool
+        ? map['annulee'] as bool
+        : (map['annulee'] as num?)?.toInt() == 1,
     estimee: map['estimee'] is bool
         ? map['estimee'] as bool
         : (map['estimee'] as num?)?.toInt() == 1,

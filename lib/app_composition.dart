@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/admin_code.dart';
+import 'data/schedule_api_client.dart';
 import '../domain/repositories.dart';
 import 'presentation/application_root.dart';
 import 'presentation/providers/planning_provider.dart';
@@ -18,6 +19,7 @@ class FsoApplication extends StatelessWidget {
     required this.notifications,
     required this.adminSecurise,
     required this.gestionAcademique,
+    this.scheduleApiClient,
     this.child,
   });
 
@@ -27,6 +29,7 @@ class FsoApplication extends StatelessWidget {
   final ServiceNotifications notifications;
   final AdminCodeSecurise adminSecurise;
   final GestionAcademique gestionAcademique;
+  final ScheduleApiClient? scheduleApiClient;
   final Widget? child;
 
   @override
@@ -34,6 +37,7 @@ class FsoApplication extends StatelessWidget {
     providers: [
       Provider<AdminCodeSecurise>.value(value: adminSecurise),
       Provider<GestionAcademique>.value(value: gestionAcademique),
+      Provider<ScheduleApiClient?>.value(value: scheduleApiClient),
       ChangeNotifierProvider(
         create: (_) =>
             ReglagesProvider(preferences: preferences, catalogue: catalogue)
