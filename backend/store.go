@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -83,6 +84,13 @@ func migrate(db *sql.DB) error {
 		return fmt.Errorf("begin database migration: %w", err)
 	}
 	defer tx.Rollback()
+	var currentVersion int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&currentVersion); err != nil {
+		return fmt.Errorf("read database migration version: %w", err)
+	}
+	if currentVersion > 1 {
+		return fmt.Errorf("database schema version %d is newer than supported version 1", currentVersion)
+	}
 
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS catalogue (
@@ -142,8 +150,10 @@ func migrate(db *sql.DB) error {
 	`); err != nil {
 		return fmt.Errorf("migrate existing schedule catalogue: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
-		return fmt.Errorf("record database migration version: %w", err)
+	if currentVersion < 1 {
+		if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
+			return fmt.Errorf("record database migration version: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database migration: %w", err)
@@ -252,7 +262,7 @@ func (s *store) getSchedule(ctx context.Context, selected selection) (schedule, 
 	return result, nil
 }
 
-func (s *store) saveSchedule(ctx context.Context, selected selection, sessions []session) (string, error) {
+func (s *store) saveSchedule(ctx context.Context, selected selection, sessions []session, actor string) (string, error) {
 	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -296,8 +306,57 @@ func (s *store) saveSchedule(ctx context.Context, selected selection, sessions [
 			return "", fmt.Errorf("save schedule session: %w", err)
 		}
 	}
+	if actor != "" {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO admin_audit (username, action, occurred_at)
+			VALUES (?, 'schedule.updated', ?)
+		`, actor, updatedAt); err != nil {
+			return "", fmt.Errorf("audit schedule update: %w", err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return "", fmt.Errorf("commit schedule update: %w", err)
 	}
 	return updatedAt, nil
+}
+
+func (s *store) ensureAdminAccount(ctx context.Context, username, password string) error {
+	if username == "" {
+		return nil
+	}
+	if len([]rune(username)) > 64 || strings.TrimSpace(username) != username ||
+		len(password) < 12 || len(password) > 72 {
+		return errors.New("bootstrap admin credentials do not meet the length requirements")
+	}
+	hash, err := hashPassword(password)
+	if err != nil {
+		return fmt.Errorf("hash bootstrap admin password: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT OR IGNORE INTO admin_accounts (username, password_hash, created_at)
+		VALUES (?, ?, ?)
+	`, username, hash, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("create bootstrap admin account: %w", err)
+	}
+	return nil
+}
+
+func (s *store) adminPasswordHash(ctx context.Context, username string) (string, error) {
+	var hash string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT password_hash FROM admin_accounts WHERE username = ?
+	`, username).Scan(&hash)
+	if err != nil {
+		return "", err
+	}
+	return hash, nil
+}
+
+func (s *store) recordAudit(ctx context.Context, username, action string) error {
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO admin_audit (username, action, occurred_at) VALUES (?, ?, ?)
+	`, username, action, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("write admin audit entry: %w", err)
+	}
+	return nil
 }
