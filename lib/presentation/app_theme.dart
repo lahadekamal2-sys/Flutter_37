@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../domain/entities/type_seance.dart';
 
 /// Palette exacte de la fiche technique — mode clair et mode sombre.
 class FsoPalette {
@@ -45,11 +46,11 @@ class FsoPalette {
 
   /// Accent du type de séance : CM bleu, TD sarcelle, TP violet.
   static Color couleurType(String type, {bool sombre = false}) =>
-      switch (type) {
-        'CM' || 'Cours' => sombre ? coursAccentDark : coursAccent,
-        'TD' => sombre ? tdAccentDark : tdAccent,
-        'TP' => sombre ? tpAccentDark : tpAccent,
-        _ => sombre ? primaryDark : primary,
+      switch (TypeSeance.depuis(type)) {
+        TypeSeance.cours => sombre ? coursAccentDark : coursAccent,
+        TypeSeance.td => sombre ? tdAccentDark : tdAccent,
+        TypeSeance.tp => sombre ? tpAccentDark : tpAccent,
+        null => sombre ? primaryDark : primary,
       };
 
   /// Ombre douce, affichée uniquement en mode clair (fiche §1).

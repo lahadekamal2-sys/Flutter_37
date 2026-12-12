@@ -1,3 +1,5 @@
+import 'type_seance.dart';
+
 /// Une séance de l'emploi du temps (cours, TD ou TP).
 class Seance {
   const Seance({
@@ -35,6 +37,9 @@ class Seance {
   final bool estimee;
   final int? jour;
   final DateTime? date;
+
+  /// Le type de séance, ou `null` si le texte stocké n'est pas reconnu.
+  TypeSeance? get typeSeance => TypeSeance.depuis(type);
 
   Map<String, Object?> toMap() => {
     'id': id,
