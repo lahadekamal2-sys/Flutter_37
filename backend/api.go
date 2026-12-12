@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,12 +19,19 @@ type api struct {
 	mu      sync.RWMutex
 	tokens  map[string]adminSession
 	limiter *loginLimiter
+	// requests limite le nombre de requêtes par adresse IP et par minute.
+	requests *windowLimiter
 }
 
 func newAPI(database *store, cfg config, logger *slog.Logger) *api {
+	perMinute := cfg.requestsPerMinute
+	if perMinute <= 0 {
+		perMinute = 300
+	}
 	return &api{
 		store: database, config: cfg, logger: logger,
 		tokens: make(map[string]adminSession), limiter: newLoginLimiter(),
+		requests: newWindowLimiter(perMinute, time.Minute),
 	}
 }
 
@@ -32,11 +40,12 @@ func (a *api) handler() http.Handler {
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/catalog", a.getCatalog)
 	mux.HandleFunc("GET /api/v1/schedules", a.getSchedule)
+	mux.HandleFunc("GET /api/v1/sync", a.getSync)
 	mux.HandleFunc("PUT /api/v1/schedules", a.putSchedule)
 	mux.HandleFunc("POST /api/v1/admin/login", a.login)
 	mux.HandleFunc("POST /api/v1/admin/logout", a.logout)
 	mux.HandleFunc("POST /api/v1/admin/session", a.legacySession)
-	return a.cors(mux)
+	return a.cors(a.rateLimit(mux))
 }
 
 func (a *api) health(w http.ResponseWriter, _ *http.Request) {
@@ -96,7 +105,12 @@ func (a *api) putSchedule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "schedule_conflict", "Des séances se chevauchent.", conflicts)
 		return
 	}
-	updatedAt, err := a.store.saveSchedule(r.Context(), selected, sessions, username)
+	updatedAt, err := a.store.saveScheduleIfCurrent(r.Context(), selected, sessions, username, request.BaseUpdatedAt)
+	if errors.Is(err, errStaleSchedule) {
+		writeError(w, http.StatusConflict, "stale_schedule",
+			"Le planning a été modifié depuis votre dernière lecture. Rechargez-le avant d'enregistrer.", nil)
+		return
+	}
 	if err != nil {
 		a.internalError(w, "save schedule", err)
 		return
@@ -110,6 +124,9 @@ type scheduleRequest struct {
 	Semestre string           `json:"semestre"`
 	Groupe   string           `json:"groupe"`
 	Sessions []sessionRequest `json:"seances"`
+	// BaseUpdatedAt est la version lue par le client (champ updatedAt). Si elle
+	// est fournie et n'est plus la version courante, la requête échoue en 409.
+	BaseUpdatedAt *string `json:"baseUpdatedAt"`
 }
 
 type sessionRequest struct {
@@ -124,6 +141,7 @@ type sessionRequest struct {
 	Annulee       bool       `json:"annulee,omitempty"`
 	Estimee       bool       `json:"estimee,omitempty"`
 	Date          *time.Time `json:"date,omitempty"`
+	Status        *string    `json:"status,omitempty"`
 }
 
 func (request scheduleRequest) toSessions() ([]session, error) {
@@ -141,8 +159,38 @@ func (request scheduleRequest) toSessions() ([]session, error) {
 			Enseignant: *item.Enseignant, Horaire: *item.Horaire, Salle: *item.Salle,
 			AncienneSalle: item.AncienneSalle, Annulee: item.Annulee, Estimee: item.Estimee, Date: item.Date,
 		}
+		if err := applyStatus(&result[i], item.Status, i); err != nil {
+			return nil, err
+		}
 	}
 	return result, nil
+}
+
+// applyStatus vérifie que le statut demandé est cohérent avec la séance, puis
+// renseigne le statut dérivé.
+func applyStatus(item *session, requested *string, index int) error {
+	field := fmt.Sprintf("seances[%d].status", index)
+	if requested != nil {
+		switch *requested {
+		case statusCancelled:
+			item.Annulee = true
+		case statusRoomChanged:
+			if item.AncienneSalle == "" {
+				return fieldError(field, "room_changed exige ancienneSalle")
+			}
+			if item.Annulee {
+				return fieldError(field, "room_changed est incompatible avec annulee")
+			}
+		case statusScheduled:
+			if item.Annulee || item.AncienneSalle != "" {
+				return fieldError(field, "scheduled est incompatible avec annulee et ancienneSalle")
+			}
+		default:
+			return fieldError(field, "doit valoir scheduled, room_changed ou cancelled")
+		}
+	}
+	item.Status = sessionStatus(*item)
+	return nil
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
