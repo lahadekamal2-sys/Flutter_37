@@ -290,7 +290,7 @@ String normaliser({required String texte}) => texte
 
 /// Collision détectée par l'administration en temps réel (fiche §4 écran 8) :
 /// même groupe, même salle non générique ou même enseignant nommé sur des
-/// créneaux qui se chevauchent.
+/// créneaux qui se chevauchent. Les séances annulées sont ignorées.
 class Collision {
   const Collision({
     required this.cleA,
@@ -330,6 +330,9 @@ List<Collision> detecterCollisions(
     if (cleA != cleB && _seanceIdentiqueDansGroupes(seanceA, seanceB)) {
       return;
     }
+
+    // Une séance annulée libère le groupe, la salle et l'enseignant.
+    if (seanceA.annulee || seanceB.annulee) return;
 
     if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) return;
 

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
+import '../domain/entities/type_seance.dart';
 import '../domain/regles/regles_planning.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
@@ -52,9 +53,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
   }
 
   bool _correspondAuFiltre(Seance seance) => switch (_filtreSelectionne) {
-    'Cours' => seance.type == 'CM' || seance.type == 'Cours',
-    'TD' => seance.type == 'TD',
-    'TP' => seance.type == 'TP',
+    'Cours' => seance.typeSeance == TypeSeance.cours,
+    'TD' => seance.typeSeance == TypeSeance.td,
+    'TP' => seance.typeSeance == TypeSeance.tp,
     _ => true,
   };
 
@@ -584,11 +585,11 @@ class _TagType extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final couleur = FsoPalette.couleurType(seance.type, sombre: sombre);
-    final libelle = switch (seance.type) {
-      'CM' => t(context, 'Cours'),
-      'TD' => 'TD',
-      'TP' => 'TP',
-      _ => seance.type,
+    final libelle = switch (seance.typeSeance) {
+      TypeSeance.cours => t(context, 'Cours'),
+      TypeSeance.td => 'TD',
+      TypeSeance.tp => 'TP',
+      null => seance.type,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
