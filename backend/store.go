@@ -35,6 +35,26 @@ type session struct {
 	Annulee       bool       `json:"annulee,omitempty"`
 	Estimee       bool       `json:"estimee,omitempty"`
 	Date          *time.Time `json:"date,omitempty"`
+	// Status est dérivé : cancelled, room_changed ou scheduled.
+	Status string `json:"status"`
+}
+
+// Valeurs possibles de session.Status.
+const (
+	statusScheduled   = "scheduled"
+	statusRoomChanged = "room_changed"
+	statusCancelled   = "cancelled"
+)
+
+func sessionStatus(item session) string {
+	switch {
+	case item.Annulee:
+		return statusCancelled
+	case item.AncienneSalle != "":
+		return statusRoomChanged
+	default:
+		return statusScheduled
+	}
 }
 
 type schedule struct {
@@ -247,6 +267,7 @@ func (s *store) getSchedule(ctx context.Context, selected selection) (schedule, 
 		item.AncienneSalle = ancienneSalle
 		item.Annulee = annulee == 1
 		item.Estimee = estimee == 1
+		item.Status = sessionStatus(item)
 		if date.Valid {
 			parsed, err := time.Parse(time.RFC3339Nano, date.String)
 			if err != nil {
@@ -262,33 +283,64 @@ func (s *store) getSchedule(ctx context.Context, selected selection) (schedule, 
 	return result, nil
 }
 
+// errStaleSchedule indique que le planning a changé depuis la lecture du client.
+var errStaleSchedule = errors.New("schedule was modified since it was read")
+
 func (s *store) saveSchedule(ctx context.Context, selected selection, sessions []session, actor string) (string, error) {
+	return s.saveScheduleIfCurrent(ctx, selected, sessions, actor, nil)
+}
+
+// saveScheduleIfCurrent enregistre le planning. Si expected n'est pas nil, la
+// version courante (updated_at) doit lui être égale, sinon errStaleSchedule.
+func (s *store) saveScheduleIfCurrent(ctx context.Context, selected selection, sessions []session, actor string, expected *string) (string, error) {
 	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("begin schedule update: %w", err)
 	}
 	defer tx.Rollback()
+	if err := saveScheduleTx(ctx, tx, selected, sessions, actor, expected, updatedAt); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("commit schedule update: %w", err)
+	}
+	return updatedAt, nil
+}
 
+func saveScheduleTx(ctx context.Context, tx *sql.Tx, selected selection, sessions []session, actor string, expected *string, updatedAt string) error {
+	if expected != nil {
+		var current string
+		err := tx.QueryRowContext(ctx, `
+			SELECT updated_at FROM schedules
+			WHERE filiere = ? AND semestre = ? AND groupe = ?
+		`, selected.Filiere, selected.Semestre, selected.Groupe).Scan(&current)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("read schedule version: %w", err)
+		}
+		if current != *expected {
+			return errStaleSchedule
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO schedules (filiere, semestre, groupe, updated_at)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT (filiere, semestre, groupe)
 		DO UPDATE SET updated_at = excluded.updated_at
 	`, selected.Filiere, selected.Semestre, selected.Groupe, updatedAt); err != nil {
-		return "", fmt.Errorf("save schedule metadata: %w", err)
+		return fmt.Errorf("save schedule metadata: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO catalogue (filiere, semestre, groupe)
 		VALUES (?, ?, ?)
 	`, selected.Filiere, selected.Semestre, selected.Groupe); err != nil {
-		return "", fmt.Errorf("save catalogue entry: %w", err)
+		return fmt.Errorf("save catalogue entry: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM schedule_sessions
 		WHERE filiere = ? AND semestre = ? AND groupe = ?
 	`, selected.Filiere, selected.Semestre, selected.Groupe); err != nil {
-		return "", fmt.Errorf("replace schedule sessions: %w", err)
+		return fmt.Errorf("replace schedule sessions: %w", err)
 	}
 	for _, item := range sessions {
 		var date any
@@ -303,7 +355,7 @@ func (s *store) saveSchedule(ctx context.Context, selected selection, sessions [
 		`, selected.Filiere, selected.Semestre, selected.Groupe, item.Jour,
 			item.Type, item.Matiere, item.Enseignant, item.Horaire, item.Salle,
 			item.AncienneSalle, item.Annulee, item.Estimee, date); err != nil {
-			return "", fmt.Errorf("save schedule session: %w", err)
+			return fmt.Errorf("save schedule session: %w", err)
 		}
 	}
 	if actor != "" {
@@ -311,13 +363,59 @@ func (s *store) saveSchedule(ctx context.Context, selected selection, sessions [
 			INSERT INTO admin_audit (username, action, occurred_at)
 			VALUES (?, 'schedule.updated', ?)
 		`, actor, updatedAt); err != nil {
-			return "", fmt.Errorf("audit schedule update: %w", err)
+			return fmt.Errorf("audit schedule update: %w", err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return "", fmt.Errorf("commit schedule update: %w", err)
+	return nil
+}
+
+// schedulesUpdatedSince retourne les plannings modifiés strictement après since.
+func (s *store) schedulesUpdatedSince(ctx context.Context, since time.Time) ([]schedule, error) {
+	changed, err := s.changedSelections(ctx, since)
+	if err != nil {
+		return nil, err
 	}
-	return updatedAt, nil
+	result := make([]schedule, 0, len(changed))
+	for _, item := range changed {
+		current, err := s.getSchedule(ctx, item)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, current)
+	}
+	return result, nil
+}
+
+func (s *store) changedSelections(ctx context.Context, since time.Time) ([]selection, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT filiere, semestre, groupe, updated_at
+		FROM schedules
+		WHERE updated_at != ''
+		ORDER BY filiere, semestre, groupe
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("read schedule versions: %w", err)
+	}
+	defer rows.Close()
+	changed := make([]selection, 0)
+	for rows.Next() {
+		var item selection
+		var updatedAt string
+		if err := rows.Scan(&item.Filiere, &item.Semestre, &item.Groupe, &updatedAt); err != nil {
+			return nil, fmt.Errorf("read schedule version: %w", err)
+		}
+		parsed, err := time.Parse(time.RFC3339Nano, updatedAt)
+		if err != nil {
+			return nil, fmt.Errorf("parse schedule version: %w", err)
+		}
+		if parsed.After(since) {
+			changed = append(changed, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read schedule versions: %w", err)
+	}
+	return changed, nil
 }
 
 func (s *store) ensureAdminAccount(ctx context.Context, username, password string) error {

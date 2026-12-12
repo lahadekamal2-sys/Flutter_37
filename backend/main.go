@@ -23,6 +23,10 @@ type config struct {
 	adminUsername     string
 	adminPassword     string
 	corsAllowedOrigin []string
+	// seedFile : jeu de départ importé si la base est vide (SEED_FILE).
+	seedFile string
+	// requestsPerMinute : limite par IP (RATE_LIMIT_PER_MINUTE).
+	requestsPerMinute int
 }
 
 func loadConfig() (config, error) {
@@ -32,6 +36,7 @@ func loadConfig() (config, error) {
 		legacyAdminCode: os.Getenv("ADMIN_CODE"),
 		adminUsername:   os.Getenv("ADMIN_USERNAME"),
 		adminPassword:   os.Getenv("ADMIN_PASSWORD"),
+		seedFile:        strings.TrimSpace(os.Getenv("SEED_FILE")),
 	}
 	if (cfg.adminUsername == "") != (cfg.adminPassword == "") {
 		return config{}, errors.New("ADMIN_USERNAME and ADMIN_PASSWORD must be configured together")
@@ -48,6 +53,11 @@ func loadConfig() (config, error) {
 	if err != nil || port < 1 || port > 65535 {
 		return config{}, errors.New("PORT must be between 1 and 65535")
 	}
+	limit, err := strconv.Atoi(envOrDefault("RATE_LIMIT_PER_MINUTE", "120"))
+	if err != nil || limit < 1 || limit > 100000 {
+		return config{}, errors.New("RATE_LIMIT_PER_MINUTE must be between 1 and 100000")
+	}
+	cfg.requestsPerMinute = limit
 	for _, origin := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
 			parsed, err := url.Parse(origin)
@@ -87,6 +97,15 @@ func main() {
 	if err := db.ensureAdminAccount(context.Background(), cfg.adminUsername, cfg.adminPassword); err != nil {
 		logger.Error("initialize admin account", "error", err)
 		os.Exit(1)
+	}
+
+	if cfg.seedFile != "" {
+		imported, err := db.importSeed(context.Background(), cfg.seedFile)
+		if err != nil {
+			logger.Error("import seed data", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("seed data", "file", cfg.seedFile, "imported", imported)
 	}
 
 	server := &http.Server{
