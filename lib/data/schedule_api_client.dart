@@ -160,15 +160,26 @@ class ScheduleApiClient {
     Selection selection,
     PlanningParJour planning,
   ) async {
+    // Le serveur refuse tout champ inconnu : on n'envoie que le contrat de
+    // l'API (la filière, le semestre et le groupe sont au niveau supérieur).
     final sessions = [
       for (final day in planning.entries)
         for (final session in day.value)
           {
-            ...session.toMap(),
+            if (session.id != null) 'id': session.id,
             'jour': day.key,
+            'type': session.type,
+            'matiere': session.matiere,
+            'enseignant': session.enseignant,
+            'horaire': session.horaire,
+            'salle': session.salle,
+            if (session.ancienneSalle != null &&
+                session.ancienneSalle!.isNotEmpty)
+              'ancienneSalle': session.ancienneSalle,
             'annulee': session.annulee,
             'estimee': session.estimee,
-            'date': session.date?.toUtc().toIso8601String(),
+            if (session.date != null)
+              'date': session.date!.toUtc().toIso8601String(),
           },
     ];
     final response = await _request(

@@ -282,4 +282,55 @@ void main() {
       ),
     );
   });
+  test('l’envoi d’un planning respecte le contrat strict du serveur', () async {
+    late Map<String, dynamic> corps;
+    final client = ScheduleApiClient(
+      baseUri: Uri.parse('https://edt.example.test'),
+      tokenStorage: _TokenStorage()..token = 'session-token',
+      client: MockClient((request) async {
+        corps = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{"updatedAt":"2026-12-12T10:00:00Z"}', 200);
+      }),
+    );
+
+    await client.enregistrerPlanning(selection, {
+      1: [
+        Seance(
+          filiere: selection.filiere,
+          semestre: selection.semestre,
+          groupe: selection.groupe,
+          type: 'TD',
+          matiere: 'Algèbre',
+          enseignant: 'Professeur',
+          horaire: '08:15 - 09:45',
+          salle: 'Bloc C · Salle C3',
+          ancienneSalle: 'Bloc C · Salle C2',
+          annulee: true,
+        ),
+      ],
+    });
+
+    // Champs acceptés par le serveur Go (DisallowUnknownFields).
+    const champsAcceptes = {
+      'id',
+      'jour',
+      'type',
+      'matiere',
+      'enseignant',
+      'horaire',
+      'salle',
+      'ancienneSalle',
+      'annulee',
+      'estimee',
+      'date',
+      'status',
+    };
+    final seance = (corps['seances'] as List).single as Map<String, dynamic>;
+    expect(champsAcceptes.containsAll(seance.keys), isTrue, reason: '${seance.keys}');
+    expect(seance['jour'], 1);
+    expect(seance['ancienneSalle'], 'Bloc C · Salle C2');
+    expect(seance['annulee'], isTrue);
+    expect(seance.containsKey('filiere'), isFalse);
+    expect(corps['filiere'], selection.filiere);
+  });
 }

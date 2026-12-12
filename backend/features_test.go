@@ -206,3 +206,18 @@ func TestImportSeedRejectsMissingOrEmptyFiles(t *testing.T) {
 		t.Fatal("a missing seed file must be an error")
 	}
 }
+
+// Le client Flutter envoie exactement ces champs : le serveur doit les accepter.
+func TestPayloadSentByTheAppIsAccepted(t *testing.T) {
+	server, closeStore := testAPI(t, config{})
+	defer closeStore()
+	token := loginToken(t, server.handler())
+	body := `{"filiere":"Sciences","semestre":"S1","groupe":"G1","seances":[` +
+		`{"id":7,"jour":1,"type":"TD","matiere":"Algèbre","enseignant":"Pr. A","horaire":"08:15 - 09:45",` +
+		`"salle":"Bloc C · Salle C3","ancienneSalle":"Bloc C · Salle C2","annulee":false,"estimee":false,` +
+		`"date":"2026-12-14T08:15:00.000Z"}]}`
+	saved := putSchedule(t, server, token, body)
+	if len(saved.Sessions) != 1 || saved.Sessions[0].Status != statusRoomChanged {
+		t.Fatalf("unexpected response: %+v", saved)
+	}
+}
