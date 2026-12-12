@@ -34,7 +34,7 @@ L'application ne nécessite aucune permission réseau ni serveur distant : toute
 Le code suit une séparation en trois couches sous `lib/` :
 
 * **`lib/domain/` :** entités métier (`Seance`, `Selection`, `Alerte`, `LocalSalle`), contrats des dépôts (`repositories.dart`) et logique pure (calcul des statuts en direct, détection de collisions, export `.ics`, identifiants de rappels FNV-1a).
-* **`lib/data/` :** persistance locale via **SQLite v6** (`StockagePlanningSqflite`) avec repli sur `SharedPreferences` (desktop/web), gestion de la sécurité administrateur (`admin_code.dart`, `admin_repository.dart`), notifications locales et chargement des données initiales ([`assets/data/planning_ia_s5.json`](assets/data/planning_ia_s5.json)). Les données provisoires restent signalées jusqu'à validation par l'administration.
+* **`lib/data/` :** persistance locale via **SQLite v6** (`StockagePlanningSqflite`) avec repli sur `SharedPreferences` (desktop/web), gestion de la sécurité administrateur (`admin_code.dart`, `admin_repository.dart`), notifications locales et chargement du jeu de départ ([`assets/data/seed.json`](assets/data/seed.json), généré par `tool/generer_seed.py`). Les données sont des données de démonstration, à remplacer par les emplois du temps officiels.
 * **`lib/presentation/` :** 8 écrans, coquille responsive (`FsoShell`), thème (`app_theme.dart`), traductions (`langues.dart`) et gestion d'état via `provider`.
 
 ### Polices embarquées
