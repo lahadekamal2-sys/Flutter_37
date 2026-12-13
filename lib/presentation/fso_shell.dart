@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'accueil_screen.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'notifications_screen.dart';
@@ -144,8 +145,16 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               duration: AppMotion.page,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.015),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
               child: KeyedSubtree(
                 key: ValueKey('onglet-$_onglet'),
                 child: contenu,
@@ -196,19 +205,22 @@ class _OngletBasse extends StatelessWidget {
     } else {
       iconeCourante = Icon(icone, color: actif ? primaire : attenuer, size: 23);
     }
-    if (badge > 0) {
-      iconeCourante = Badge(
-        isLabelVisible: true,
-        label: Text('$badge'),
-        backgroundColor: FsoPalette.redAccent,
-        textStyle: const TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
-        child: iconeCourante,
-      );
-    }
+    iconeCourante = RebondBadge(
+      valeur: badge,
+      child: badge > 0
+          ? Badge(
+              isLabelVisible: true,
+              label: Text('$badge'),
+              backgroundColor: FsoPalette.redAccent,
+              textStyle: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+              child: iconeCourante,
+            )
+          : iconeCourante,
+    );
 
     return Expanded(
       child: InkWell(
@@ -494,14 +506,17 @@ class _BoutonLateral extends StatelessWidget {
                 ),
                 if (badge > 0) ...[
                   const SizedBox(width: 6),
-                  Badge(
-                    isLabelVisible: true,
-                    label: Text('$badge'),
-                    backgroundColor: FsoPalette.redAccent,
-                    textStyle: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                  RebondBadge(
+                    valeur: badge,
+                    child: Badge(
+                      isLabelVisible: true,
+                      label: Text('$badge'),
+                      backgroundColor: FsoPalette.redAccent,
+                      textStyle: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],

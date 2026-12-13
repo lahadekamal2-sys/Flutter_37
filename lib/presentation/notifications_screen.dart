@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/entities/alerte.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'langues.dart';
@@ -175,7 +176,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           child: Column(
             children: [
               for (var index = 0; index < alertes.length; index++) ...[
-                _ligne(context, alertes[index]),
+                ApparitionCascade(
+                  key: ValueKey(
+                    'alerte-${alertes[index].date.millisecondsSinceEpoch}',
+                  ),
+                  index: index,
+                  child: _ligne(context, alertes[index]),
+                ),
                 if (index < alertes.length - 1)
                   Divider(
                     height: 1,

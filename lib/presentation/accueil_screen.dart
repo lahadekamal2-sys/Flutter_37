@@ -7,6 +7,7 @@ import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/entities/type_seance.dart';
 import '../domain/regles/regles_planning.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'langues.dart';
@@ -308,12 +309,18 @@ class _AccueilScreenState extends State<AccueilScreen> {
             child: Column(
               children: [
                 for (var index = 0; index < seancesDuJour.length; index++) ...[
-                  TuileSeance(
+                  ApparitionCascade(
+                    key: ValueKey(
+                      'cascade-${seancesDuJour[index].id ?? seancesDuJour[index].matiere}-${seancesDuJour[index].horaire}',
+                    ),
+                    index: index,
+                    child: TuileSeance(
                     seance: seancesDuJour[index],
                     maintenant: _maintenant,
                     duree: _duree,
                     heure: _heure,
                     onOuvrir: () => _ouvrirDetail(seancesDuJour[index]),
+                  ),
                   ),
                   if (index < seancesDuJour.length - 1)
                     Divider(
@@ -417,7 +424,14 @@ class TuileSeance extends StatelessWidget {
         ? null
         : horaire.fin - minutesActuelles;
 
-    return InkWell(
+    return EffetAppui(
+      child: FlashChangement(
+        valeur: '${seance.salle}|${seance.annulee}',
+        child: AnimatedOpacity(
+          opacity: seance.annulee ? 0.6 : 1,
+          duration: FsoMouvement.courte,
+          curve: FsoMouvement.courbe,
+          child: InkWell(
       onTap: onOuvrir,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -449,7 +463,10 @@ class TuileSeance extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _TagType(seance: seance, sombre: sombre),
+                      HeroSeance(
+                        seanceId: seance.id,
+                        child: _TagType(seance: seance, sombre: sombre),
+                      ),
                       const Spacer(),
                       if (statut == StatutSeance.enCours &&
                           minutesRestantes != null)
@@ -522,6 +539,9 @@ class TuileSeance extends StatelessWidget {
             ),
             _BoutonRappelRapide(seance: seance),
           ],
+        ),
+      ),
+    ),
         ),
       ),
     );
@@ -695,7 +715,8 @@ class CarteProchaineSeance extends StatelessWidget {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final modifiee = salleModifiee(seance);
 
-    return Material(
+    return EffetAppui(
+      child: Material(
       color: couleurs.surface,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
@@ -830,6 +851,7 @@ class CarteProchaineSeance extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

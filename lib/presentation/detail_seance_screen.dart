@@ -5,6 +5,7 @@ import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_rappels.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
@@ -104,7 +105,9 @@ class DetailSeanceScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
+                    HeroSeance(
+                      seanceId: seance.id,
+                      child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 3,
@@ -121,6 +124,7 @@ class DetailSeanceScreen extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
+                    ),
                     ),
                     const SizedBox(width: 10),
                     Text(

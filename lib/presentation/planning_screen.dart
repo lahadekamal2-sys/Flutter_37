@@ -15,6 +15,7 @@ import '../domain/regles/regles_export.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_recherche.dart';
 import 'accueil_screen.dart' show TuileSeance;
+import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'grille_hebdo_widget.dart';
@@ -132,7 +133,7 @@ class _PlanningScreenState extends State<PlanningScreen>
     Widget contenu;
     if (planning.selection != _selection ||
         (planning.chargement && planning.totalSeances == 0)) {
-      contenu = const Center(child: CircularProgressIndicator());
+      contenu = const SqueletteChargement();
     } else if (planning.erreur != null && planning.totalSeances == 0) {
       contenu = _etatErreur(planning.erreur);
     } else if (_rechercheOuverte && _requete.trim().isNotEmpty) {
@@ -310,7 +311,9 @@ class _PlanningScreenState extends State<PlanningScreen>
                       borderRadius: BorderRadius.circular(10),
                       onTap: () =>
                           setState(() => _jourConcentre = _dateJour(jour)),
-                      child: Container(
+                      child: AnimatedContainer(
+                        duration: FsoMouvement.courte,
+                        curve: FsoMouvement.courbe,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: jour == jourChoisi
@@ -373,12 +376,18 @@ class _PlanningScreenState extends State<PlanningScreen>
             child: Column(
               children: [
                 for (var index = 0; index < seances.length; index++) ...[
-                  TuileSeance(
-                    seance: seances[index],
-                    maintenant: DateTime.now(),
-                    duree: (minutes) => _duree(minutes),
-                    heure: (minutes) => _heure(minutes),
-                    onOuvrir: () => _afficherDetail(seances[index]),
+                  ApparitionCascade(
+                    key: ValueKey(
+                      'jour-$jourChoisi-${seances[index].id ?? seances[index].matiere}-${seances[index].horaire}',
+                    ),
+                    index: index,
+                    child: TuileSeance(
+                      seance: seances[index],
+                      maintenant: DateTime.now(),
+                      duree: (minutes) => _duree(minutes),
+                      heure: (minutes) => _heure(minutes),
+                      onOuvrir: () => _afficherDetail(seances[index]),
+                    ),
                   ),
                   if (index < seances.length - 1)
                     Divider(
@@ -590,12 +599,18 @@ class _PlanningScreenState extends State<PlanningScreen>
         child: Column(
           children: [
             for (var index = 0; index < seances.length; index++) ...[
-              TuileSeance(
-                seance: seances[index],
-                maintenant: DateTime.now(),
-                duree: (minutes) => _duree(minutes),
-                heure: (minutes) => _heure(minutes),
-                onOuvrir: () => _afficherDetail(seances[index]),
+              ApparitionCascade(
+                key: ValueKey(
+                  'date-${_selectedDay.year}-${_selectedDay.month}-${_selectedDay.day}-${seances[index].id ?? seances[index].matiere}-${seances[index].horaire}',
+                ),
+                index: index,
+                child: TuileSeance(
+                  seance: seances[index],
+                  maintenant: DateTime.now(),
+                  duree: (minutes) => _duree(minutes),
+                  heure: (minutes) => _heure(minutes),
+                  onOuvrir: () => _afficherDetail(seances[index]),
+                ),
               ),
               if (index < seances.length - 1)
                 Divider(
