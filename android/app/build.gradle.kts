@@ -51,7 +51,13 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Sans key.properties (CI, machine d'un collègue), on signe avec la clé de
+            // débogage : l'APK s'installe pour tester, mais n'est pas publiable.
+            signingConfig = if (releaseSigningPropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
