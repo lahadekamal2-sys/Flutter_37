@@ -1203,21 +1203,28 @@ void main() {
   });
 
   group('Règles du planning', () {
-    test('Les cinq créneaux officiels et leur format sont respectés', () {
+    test('Les créneaux proposés et leur format sont respectés', () {
       expect(creneauxProposes, [
         '08:00 - 09:45',
         '08:15 - 09:45',
+        '10:00 - 11:30',
         '10:00 - 11:45',
+        '11:45 - 13:15',
         '14:15 - 15:45',
+        '16:00 - 17:30',
         '16:00 - 18:00',
+        '17:45 - 19:15',
       ]);
 
       for (final horaire in creneauxProposes) {
         expect(lireHoraire(horaire), isNotNull);
       }
-      expect(lireHoraire('10:00 - 11:30'), isNull);
-      expect(lireHoraire('08:00 - 10:00'), isNull);
+      // Tout horaire bien formé est lu, même hors de la liste proposée.
+      expect(lireHoraire('08:00 - 10:00'), isNotNull);
+      expect(lireHoraire('08:15 - 10:15'), isNotNull);
       expect(lireHoraire('10:00 - 08:00'), isNull);
+      expect(lireHoraire('25:00 - 26:00'), isNull);
+      expect(lireHoraire('matin'), isNull);
 
       expect(formaterHeure('08:00'), '8h');
       expect(formaterHeure('08:15'), '8h15');

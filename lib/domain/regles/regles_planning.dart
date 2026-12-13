@@ -65,13 +65,20 @@ const joursSemaine = [
   'Samedi',
 ];
 
-/// Horaires proposés dans le formulaire de l'administrateur.
+/// Horaires proposés dans le formulaire de l'administrateur : les six créneaux
+/// de 1 h 30 du jeu de départ, plus les créneaux de 1 h 45 et de 2 h déjà
+/// utilisés. Cette liste ne sert qu'à proposer des choix : [lireHoraire] accepte
+/// tout horaire bien formé, pour ne jamais rejeter des données existantes.
 const creneauxProposes = [
   '08:00 - 09:45',
   '08:15 - 09:45',
+  '10:00 - 11:30',
   '10:00 - 11:45',
+  '11:45 - 13:15',
   '14:15 - 15:45',
+  '16:00 - 17:30',
   '16:00 - 18:00',
+  '17:45 - 19:15',
 ];
 
 /// Formate une heure stockée sous la forme « HH:mm » pour l'affichage.
@@ -95,14 +102,12 @@ String formaterHoraire(String horaire) {
 
 /// Début et fin d'un horaire « HH:MM - HH:MM », en minutes depuis minuit.
 ({int debut, int fin})? lireHoraire(String horaire) {
-  final horaireNormalise = horaire.trim();
-  if (!creneauxProposes.contains(horaireNormalise)) return null;
-
-  final m = RegExp(r'^(\d{2}):(\d{2}) - (\d{2}):(\d{2})$')
-      .firstMatch(horaireNormalise);
+  final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$')
+      .firstMatch(horaire);
   if (m == null) return null;
-
   final valeurs = [for (var i = 1; i <= 4; i++) int.parse(m.group(i)!)];
+  if (valeurs[0] > 23 || valeurs[2] > 23) return null;
+  if (valeurs[1] > 59 || valeurs[3] > 59) return null;
   final debut = valeurs[0] * 60 + valeurs[1];
   final fin = valeurs[2] * 60 + valeurs[3];
   return fin > debut ? (debut: debut, fin: fin) : null;
