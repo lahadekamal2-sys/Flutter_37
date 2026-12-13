@@ -612,9 +612,14 @@ void main() {
 
     await tester.tap(find.text('Jour').last);
     await tester.pumpAndSettle();
+    final jourActuel = DateTime.now().weekday - 1;
+    final jourPlanning = jourActuel < joursSemaine.length
+        ? jourActuel
+        : 0;
+
     expect(
       find.textContaining(
-        joursSemaine[DateTime.now().weekday - 1].substring(0, 3),
+        joursSemaine[jourPlanning].substring(0, 3),
       ),
       findsWidgets,
     );
@@ -1198,45 +1203,51 @@ void main() {
   });
 
   group('Règles du planning', () {
-    test('Les créneaux officiels et leur format sont respectés', () {
-      expect(creneauxProposes.toSet(), {
-        '08:00 - 09:00',
+    test('Les cinq créneaux officiels et leur format sont respectés', () {
+      expect(creneauxProposes, [
         '08:00 - 09:45',
-        '08:00 - 10:00',
-        '08:00 - 12:00',
         '08:15 - 09:45',
-        '08:15 - 10:15',
-        '09:00 - 10:00',
-        '09:00 - 12:00',
-        '10:00 - 11:00',
         '10:00 - 11:45',
-        '10:00 - 12:00',
-        '10:00 - 13:00',
-        '10:30 - 12:30',
-        '12:00 - 13:00',
-        '12:00 - 14:00',
-        '12:30 - 14:00',
-        '14:00 - 15:00',
-        '14:00 - 16:00',
         '14:15 - 15:45',
-        '15:00 - 17:00',
-        '16:00 - 17:00',
         '16:00 - 18:00',
-        '16:15 - 18:15',
-        '17:00 - 19:00',
-        '18:00 - 19:00',
-      });
+      ]);
+
+      for (final horaire in creneauxProposes) {
+        expect(lireHoraire(horaire), isNotNull);
+      }
+      expect(lireHoraire('10:00 - 11:30'), isNull);
+      expect(lireHoraire('08:00 - 10:00'), isNull);
+      expect(lireHoraire('10:00 - 08:00'), isNull);
+
       expect(formaterHeure('08:00'), '8h');
       expect(formaterHeure('08:15'), '8h15');
+      expect(formaterHeure('09:45'), '9h45');
+      expect(formaterHeure('10:00'), '10h');
+      expect(formaterHeure('11:45'), '11h45');
       expect(formaterHeure('14:15'), '14h15');
+      expect(formaterHeure('15:45'), '15h45');
+      expect(formaterHeure('16:00'), '16h');
+      expect(formaterHeure('18:00'), '18h');
       expect(formaterHoraire('16:00 - 18:00'), '16h - 18h');
     });
 
     test('Les horaires qui se chevauchent sont détectés', () {
-      expect(horairesSeChevauchent('08:00 - 10:00', '09:00 - 11:00'), isTrue);
-      expect(horairesSeChevauchent('08:00 - 10:00', '10:00 - 12:00'), isFalse);
+      expect(
+        horairesSeChevauchent('08:00 - 09:45', '08:15 - 09:45'),
+        isTrue,
+      );
+      expect(
+        horairesSeChevauchent('08:00 - 09:45', '10:00 - 11:45'),
+        isFalse,
+      );
       expect(lireHoraire('10:00 - 08:00'), isNull);
-      expect(seanceEnConflit([_seance()], '09:00 - 10:00')?.matiere, 'Algèbre');
+      expect(
+        seanceEnConflit(
+          [_seance(horaire: '08:00 - 09:45')],
+          '08:15 - 09:45',
+        )?.matiere,
+        'Algèbre',
+      );
     });
 
     test('Changer puis rétablir la salle efface l’alerte', () {
@@ -1250,15 +1261,15 @@ void main() {
 
     test('Le statut horaire distingue en cours, à venir et passé', () {
       expect(
-        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 9)),
+        statutHoraire('08:00 - 09:45', DateTime(2026, 12, 2, 9)),
         StatutSeance.enCours,
       );
       expect(
-        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 7)),
+        statutHoraire('08:00 - 09:45', DateTime(2026, 12, 2, 7)),
         StatutSeance.aVenir,
       );
       expect(
-        statutHoraire('08:00 - 10:00', DateTime(2026, 12, 2, 11)),
+        statutHoraire('08:00 - 09:45', DateTime(2026, 12, 2, 11)),
         StatutSeance.passee,
       );
     });
@@ -1280,14 +1291,31 @@ void main() {
     test('Les collisions globales sont détectées par motif', () {
       final plannings = {
         _g1.cle: {
-          0: [_seance(salle: 'Salle 1', matiere: 'A')],
+          0: [
+            _seance(
+              salle: 'Salle 1',
+              matiere: 'A',
+              horaire: '08:00 - 09:45',
+              enseignant: 'Professeur',
+            ),
+            _seance(
+              matiere: 'C',
+              horaire: '14:15 - 15:45',
+              enseignant: 'Professeur',
+            ),
+          ],
         },
         'GI|S3|G1': {
           0: [
-            _seance(salle: 'Salle 1', matiere: 'B', horaire: '08:30 - 10:00'),
             _seance(
-              matiere: 'C',
-              horaire: '14:00 - 16:00',
+              salle: 'Salle 1',
+              matiere: 'B',
+              horaire: '08:15 - 09:45',
+              enseignant: 'Autre professeur',
+            ),
+            _seance(
+              matiere: 'D',
+              horaire: '14:15 - 15:45',
               enseignant: 'Professeur',
             ),
           ],
@@ -1300,13 +1328,24 @@ void main() {
         isTrue,
         reason: 'le même enseignant nommé sur deux groupes',
       );
+
       // Salle non définie : pas de collision de salle.
       final planningsGeneriques = {
         _g1.cle: {
-          0: [_seance(salle: 'À confirmer')],
+          0: [
+            _seance(
+              salle: 'À confirmer',
+              horaire: '08:00 - 09:45',
+            ),
+          ],
         },
         'GI|S3|G1': {
-          0: [_seance(salle: 'À confirmer', horaire: '08:30 - 10:00')],
+          0: [
+            _seance(
+              salle: 'À confirmer',
+              horaire: '08:15 - 09:45',
+            ),
+          ],
         },
       };
       expect(
@@ -1314,7 +1353,11 @@ void main() {
         isFalse,
       );
 
-      final coursCommun = _seance(matiere: 'Cours commun', salle: 'Amphi A');
+      final coursCommun = _seance(
+        matiere: 'Cours commun',
+        salle: 'Amphi A',
+        horaire: '08:00 - 09:45',
+      );
       expect(
         detecterCollisions({
           'IA|S5|G1': {
@@ -1329,10 +1372,10 @@ void main() {
       expect(
         detecterCollisions({
           'IA|S5|G1': {
-            0: [_seance()],
+            0: [_seance(horaire: '08:00 - 09:45')],
           },
           'IA|S5|G2': {
-            1: [_seance()],
+            1: [_seance(horaire: '08:00 - 09:45')],
           },
         }),
         isEmpty,
