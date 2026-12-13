@@ -67,31 +67,11 @@ const joursSemaine = [
 
 /// Horaires proposés dans le formulaire de l'administrateur.
 const creneauxProposes = [
-  '08:00 - 09:00',
   '08:00 - 09:45',
-  '08:00 - 10:00',
-  '08:00 - 12:00',
   '08:15 - 09:45',
-  '08:15 - 10:15',
-  '09:00 - 10:00',
-  '09:00 - 12:00',
-  '10:00 - 11:00',
   '10:00 - 11:45',
-  '10:00 - 12:00',
-  '10:00 - 13:00',
-  '10:30 - 12:30',
-  '12:00 - 13:00',
-  '12:00 - 14:00',
-  '12:30 - 14:00',
-  '14:00 - 15:00',
-  '14:00 - 16:00',
   '14:15 - 15:45',
-  '15:00 - 17:00',
-  '16:00 - 17:00',
   '16:00 - 18:00',
-  '16:15 - 18:15',
-  '17:00 - 19:00',
-  '18:00 - 19:00',
 ];
 
 /// Formate une heure stockée sous la forme « HH:mm » pour l'affichage.
@@ -115,12 +95,14 @@ String formaterHoraire(String horaire) {
 
 /// Début et fin d'un horaire « HH:MM - HH:MM », en minutes depuis minuit.
 ({int debut, int fin})? lireHoraire(String horaire) {
-  final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$')
-      .firstMatch(horaire);
+  final horaireNormalise = horaire.trim();
+  if (!creneauxProposes.contains(horaireNormalise)) return null;
+
+  final m = RegExp(r'^(\d{2}):(\d{2}) - (\d{2}):(\d{2})$')
+      .firstMatch(horaireNormalise);
   if (m == null) return null;
+
   final valeurs = [for (var i = 1; i <= 4; i++) int.parse(m.group(i)!)];
-  if (valeurs[0] > 23 || valeurs[2] > 23) return null;
-  if (valeurs[1] > 59 || valeurs[3] > 59) return null;
   final debut = valeurs[0] * 60 + valeurs[1];
   final fin = valeurs[2] * 60 + valeurs[3];
   return fin > debut ? (debut: debut, fin: fin) : null;
@@ -336,69 +318,95 @@ List<Collision> detecterCollisions(
 ) {
   final collisions = <Collision>[];
   final cles = planningsParCle.keys.toList()..sort();
+
+  void comparerSeances(
+    String cleA,
+    Seance seanceA,
+    String cleB,
+    Seance seanceB,
+  ) {
+    if (identical(seanceA, seanceB)) return;
+
+    if (cleA != cleB && _seanceIdentiqueDansGroupes(seanceA, seanceB)) {
+      return;
+    }
+
+    if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) return;
+
+    if (cleA == cleB) {
+      collisions.add(
+        Collision(
+          cleA: cleA,
+          seanceA: seanceA,
+          cleB: cleB,
+          seanceB: seanceB,
+          motif: 'groupe',
+        ),
+      );
+      return;
+    }
+
+    if (!valeurGenerique(seanceA.salle) &&
+        !valeurGenerique(seanceB.salle) &&
+        seanceA.salle == seanceB.salle) {
+      collisions.add(
+        Collision(
+          cleA: cleA,
+          seanceA: seanceA,
+          cleB: cleB,
+          seanceB: seanceB,
+          motif: 'salle',
+        ),
+      );
+    }
+
+    if (!valeurGenerique(seanceA.enseignant) &&
+        !valeurGenerique(seanceB.enseignant) &&
+        seanceA.enseignant == seanceB.enseignant) {
+      collisions.add(
+        Collision(
+          cleA: cleA,
+          seanceA: seanceA,
+          cleB: cleB,
+          seanceB: seanceB,
+          motif: 'enseignant',
+        ),
+      );
+    }
+  }
+
   for (var a = 0; a < cles.length; a++) {
-    for (var b = a; b < cles.length; b++) {
-      final cleA = cles[a];
+    final cleA = cles[a];
+    final planningA = planningsParCle[cleA]!;
+
+    // Comparer les séances d'un même groupe une seule fois (i < j).
+    for (final journee in planningA.entries) {
+      final seances = journee.value;
+      for (var i = 0; i < seances.length; i++) {
+        for (var j = i + 1; j < seances.length; j++) {
+          comparerSeances(cleA, seances[i], cleA, seances[j]);
+        }
+      }
+    }
+
+    // Comparer chaque paire de groupes une seule fois (a < b).
+    for (var b = a + 1; b < cles.length; b++) {
       final cleB = cles[b];
-      final planningA = planningsParCle[cleA]!;
       final planningB = planningsParCle[cleB]!;
       final joursCommuns = planningA.keys.toSet().intersection(
-        planningB.keys.toSet(),
-      );
+            planningB.keys.toSet(),
+          );
+
       for (final jour in joursCommuns) {
         for (final seanceA in planningA[jour]!) {
           for (final seanceB in planningB[jour]!) {
-            if (identical(seanceA, seanceB)) continue;
-            if (cleA == cleB && identical(seanceA, seanceB)) continue;
-            if (cleA != cleB && _seanceIdentiqueDansGroupes(seanceA, seanceB)) {
-              continue;
-            }
-            if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) {
-              continue;
-            }
-            if (cleA == cleB) {
-              collisions.add(
-                Collision(
-                  cleA: cleA,
-                  seanceA: seanceA,
-                  cleB: cleB,
-                  seanceB: seanceB,
-                  motif: 'groupe',
-                ),
-              );
-              continue;
-            }
-            if (!valeurGenerique(seanceA.salle) &&
-                !valeurGenerique(seanceB.salle) &&
-                seanceA.salle == seanceB.salle) {
-              collisions.add(
-                Collision(
-                  cleA: cleA,
-                  seanceA: seanceA,
-                  cleB: cleB,
-                  seanceB: seanceB,
-                  motif: 'salle',
-                ),
-              );
-            }
-            if (!valeurGenerique(seanceA.enseignant) &&
-                !valeurGenerique(seanceB.enseignant) &&
-                seanceA.enseignant == seanceB.enseignant) {
-              collisions.add(
-                Collision(
-                  cleA: cleA,
-                  seanceA: seanceA,
-                  cleB: cleB,
-                  seanceB: seanceB,
-                  motif: 'enseignant',
-                ),
-              );
-            }
+            comparerSeances(cleA, seanceA, cleB, seanceB);
           }
         }
       }
     }
   }
+
   return collisions;
 }
 
