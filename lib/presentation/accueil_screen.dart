@@ -10,6 +10,7 @@ import '../domain/regles/regles_planning.dart';
 import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
+import 'format_date.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
@@ -60,10 +61,8 @@ class _AccueilScreenState extends State<AccueilScreen> {
     _ => true,
   };
 
-  int get _jourActuel {
-    final weekday = _maintenant.weekday;
-    return weekday == DateTime.sunday ? 0 : weekday - 1;
-  }
+  /// Jour de planning d'aujourd'hui ; `null` le dimanche (pas de cours).
+  int? get _jourActuel => indiceJourPlanning(_maintenant);
 
   /// Recharge les données locales et resynchronise les rappels.
   Future<void> _rafraichir() async {
@@ -90,6 +89,13 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
   String _duree(int minutes) {
     if (minutes < 60) return t(context, '$minutes min');
+    if (minutes >= 24 * 60) {
+      final jours = minutes ~/ (24 * 60);
+      final heuresReste = (minutes % (24 * 60)) ~/ 60;
+      return heuresReste == 0
+          ? '$jours ${t(context, 'j')}'
+          : '$jours ${t(context, 'j')} ${heuresReste}h';
+    }
     final heures = minutes ~/ 60;
     final restantes = minutes % 60;
     return restantes == 0
@@ -100,50 +106,18 @@ class _AccueilScreenState extends State<AccueilScreen> {
   @override
   Widget build(BuildContext context) {
     final planning = context.watch<PlanningProvider>();
+    final jourActuel = _jourActuel;
     final seancesDuJour = [
-      for (final seance in planning.seances[_jourActuel] ?? const <Seance>[])
-        if (_correspondAuFiltre(seance)) seance,
-    ]..sort((a, b) => a.horaire.compareTo(b.horaire));
+      if (jourActuel != null)
+        for (final seance in planning.seances[jourActuel] ?? const <Seance>[])
+          if (_correspondAuFiltre(seance)) seance,
+    ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
 
-    // Prochaine séance de la semaine (aujourd'hui compris).
-    ({int jour, Seance seance, int minutesAvant, bool enCours})? prochaine;
-    for (var decalage = 0; decalage < joursSemaine.length; decalage++) {
-      final jour = (_jourActuel + decalage) % joursSemaine.length;
-      final seances = [
-        for (final seance in planning.seances[jour] ?? const <Seance>[])
-          if (_correspondAuFiltre(seance) && !seance.annulee) seance,
-      ]..sort((a, b) => a.horaire.compareTo(b.horaire));
-      for (final seance in seances) {
-        final horaire = lireHoraire(seance.horaire);
-        if (horaire == null) continue;
-        final minutesActuelles = _maintenant.hour * 60 + _maintenant.minute;
-        final enCours =
-            decalage == 0 &&
-            horaire.debut <= minutesActuelles &&
-            minutesActuelles < horaire.fin;
-        if (enCours) {
-          prochaine = (
-            jour: jour,
-            seance: seance,
-            minutesAvant: 0,
-            enCours: true,
-          );
-          break;
-        }
-        final minutesAvant =
-            decalage * 24 * 60 + horaire.debut - minutesActuelles;
-        if (minutesAvant >= 0) {
-          prochaine = (
-            jour: jour,
-            seance: seance,
-            minutesAvant: minutesAvant,
-            enCours: false,
-          );
-          break;
-        }
-      }
-      if (prochaine != null) break;
-    }
+    final prochaine = prochaineSeance(
+      planning.seances,
+      _maintenant,
+      filtre: _correspondAuFiltre,
+    );
 
     return SafeArea(
       top: true,
@@ -172,12 +146,13 @@ class _AccueilScreenState extends State<AccueilScreen> {
     );
   }
 
-  /// Bannière « Bienvenue » : carte blanche 20 px, logo 60 px, uniquement
-  /// le mot Bienvenue 28 px w800 (fiche §4 — aucun autre texte).
+  /// Bannière : logo, profil (filière · semestre · groupe) et date du jour.
   Widget _banniere(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
+    final selection = widget.selection;
+    final codeFiliere = selection.filiere.split(' — ').first.trim();
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: couleurs.surface,
         borderRadius: BorderRadius.circular(20),
@@ -185,19 +160,34 @@ class _AccueilScreenState extends State<AccueilScreen> {
       ),
       child: Row(
         children: [
-          const FsoLogoMark(taille: 60),
+          const FsoLogoMark(taille: 56),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              t(context, 'Bienvenue'),
-              style: TextStyle(
-                fontFamily: FsoTypographie.famille,
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.02 * 28,
-                height: 1.1,
-                color: couleurs.onSurface,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$codeFiliere · ${selection.semestre} · ${selection.groupe}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FsoTypographie.famille,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    height: 1.1,
+                    color: couleurs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  libelleDate(context, _maintenant),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: couleurs.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -266,14 +256,20 @@ class _AccueilScreenState extends State<AccueilScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: widget.onVoirSemaine,
-            child: Text(t(context, 'Voir la semaine')),
-          ),
+        Row(
+          children: [
+            Text(
+              t(context, "Aujourd'hui"),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: widget.onVoirSemaine,
+              child: Text(t(context, 'Voir la semaine')),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (seancesDuJour.isEmpty)
           Container(
             width: double.infinity,
@@ -292,7 +288,9 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  t(context, 'Aucune séance prévue.'),
+                  _jourActuel == null
+                      ? t(context, 'Pas de cours le dimanche.')
+                      : t(context, 'Aucune séance prévue.'),
                   style: TextStyle(color: couleurs.onSurfaceVariant),
                 ),
               ],
@@ -339,7 +337,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
   /// Section Prochaine séance, positionnée en dessous (fiche §4).
   Widget _sectionProchaine(
     BuildContext context,
-    ({int jour, Seance seance, int minutesAvant, bool enCours})? prochaine,
+    ProchaineSeance? prochaine,
   ) {
     if (prochaine == null) return const SizedBox.shrink();
     final horaire = lireHoraire(prochaine.seance.horaire);
@@ -759,12 +757,6 @@ class CarteProchaineSeance extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   _TagType(seance: seance, sombre: sombre),
-                  const Spacer(),
-                  Icon(
-                    Icons.notifications_none,
-                    size: 18,
-                    color: couleurs.onSurfaceVariant,
-                  ),
                 ],
               ),
               const SizedBox(height: 10),

@@ -18,6 +18,7 @@ import 'accueil_screen.dart' show TuileSeance;
 import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
+import 'format_date.dart';
 import 'grille_hebdo_widget.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
@@ -40,7 +41,8 @@ class _PlanningScreenState extends State<PlanningScreen>
     with WidgetsBindingObserver {
   _VuePlanning _vue = _VuePlanning.calendrier;
   CalendarFormat _formatCalendrier = CalendarFormat.week;
-  DateTime _jourConcentre = DateTime.now();
+  /// Jour choisi par l'utilisateur dans l'onglet Jour (sinon jour par défaut).
+  int? _jourManuel;
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   bool _rechercheOuverte = false;
@@ -148,6 +150,7 @@ class _PlanningScreenState extends State<PlanningScreen>
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(context, 'Emploi du temps')),
         actions: [
           IconButton(
@@ -287,13 +290,12 @@ class _PlanningScreenState extends State<PlanningScreen>
   /// Puces des jours Lundi → Samedi, sans compteurs (fiche §4).
   Widget _vueJour(PlanningProvider planning) {
     final couleurs = Theme.of(context).colorScheme;
-    final jourChoisi = _jourConcentre.weekday == DateTime.sunday
-        ? 0
-        : _jourConcentre.weekday - 1;
+    final jourChoisi =
+        _jourManuel ?? jourParDefaut(planning.seances, DateTime.now());
     final seances = [
       for (final seance in planning.seances[jourChoisi] ?? const <Seance>[])
         seance,
-    ]..sort((a, b) => a.horaire.compareTo(b.horaire));
+    ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -309,8 +311,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () =>
-                          setState(() => _jourConcentre = _dateJour(jour)),
+                      onTap: () => setState(() => _jourManuel = jour),
                       child: AnimatedContainer(
                         duration: FsoMouvement.courte,
                         curve: FsoMouvement.courbe,
@@ -403,15 +404,6 @@ class _PlanningScreenState extends State<PlanningScreen>
     );
   }
 
-  DateTime _dateJour(int jour) {
-    final maintenant = DateTime.now();
-    final actuel = maintenant.weekday == DateTime.sunday
-        ? 0
-        : maintenant.weekday - 1;
-    final ecart = jour - actuel;
-    return DateTime(maintenant.year, maintenant.month, maintenant.day + ecart);
-  }
-
   // ─── Mode Grille ──────────────────────────────────────────────────────
 
   Widget _vueGrille(PlanningProvider planning) {
@@ -436,11 +428,32 @@ class _PlanningScreenState extends State<PlanningScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Material(
-            color: couleurs.surface,
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            padding: const EdgeInsets.only(bottom: 6),
+            decoration: BoxDecoration(
+              color: couleurs.surface,
+              border: Border.all(color: couleurs.outlineVariant),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: legatoire.Material(
               color: Colors.transparent,
               child: TableCalendar<Seance>(
+                rowHeight: 54,
+                daysOfWeekHeight: 28,
+                daysOfWeekStyle: DaysOfWeekStyle(
+                  weekdayStyle: TextStyle(
+                    color: couleurs.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  weekendStyle: TextStyle(
+                    color: couleurs.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 firstDay: DateTime.utc(anneeCourante - 5, 1, 1),
                 lastDay: DateTime.utc(anneeCourante + 5, 12, 31),
                 focusedDay: _focusedDay,
@@ -525,7 +538,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                               ),
                     ];
                     return Positioned(
-                      bottom: 0,
+                      bottom: 5,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -551,7 +564,13 @@ class _PlanningScreenState extends State<PlanningScreen>
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child: Text(
+              '${t(context, 'Séances')} · ${libelleDate(context, _selectedDay)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           _seancesDuJourSelectionne(planning),
         ],
       ),
@@ -561,25 +580,25 @@ class _PlanningScreenState extends State<PlanningScreen>
   Widget _seancesDuJourSelectionne(PlanningProvider planning) {
     final couleurs = Theme.of(context).colorScheme;
     final seances = planning.seancesPourDate(_selectedDay)
-      ..sort((a, b) => a.horaire.compareTo(b.horaire));
+      ..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
     if (seances.isEmpty) {
-      return SizedBox(
-        height: 220,
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 36),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.calendar_today_outlined,
-                size: 40,
+                Icons.event_available_outlined,
+                size: 36,
                 color: couleurs.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 t(context, 'Aucune séance ce jour'),
                 style: TextStyle(
                   color: couleurs.onSurfaceVariant,
-                  fontSize: 15,
+                  fontSize: 14.5,
                 ),
               ),
             ],

@@ -24,7 +24,7 @@ import 'data/stockage_planning_sqflite.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting();
   tzdata.initializeTimeZones();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 

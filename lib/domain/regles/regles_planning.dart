@@ -275,6 +275,100 @@ StatutSeance statutHoraire(String horaire, DateTime maintenant) {
   return StatutSeance.enCours;
 }
 
+/// Indice du jour de planning d'une date (0 = lundi) ; `null` le dimanche,
+/// car le planning ne contient que du lundi au samedi.
+int? indiceJourPlanning(DateTime date) {
+  final indice = date.weekday - DateTime.monday;
+  return indice < joursSemaine.length ? indice : null;
+}
+
+/// Jour affiché par défaut : aujourd'hui, ou le premier jour qui a des
+/// séances quand on est dimanche (jour sans cours).
+int jourParDefaut(PlanningParJour planning, DateTime maintenant) {
+  final aujourdhui = indiceJourPlanning(maintenant);
+  if (aujourdhui != null) return aujourdhui;
+  for (var jour = 0; jour < joursSemaine.length; jour++) {
+    if (planning[jour]?.isNotEmpty ?? false) return jour;
+  }
+  return 0;
+}
+
+/// Tri chronologique : compare l'heure de début, pas le texte de l'horaire
+/// (« 9:00 - 10:00 » doit venir avant « 10:00 - 11:30 »).
+int comparerHoraires(String a, String b) {
+  final heuresA = lireHoraire(a);
+  final heuresB = lireHoraire(b);
+  if (heuresA == null || heuresB == null) return a.compareTo(b);
+  return heuresA.debut.compareTo(heuresB.debut);
+}
+
+/// La séance en cours ou la prochaine à venir.
+class ProchaineSeance {
+  const ProchaineSeance({
+    required this.jour,
+    required this.seance,
+    required this.minutesAvant,
+    required this.enCours,
+  });
+
+  /// Numéro de jour du planning (0 = lundi).
+  final int jour;
+  final Seance seance;
+
+  /// Minutes avant le début (0 si la séance est en cours).
+  final int minutesAvant;
+  final bool enCours;
+}
+
+/// Cherche, à partir de [maintenant], la séance en cours puis la prochaine
+/// non annulée, jusqu'à une semaine plus tard. Les dates réelles sont
+/// parcourues : le dimanche (sans cours) est sauté sans fausser le décompte.
+ProchaineSeance? prochaineSeance(
+  PlanningParJour planning,
+  DateTime maintenant, {
+  bool Function(Seance seance)? filtre,
+}) {
+  final minutesActuelles = maintenant.hour * 60 + maintenant.minute;
+  for (var decalage = 0; decalage <= 7; decalage++) {
+    final date = DateTime(
+      maintenant.year,
+      maintenant.month,
+      maintenant.day + decalage,
+    );
+    final jour = indiceJourPlanning(date);
+    if (jour == null) continue;
+    final seances = [
+      for (final seance in planning[jour] ?? const <Seance>[])
+        if (!seance.annulee && (filtre?.call(seance) ?? true)) seance,
+    ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
+    for (final seance in seances) {
+      final horaire = lireHoraire(seance.horaire);
+      if (horaire == null) continue;
+      if (decalage == 0 &&
+          horaire.debut <= minutesActuelles &&
+          minutesActuelles < horaire.fin) {
+        return ProchaineSeance(
+          jour: jour,
+          seance: seance,
+          minutesAvant: 0,
+          enCours: true,
+        );
+      }
+      final minutesAvant =
+          decalage * 24 * 60 + horaire.debut - minutesActuelles;
+      if (minutesAvant >= 0) {
+        return ProchaineSeance(
+          jour: jour,
+          seance: seance,
+          minutesAvant: minutesAvant,
+          enCours: false,
+        );
+      }
+    }
+  }
+  return null;
+}
+
 /// Valeur non encore définie par l'administration (salle ou enseignant).
 bool valeurGenerique(String valeur) {
   final texte = normaliser(texte: valeur);

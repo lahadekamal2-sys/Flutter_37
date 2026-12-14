@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/regles/regles_rappels.dart';
 import '../domain/repositories.dart';
@@ -17,7 +15,7 @@ import 'providers/reglages_provider.dart';
 class ParametresScreen extends StatelessWidget {
   const ParametresScreen({super.key});
 
-  static const _emailSupport = 'support.fso@ump.ma';
+  static const _version = '1.0.0';
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +24,10 @@ class ParametresScreen extends StatelessWidget {
     final couleurs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t(context, 'Paramètres'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t(context, 'Paramètres')),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -112,29 +113,19 @@ class ParametresScreen extends StatelessWidget {
                     Divider(height: 1, color: couleurs.outlineVariant),
                     ListTile(
                       leading: Icon(
-                        Icons.mail_outline_rounded,
+                        Icons.info_outline_rounded,
                         color: couleurs.onSurfaceVariant,
                       ),
-                      title: Text(t(context, 'Contacter le support')),
+                      title: Text(t(context, 'À propos')),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _contacterSupport(context),
-                    ),
-                    Divider(height: 1, color: couleurs.outlineVariant),
-                    ListTile(
-                      leading: Icon(
-                        Icons.star_outline_rounded,
-                        color: couleurs.onSurfaceVariant,
-                      ),
-                      title: Text(t(context, 'Donner un avis')),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _tiroirAvis(context),
+                      onTap: () => _tiroirAPropos(context),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                'Emploi du temps FSO · v1.1.0',
+                'Emploi du temps FSO · v$_version',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: couleurs.onSurfaceVariant,
@@ -371,175 +362,190 @@ class ParametresScreen extends StatelessWidget {
     );
   }
 
-  void _tiroirAide(BuildContext context) {
+  /// Feuille du bas défilable, avec un titre et des paragraphes lisibles
+  /// dans les deux thèmes (couleurs prises dans le thème courant).
+  void _feuille(
+    BuildContext context, {
+    required String titre,
+    required List<Widget> contenu,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t(context, "Centre d'aide (FAQ)"),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                t(context, 'Comment fonctionne l\'export .ics ?'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Planning → ${t(context, 'Exporter')} → '
-                '${t(context, 'Calendrier (.ics)')} → ${t(context, 'Copier')}. '
-                'Le fichier suit la norme RFC 5545 : collez-le dans un '
-                '.ics et importez-le dans Google Agenda, Outlook ou Apple '
-                'Calendrier.',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(height: 1.5),
-              ),
+              Text(titre, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              Text(
-                t(context, 'Comment recevoir les rappels ?'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${t(context, 'Rappels de cours')} → '
-                '${t(context, 'Tester les notifications')}. '
-                'Les rappels sont programmés 4 semaines à l\'avance.',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(height: 1.5),
-              ),
+              ...contenu,
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _question(BuildContext context, String question, String reponse) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            question,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            reponse,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _tiroirAide(BuildContext context) {
+    _feuille(
+      context,
+      titre: t(context, "Centre d'aide (FAQ)"),
+      contenu: [
+        _question(
+          context,
+          'Comment changer de filière, de semestre ou de groupe ?',
+          'Ouvrez l’onglet Profil puis touchez Modifier. Cochez « Mémoriser '
+              'mon profil » pour retrouver directement votre planning à la '
+              'prochaine ouverture.',
+        ),
+        _question(
+          context,
+          'Que signifient Cours, TD et TP ?',
+          'Cours : cours magistral, en amphithéâtre. TD : travaux dirigés, '
+              'en salle de TD. TP : travaux pratiques, en salle informatique '
+              'ou en laboratoire.',
+        ),
+        _question(
+          context,
+          'Pourquoi une séance est-elle en rouge ?',
+          'Sa salle a changé (l’ancienne et la nouvelle salle sont '
+              'indiquées) ou la séance est annulée. Chaque changement ajoute '
+              'aussi une alerte dans l’onglet Alertes.',
+        ),
+        _question(
+          context,
+          'Comment recevoir des rappels avant un cours ?',
+          'Dans Paramètres > Rappels de cours, activez les rappels, choisissez '
+              'le délai (5, 10, 15 ou 30 minutes) et autorisez les '
+              'notifications sur votre téléphone. Le bouton « Tester les '
+              'notifications » vérifie que tout fonctionne. Les rappels sont '
+              'programmés pour les 4 prochaines semaines et renouvelés à '
+              'chaque ouverture de l’application.',
+        ),
+        _question(
+          context,
+          'Comment ajouter mon planning à mon agenda ?',
+          'Dans Planning, touchez l’icône de partage, choisissez Calendrier '
+              '(.ics) puis Copier. Collez le contenu dans un fichier .ics et '
+              'importez-le dans Google Agenda, Outlook ou Apple Calendrier.',
+        ),
+        _question(
+          context,
+          'L’application fonctionne-t-elle sans connexion ?',
+          'Oui. Le planning, les alertes et les réglages sont enregistrés '
+              'sur votre téléphone. Une connexion n’est utile que si un '
+              'serveur de synchronisation a été configuré.',
+        ),
+        _question(
+          context,
+          'Les horaires sont-ils ceux de la faculté ?',
+          'Pas encore : il s’agit de données de démonstration (filières, '
+              'enseignants et salles fictifs) qui illustrent le '
+              'fonctionnement de l’application.',
+        ),
+      ],
     );
   }
 
   void _tiroirConfidentialite(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t(context, 'Confidentialité & données'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Aucun serveur, aucun compte, aucun suivi : toutes les '
-                'données (planning, rappels, alertes, réglages) restent sur '
-                'votre appareil et ne quittent jamais votre téléphone.',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(height: 1.5),
-              ),
-            ],
-          ),
+    _feuille(
+      context,
+      titre: t(context, 'Confidentialité & données'),
+      contenu: [
+        _question(
+          context,
+          'Que contient l’application ?',
+          'Votre profil (filière, semestre, groupe), le planning, '
+              'l’historique des alertes et vos réglages (langue, thème, '
+              'rappels).',
         ),
-      ),
+        _question(
+          context,
+          'Où sont-elles stockées ?',
+          'Uniquement sur ce téléphone. Il n’y a ni compte, ni publicité, '
+              'ni outil de suivi.',
+        ),
+        _question(
+          context,
+          'Et le serveur ?',
+          'Il est facultatif. Sans serveur configuré, l’application ne '
+              'communique avec aucun service en ligne. Avec un serveur, seuls '
+              'les plannings sont échangés avec lui.',
+        ),
+        _question(
+          context,
+          'Comment tout effacer ?',
+          'Désinstallez l’application, ou videz son stockage dans les '
+              'réglages Android.',
+        ),
+      ],
     );
   }
 
-  Future<void> _contacterSupport(BuildContext context) async {
-    final reglages = context.read<ReglagesProvider>();
-    final selection = reglages.selection;
-    final objet =
-        'Support Emploi du temps FSO — '
-        '${selection?.filiere ?? '?'} ${selection?.semestre ?? ''} '
-        '${selection?.groupe ?? ''}';
-    final uri = Uri(
-      scheme: 'mailto',
-      path: _emailSupport,
-      queryParameters: {'subject': objet},
-    );
-    final messager = ScaffoldMessenger.of(context);
-    final texteCopie = t(context, 'Adresse copiée');
-    try {
-      final lance = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!lance) {
-        await Clipboard.setData(const ClipboardData(text: _emailSupport));
-        messager.showSnackBar(SnackBar(content: Text(texteCopie)));
-      }
-    } catch (_) {
-      await Clipboard.setData(const ClipboardData(text: _emailSupport));
-      messager.showSnackBar(SnackBar(content: Text(texteCopie)));
-    }
-  }
-
-  void _tiroirAvis(BuildContext context) {
-    var etoiles = 0;
-    final commentaire = TextEditingController();
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, modifier) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  t(context, 'Donner un avis'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var index = 1; index <= 5; index++)
-                      IconButton(
-                        iconSize: 34,
-                        icon: Icon(
-                          index <= etoiles
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: FsoPalette.splashGold,
-                        ),
-                        onPressed: () => modifier(() => etoiles = index),
-                      ),
-                  ],
-                ),
-                TextField(
-                  controller: commentaire,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    hintText: 'Commentaire (optionnel)',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: etoiles == 0
-                      ? null
-                      : () {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                t(context, 'Merci pour votre avis !'),
-                              ),
-                            ),
-                          );
-                        },
-                  child: Text(t(context, 'OK')),
-                ),
-              ],
-            ),
-          ),
+  void _tiroirAPropos(BuildContext context) {
+    _feuille(
+      context,
+      titre: t(context, 'À propos'),
+      contenu: [
+        _question(
+          context,
+          'Emploi du temps FSO · v$_version',
+          'Projet de Développement mobile (Licence IA / DI, semestre 5) de '
+              'la Faculté des Sciences d’Oujda, Université Mohammed Ier. '
+              'Encadrant : Pr. Aissa KERKOUR EL MIAD.',
         ),
-      ),
+        _question(
+          context,
+          'Équipe 37',
+          'Lahady Dine Kamal ISSOUF, Abdessamad NOUISSER et Mohamed Nour '
+              'LOTFI.',
+        ),
+        _question(
+          context,
+          'Données',
+          'Les filières, enseignants, salles et horaires sont fictifs : ils '
+              'servent à démontrer l’application.',
+        ),
+        _question(
+          context,
+          'Outils d’intelligence artificielle',
+          'Des assistants IA (Claude, GitHub Copilot) ont aidé au '
+              'développement. Leur usage est détaillé dans le rapport du '
+              'projet.',
+        ),
+      ],
     );
   }
 }

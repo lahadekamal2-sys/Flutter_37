@@ -43,6 +43,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(context, 'Alertes')),
         actions: [
           if (rappels.nombreAlertesNonLues > 0)
@@ -279,6 +280,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 : FontWeight.w700,
                           ),
                         ),
+                        if (!depliee && alerte.detail.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            alerte.detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: couleurs.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 3),
                         Text(
                           horodatage,

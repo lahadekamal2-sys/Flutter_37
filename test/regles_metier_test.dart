@@ -177,4 +177,71 @@ void main() {
       }
     });
   });
+  group('Prochaine séance et jour par défaut', () {
+    // Mardi 17h45 seulement : comme le planning GI S5 G1 de démonstration.
+    final planning = <int, List<Seance>>{
+      1: [_seance(horaire: '17:45 - 19:15', type: 'Cours')],
+      2: [
+        _seance(horaire: '10:00 - 11:30', matiere: 'B'),
+        _seance(horaire: '08:15 - 09:45', matiere: 'A'),
+      ],
+    };
+
+    test('le dimanche n\'est pas un jour de planning', () {
+      expect(indiceJourPlanning(DateTime(2026, 12, 13)), isNull); // dimanche
+      expect(indiceJourPlanning(DateTime(2026, 12, 14)), 0); // lundi
+      expect(indiceJourPlanning(DateTime(2026, 12, 19)), 5); // samedi
+    });
+
+    test('dimanche 15h16 : la séance de mardi est dans 50 h 29, pas 26 h', () {
+      final resultat = prochaineSeance(planning, DateTime(2026, 12, 13, 15, 16));
+      expect(resultat, isNotNull);
+      expect(resultat!.jour, 1);
+      expect(resultat.enCours, isFalse);
+      expect(resultat.minutesAvant, 2 * 24 * 60 + (17 * 60 + 45) - (15 * 60 + 16));
+    });
+
+    test('une séance en cours est signalée avec 0 minute', () {
+      final resultat = prochaineSeance(planning, DateTime(2026, 12, 15, 18, 0));
+      expect(resultat!.enCours, isTrue);
+      expect(resultat.minutesAvant, 0);
+    });
+
+    test('après la dernière séance, on passe au jour suivant', () {
+      final resultat = prochaineSeance(planning, DateTime(2026, 12, 15, 20, 0));
+      expect(resultat!.jour, 2);
+      expect(resultat.seance.matiere, 'A'); // tri par heure de début
+    });
+
+    test('les séances annulées sont ignorées et le filtre est respecté', () {
+      final avecAnnulee = <int, List<Seance>>{
+        0: [_seance(horaire: '08:15 - 09:45', annulee: true)],
+        3: [_seance(type: 'TP', horaire: '10:00 - 11:30')],
+      };
+      expect(
+        prochaineSeance(avecAnnulee, DateTime(2026, 12, 14, 7, 0))!.jour,
+        3,
+      );
+      expect(
+        prochaineSeance(
+          avecAnnulee,
+          DateTime(2026, 12, 14, 7, 0),
+          filtre: (seance) => seance.type == 'Cours',
+        ),
+        isNull,
+      );
+    });
+
+    test('jour par défaut : aujourd\'hui, ou le premier jour avec cours', () {
+      expect(jourParDefaut(planning, DateTime(2026, 12, 16)), 2); // mercredi
+      expect(jourParDefaut(planning, DateTime(2026, 12, 13)), 1); // dimanche
+      expect(jourParDefaut(const {}, DateTime(2026, 12, 13)), 0);
+    });
+
+    test('comparerHoraires trie sur l\'heure, pas sur le texte', () {
+      final horaires = ['10:00 - 11:30', '9:00 - 10:00', '08:15 - 09:45']
+        ..sort(comparerHoraires);
+      expect(horaires, ['08:15 - 09:45', '9:00 - 10:00', '10:00 - 11:30']);
+    });
+  });
 }

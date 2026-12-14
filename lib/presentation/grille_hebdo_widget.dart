@@ -15,7 +15,7 @@ class GrilleHebdoWidget extends StatelessWidget {
   final Map<int, List<Seance>> seancesParJour;
   final ValueChanged<Seance> onSeanceTap;
 
-  static const double _hauteurSeance = 115;
+  static const double _hauteurSeance = 92;
 
   List<Seance> _seancesPour(int jourIndex, String creneau) => [
     for (final seance in seancesParJour[jourIndex] ?? const <Seance>[])
@@ -53,68 +53,79 @@ class GrilleHebdoWidget extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final largeurTotale = constraints.maxWidth > 820
-            ? constraints.maxWidth
-            : 820.0;
-        const largeurColonneHeure = 120.0;
-        final largeurColonneJour =
-            (largeurTotale - largeurColonneHeure) / joursSemaine.length;
+        const largeurColonneHeure = 74.0;
+        const largeurMinJour = 124.0;
+        final disponible = constraints.maxWidth - 32 - largeurColonneHeure;
+        final largeurColonneJour = disponible / joursSemaine.length >
+                largeurMinJour
+            ? disponible / joursSemaine.length
+            : largeurMinJour;
 
+        // Colonne des heures fixe à gauche ; seuls les jours défilent en
+        // horizontal, donc l'heure d'une ligne reste toujours visible.
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: largeurTotale,
-              child: Column(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
                 children: [
-                  Row(
-                    children: [
-                      _celluleEntete('Horaire', largeurColonneHeure, colors),
-                      for (final jour in joursSemaine)
-                        _celluleEntete(jour, largeurColonneJour, colors),
-                    ],
-                  ),
+                  _celluleEntete('Horaire', largeurColonneHeure, colors),
                   for (final creneau in creneaux)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: largeurColonneHeure,
-                          height: _hauteurLigne(creneau),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainer,
-                            border: Border.all(color: colors.outlineVariant),
-                          ),
-                          child: Text(
-                            formaterHoraire(creneau),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
+                    Container(
+                      width: largeurColonneHeure,
+                      height: _hauteurLigne(creneau),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer,
+                        border: Border.all(color: colors.outlineVariant),
+                      ),
+                      child: Text(
+                        formaterHoraire(creneau),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
                         ),
-                        for (
-                          var jourIndex = 0;
-                          jourIndex < joursSemaine.length;
-                          jourIndex++
-                        )
-                          _cellule(
-                            context,
-                            _seancesPour(jourIndex, creneau),
-                            largeurColonneJour,
-                            _hauteurLigne(creneau),
-                          ),
-                      ],
+                      ),
                     ),
                 ],
               ),
-            ),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          for (final jour in joursSemaine)
+                            _celluleEntete(jour, largeurColonneJour, colors),
+                        ],
+                      ),
+                      for (final creneau in creneaux)
+                        Row(
+                          children: [
+                            for (
+                              var jourIndex = 0;
+                              jourIndex < joursSemaine.length;
+                              jourIndex++
+                            )
+                              _cellule(
+                                context,
+                                _seancesPour(jourIndex, creneau),
+                                largeurColonneJour,
+                                _hauteurLigne(creneau),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -150,7 +161,7 @@ class GrilleHebdoWidget extends StatelessWidget {
     return Container(
       width: largeur,
       height: hauteur,
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         border: Border.all(color: colors.outlineVariant),
@@ -168,20 +179,24 @@ class GrilleHebdoWidget extends StatelessWidget {
 
   Widget _tuile(BuildContext context, ColorScheme colors, Seance seance) {
     final modifiee = salleModifiee(seance);
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final accent = seance.annulee || modifiee
+        ? FsoPalette.redAccent
+        : FsoPalette.couleurType(seance.type, sombre: sombre);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: modifiee
-            ? colors.errorContainer
-            : seance.estimee
-            ? FsoPalette.amberAccent.withValues(alpha: 0.08)
-            : colors.surfaceContainerHighest,
+        color: accent.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => onSeanceTap(seance),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border(left: BorderSide(color: accent, width: 3)),
+            ),
+            padding: const EdgeInsets.fromLTRB(7, 6, 6, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -192,18 +207,16 @@ class GrilleHebdoWidget extends StatelessWidget {
                     Text(
                       seance.type,
                       style: TextStyle(
-                        color: modifiee
-                            ? colors.onErrorContainer
-                            : colors.onSurface,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 10,
+                        color: accent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10.5,
                       ),
                     ),
-                    if (modifiee)
+                    if (modifiee || seance.annulee)
                       Icon(
                         Icons.warning_amber_rounded,
                         size: 14,
-                        color: colors.onErrorContainer,
+                        color: FsoPalette.redAccent,
                         semanticLabel: 'Salle modifiée',
                       ),
                     if (seance.estimee)
@@ -224,22 +237,21 @@ class GrilleHebdoWidget extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
-                      color: modifiee
-                          ? colors.onErrorContainer
-                          : colors.onSurface,
+                      color: colors.onSurface,
+                      decoration: seance.annulee
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
                     ),
                   ),
                 ),
                 Text(
-                  '${seance.salle} · ${seance.enseignant}',
+                  seance.salle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: modifiee
-                        ? colors.onErrorContainer
-                        : colors.onSurfaceVariant,
+                    color: colors.onSurfaceVariant,
                     fontSize: 11,
                   ),
                 ),

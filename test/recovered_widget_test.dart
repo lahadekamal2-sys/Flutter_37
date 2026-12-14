@@ -542,7 +542,7 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('GI · S3'), findsOneWidget);
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
     expect(find.text('Emploi du temps'), findsOneWidget);
@@ -563,7 +563,7 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('IA · S5'), findsOneWidget);
     expect(find.text("Section Aujourd'hui"), findsNothing);
     expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
@@ -697,8 +697,7 @@ void main() {
     expect(find.text('Apparence & thème'), findsOneWidget);
     expect(find.text("Centre d'aide (FAQ)"), findsOneWidget);
     expect(find.text('Confidentialité & données'), findsOneWidget);
-    expect(find.text('Contacter le support'), findsOneWidget);
-    expect(find.text('Donner un avis'), findsOneWidget);
+    expect(find.text('À propos'), findsOneWidget);
     expect(find.textContaining('Recharger'), findsNothing);
 
     await tester.tap(find.text('Confidentialité & données'));
@@ -707,14 +706,12 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.tap(find.text('À propos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Donner un avis'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining('Équipe 37'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Équipe 37'), findsNothing);
   });
 
   testWidgets('La langue bascule l\'interface et persiste', (
@@ -808,7 +805,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('GI · S3 · G3'), findsOneWidget);
     expect(find.text('CONTINUER'), findsNothing);
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
@@ -885,7 +882,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     expect(find.text('CONTINUER'), findsNothing);
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('IA · S5'), findsOneWidget);
   });
 
   testWidgets('La console admin se configure puis se verrouille', (
