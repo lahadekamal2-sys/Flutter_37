@@ -87,21 +87,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
     '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
   );
 
-  String _duree(int minutes) {
-    if (minutes < 60) return t(context, '$minutes min');
-    if (minutes >= 24 * 60) {
-      final jours = minutes ~/ (24 * 60);
-      final heuresReste = (minutes % (24 * 60)) ~/ 60;
-      return heuresReste == 0
-          ? '$jours ${t(context, 'j')}'
-          : '$jours ${t(context, 'j')} ${heuresReste}h';
-    }
-    final heures = minutes ~/ 60;
-    final restantes = minutes % 60;
-    return restantes == 0
-        ? '${heures}h'
-        : '$heures${t(context, 'h ')}$restantes${t(context, 'min')}';
-  }
+  String _duree(int minutes) => libelleDuree(context, minutes);
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +123,11 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 const SizedBox(height: 20),
                 _sectionAujourdhui(context, seancesDuJour),
                 const SizedBox(height: 20),
-                _sectionProchaine(context, prochaine),
+                if (prochaine != null &&
+                    !seancesDuJour.any((s) => s.id != null
+                        ? s.id == prochaine.seance.id
+                        : identical(s, prochaine.seance)))
+                  _sectionProchaine(context, prochaine),
               ],
             ),
           ),
@@ -393,10 +383,15 @@ class TuileSeance extends StatelessWidget {
     required this.duree,
     required this.heure,
     required this.onOuvrir,
+    this.estAujourdhui = true,
   });
 
   final Seance seance;
   final DateTime maintenant;
+
+  /// Faux quand la tuile appartient à un autre jour que aujourd'hui : aucun
+  /// décompte ni statut « en cours » (l'heure seule ne suffit pas).
+  final bool estAujourdhui;
   final String Function(int minutes) duree;
   final String Function(int minutes) heure;
   final VoidCallback onOuvrir;
@@ -409,16 +404,18 @@ class TuileSeance extends StatelessWidget {
     final horaire = lireHoraire(seance.horaire);
     final statut = seance.annulee
         ? StatutSeance.passee
-        : statutHoraire(seance.horaire, maintenant);
+        : estAujourdhui
+        ? statutHoraire(seance.horaire, maintenant)
+        : StatutSeance.aVenir;
     final accent = seance.annulee || modifiee
         ? FsoPalette.redAccent
         : FsoPalette.couleurType(seance.type, sombre: sombre);
 
     final minutesActuelles = maintenant.hour * 60 + maintenant.minute;
-    final minutesAvant = horaire == null
+    final minutesAvant = horaire == null || !estAujourdhui
         ? null
         : horaire.debut - minutesActuelles;
-    final minutesRestantes = horaire == null
+    final minutesRestantes = horaire == null || !estAujourdhui
         ? null
         : horaire.fin - minutesActuelles;
 
@@ -604,7 +601,7 @@ class _TagType extends StatelessWidget {
   Widget build(BuildContext context) {
     final couleur = FsoPalette.couleurType(seance.type, sombre: sombre);
     final libelle = switch (seance.typeSeance) {
-      TypeSeance.cours => t(context, 'Cours'),
+      TypeSeance.cours => 'CM',
       TypeSeance.td => 'TD',
       TypeSeance.tp => 'TP',
       null => seance.type,

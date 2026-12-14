@@ -180,23 +180,24 @@ class GrilleHebdoWidget extends StatelessWidget {
   Widget _tuile(BuildContext context, ColorScheme colors, Seance seance) {
     final modifiee = salleModifiee(seance);
     final sombre = Theme.of(context).brightness == Brightness.dark;
-    final accent = seance.annulee || modifiee
+    final alerte = seance.annulee || modifiee;
+    // Bloc neutre fondu dans le fond ; seule l'étiquette CM/TD/TP est colorée
+    // (rouge + léger fond rouge si la séance est modifiée ou annulée).
+    final accent = alerte
         ? FsoPalette.redAccent
         : FsoPalette.couleurType(seance.type, sombre: sombre);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: accent.withValues(alpha: 0.13),
+        color: alerte
+            ? FsoPalette.redAccent.withValues(alpha: 0.10)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => onSeanceTap(seance),
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border(left: BorderSide(color: accent, width: 3)),
-            ),
-            padding: const EdgeInsets.fromLTRB(7, 6, 6, 6),
+            padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -176,6 +176,16 @@ class _SelectionScreenState extends State<SelectionScreen>
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                Text(
+                                  t(context, 'Bienvenue'),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                                SizedBox(height: compact ? 10 : 14),
                                 // Appui long = console d'administration
                                 // cachée ; le simple tap ne déclenche rien.
                                 GestureDetector(
@@ -184,27 +194,6 @@ class _SelectionScreenState extends State<SelectionScreen>
                                 ),
                                 SizedBox(height: compact ? 14 : 20),
                                 _bulleUniversite(context),
-                                SizedBox(height: compact ? 12 : 20),
-                                Text(
-                                  'Faculté des Sciences d’Oujda',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: secondaire,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                SizedBox(height: compact ? 4 : 8),
-                                Text(
-                                  t(
-                                    context,
-                                    'Choisissez votre filière, votre semestre et votre groupe.',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 13,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
@@ -230,15 +219,6 @@ class _SelectionScreenState extends State<SelectionScreen>
                                     style: TextStyle(
                                       color: theme.colorScheme.onSurface,
                                       fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    t(
-                                      context,
-                                      'Rouvrir directement mon planning sur cet appareil.',
-                                    ),
-                                    style: TextStyle(
-                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                   onChanged: (value) {
@@ -293,7 +273,7 @@ class _SelectionScreenState extends State<SelectionScreen>
     );
   }
 
-  /// Bulle blanche ajustée contenant uniquement « Université Mohammed Ier ».
+  /// Bulle blanche ajustée contenant uniquement « Faculté des Sciences d’Oujda ».
   Widget _bulleUniversite(BuildContext context) {
     final theme = Theme.of(context);
     return Align(
@@ -308,7 +288,7 @@ class _SelectionScreenState extends State<SelectionScreen>
             boxShadow: FsoPalette.ombreDouce(theme.brightness, blur: 8),
           ),
           child: Text(
-            t(context, 'Université Mohammed Ier'),
+            t(context, 'Faculté des Sciences d’Oujda'),
             style: TextStyle(
               fontFamily: FsoTypographie.famille,
               color: theme.colorScheme.onSurface,

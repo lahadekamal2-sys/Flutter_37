@@ -385,6 +385,8 @@ class _PlanningScreenState extends State<PlanningScreen>
                     child: TuileSeance(
                       seance: seances[index],
                       maintenant: DateTime.now(),
+                      estAujourdhui:
+                          indiceJourPlanning(DateTime.now()) == jourChoisi,
                       duree: (minutes) => _duree(minutes),
                       heure: (minutes) => _heure(minutes),
                       onOuvrir: () => _afficherDetail(seances[index]),
@@ -626,6 +628,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                 child: TuileSeance(
                   seance: seances[index],
                   maintenant: DateTime.now(),
+                  estAujourdhui: isSameDay(_selectedDay, DateTime.now()),
                   duree: (minutes) => _duree(minutes),
                   heure: (minutes) => _heure(minutes),
                   onOuvrir: () => _afficherDetail(seances[index]),
@@ -856,10 +859,5 @@ class _PlanningScreenState extends State<PlanningScreen>
     '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
   );
 
-  String _duree(int minutes) {
-    if (minutes < 60) return '$minutes min';
-    final heures = minutes ~/ 60;
-    final restantes = minutes % 60;
-    return restantes == 0 ? '${heures}h' : '$heures h $restantes min';
-  }
+  String _duree(int minutes) => libelleDuree(context, minutes);
 }

@@ -21,3 +21,17 @@ String libelleDate(BuildContext context, DateTime date) {
         '${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 }
+
+/// Durée lisible partout pareil : « 45 min », « 3 h 53 min », « 2 j 2 h ».
+String libelleDuree(BuildContext context, int minutes) {
+  if (minutes < 60) return '$minutes min';
+  if (minutes >= 24 * 60) {
+    final jours = minutes ~/ (24 * 60);
+    final heuresReste = (minutes % (24 * 60)) ~/ 60;
+    final j = t(context, 'j');
+    return heuresReste == 0 ? '$jours $j' : '$jours $j $heuresReste h';
+  }
+  final heures = minutes ~/ 60;
+  final restantes = minutes % 60;
+  return restantes == 0 ? '$heures h' : '$heures h $restantes min';
+}

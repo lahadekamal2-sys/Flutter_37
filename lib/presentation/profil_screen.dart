@@ -62,16 +62,8 @@ class ProfilScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t(context, 'Faculté des Sciences d’Oujda'),
+                      t(context, 'Votre profil'),
                       style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      t(context, 'Université Mohammed Ier'),
-                      style: TextStyle(
-                        color: couleurs.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
                     ),
                   ],
                 ),
@@ -147,9 +139,15 @@ class ProfilScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 12),
                               Text(
-                                entree.$2.value
-                                    .map((s) => s.value.type)
-                                    .toSet()
+                                (entree.$2.value
+                                        .map((s) => s.value.type)
+                                        .toSet()
+                                        .toList()
+                                      ..sort(
+                                        (a, b) => _rangType(a).compareTo(
+                                          _rangType(b),
+                                        ),
+                                      ))
                                     .join(' · '),
                                 style: TextStyle(
                                   color: couleurs.primary,
@@ -170,6 +168,13 @@ class ProfilScreen extends StatelessWidget {
       ),
     );
   }
+
+  static int _rangType(String type) => switch (type) {
+    'CM' => 0,
+    'TD' => 1,
+    'TP' => 2,
+    _ => 3,
+  };
 
   /// Accès caché à la console d'administration : appui long sur le blason
   /// (fiche §4 écran 1 — le simple tap ne déclenche rien).

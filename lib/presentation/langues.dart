@@ -217,9 +217,8 @@ const _traductions = <Langue, Map<String, String>>{
     'Merci pour votre avis !': 'Thanks for your feedback!',
     'Sélection': 'Selection',
     // Sélection
-    'Université Mohammed Ier': 'Mohammed First University',
-    'Choisissez votre filière, votre semestre et votre groupe.':
-        'Choose your programme, semester and group.',
+    'Faculté des Sciences d’Oujda': 'Faculty of Sciences of Oujda',
+    'Votre profil': 'Your profile',
     'Filière': 'Programme',
     'Semestre': 'Semester',
     'Groupe': 'Group',
@@ -368,9 +367,8 @@ const _traductions = <Langue, Map<String, String>>{
     'Merci pour votre avis !': 'شكراً على تقييمكم!',
     'Sélection': 'الاختيار',
     // Sélection
-    'Université Mohammed Ier': 'جامعة محمد الأول',
-    'Choisissez votre filière, votre semestre et votre groupe.':
-        'اختر تخصصك وفصلك ومجموعتك.',
+    'Faculté des Sciences d’Oujda': 'كلية العلوم بوجدة',
+    'Votre profil': 'ملفك الشخصي',
     'Filière': 'التخصص',
     'Semestre': 'الفصل',
     'Groupe': 'المجموعة',

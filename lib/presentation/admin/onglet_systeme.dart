@@ -46,20 +46,18 @@ class _OngletSystemeState extends State<_OngletSysteme>
               const SizedBox(height: 10),
               TextField(
                 controller: _titreAnnonce,
-                decoration: InputDecoration(
-                  hintText: t(context, 'Annonce officielle'),
-                ),
+                decoration: InputDecoration(hintText: t(context, 'Titre')),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _texteAnnonce,
                 maxLines: 2,
-                decoration: const InputDecoration(hintText: 'Message…'),
+                decoration: InputDecoration(hintText: t(context, 'Message')),
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
                 icon: const Icon(Icons.campaign_rounded, size: 17),
-                label: Text(t(context, 'Annonces')),
+                label: Text(t(context, 'Publier')),
                 onPressed: () async {
                   final messager = ScaffoldMessenger.of(context);
                   final rappels = context.read<RappelsProvider>();
@@ -86,14 +84,14 @@ class _OngletSystemeState extends State<_OngletSysteme>
             children: [
               _titreCarteAdmin(
                 context,
-                t(context, 'Configurer le code administrateur'),
+                t(context, 'Changer le code administrateur'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _ancienCode,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: t(context, 'Code administrateur'),
+                  labelText: t(context, 'Code actuel'),
                 ),
               ),
               const SizedBox(height: 8),
@@ -101,7 +99,7 @@ class _OngletSystemeState extends State<_OngletSysteme>
                 controller: _nouveauCode,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: t(context, 'Configurer le code administrateur'),
+                  labelText: t(context, 'Nouveau code'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -123,7 +121,7 @@ class _OngletSystemeState extends State<_OngletSysteme>
                     messager.showSnackBar(SnackBar(content: Text('$erreur')));
                   }
                 },
-                child: Text(t(context, 'OK')),
+                child: Text(t(context, 'Mettre à jour')),
               ),
             ],
           ),
