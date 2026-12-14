@@ -52,8 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               icon: const Icon(Icons.done_all_rounded),
               onPressed: rappels.marquerToutesLues,
             ),
-          if (rappels.alertes.isNotEmpty)
-            IconButton(
+          IconButton(
             tooltip: t(context, 'Vider l\'historique'),
             icon: const Icon(Icons.delete_sweep_outlined),
             onPressed: () => _confirmerVidage(context),
