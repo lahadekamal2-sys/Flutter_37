@@ -148,8 +148,6 @@ class _SelectionScreenState extends State<SelectionScreen>
     final selection = reglages.selection!;
 
     final theme = Theme.of(context);
-    final secondaire =
-        theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
