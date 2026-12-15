@@ -155,14 +155,18 @@ class _OngletApercuState extends State<_OngletApercu>
             ),
           ),
         ];
-        return ListView(
+        // Colonne dans un défilement simple : quelques cartes seulement, toutes
+        // construites d'emblée (pas de construction paresseuse hors écran).
+        return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
-            for (final (index, carte) in cartes.indexed) ...[
-              ApparitionCascade(index: index, child: carte),
-              const SizedBox(height: 14),
+          child: Column(
+            children: [
+              for (final (index, carte) in cartes.indexed) ...[
+                ApparitionCascade(index: index, child: carte),
+                const SizedBox(height: 14),
+              ],
             ],
-          ],
+          ),
         );
       },
     );
