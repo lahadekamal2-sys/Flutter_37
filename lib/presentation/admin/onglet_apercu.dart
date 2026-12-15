@@ -84,13 +84,15 @@ class _OngletApercuState extends State<_OngletApercu>
           (m, v) => v > m ? v : m,
         );
         final cartes = <Widget>[
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.1,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 72,
+            ),
             children: [
               for (final kpi in kpis) _kpi(context, kpi.$1, kpi.$2, kpi.$3),
             ],
