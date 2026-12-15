@@ -120,6 +120,24 @@ class _OngletApercuState extends State<_OngletApercu>
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _titreCarteAdmin(context, t(context, 'Activité récente')),
+                const SizedBox(height: 10),
+                if (vue.journal.isEmpty)
+                  Text(
+                    t(context, 'Aucune modification pour le moment.'),
+                    style: TextStyle(color: couleurs.onSurfaceVariant),
+                  )
+                else
+                  for (final entree in vue.journal.take(6))
+                    _ligneJournal(context, entree),
+              ],
+            ),
+          ),
+          _carteAdmin(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 _titreCarteAdmin(context, t(context, 'Charge de la semaine')),
                 const SizedBox(height: 2),
                 Text(
@@ -131,24 +149,6 @@ class _OngletApercuState extends State<_OngletApercu>
                 ),
                 const SizedBox(height: 12),
                 _carteChaleur(context, vue.occupation),
-              ],
-            ),
-          ),
-          _carteAdmin(
-            context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _titreCarteAdmin(context, t(context, 'Activité récente')),
-                const SizedBox(height: 10),
-                if (vue.journal.isEmpty)
-                  Text(
-                    t(context, 'Aucune modification pour le moment.'),
-                    style: TextStyle(color: couleurs.onSurfaceVariant),
-                  )
-                else
-                  for (final entree in vue.journal.take(6))
-                    _ligneJournal(context, entree),
               ],
             ),
           ),
