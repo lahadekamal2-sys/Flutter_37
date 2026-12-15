@@ -54,20 +54,8 @@ class ProfilScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 28),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t(context, 'Votre profil'),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-              ),
               _carteIdentite(
                 context,
                 couleurs,

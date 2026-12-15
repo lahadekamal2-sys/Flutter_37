@@ -25,14 +25,10 @@ class AccueilScreen extends StatefulWidget {
     super.key,
     required this.selection,
     required this.onVoirSemaine,
-    this.onChangerGroupe,
   });
 
   final Selection selection;
   final VoidCallback onVoirSemaine;
-
-  /// Ouvre le choix filière / semestre / groupe (chevron de l'en-tête).
-  final VoidCallback? onChangerGroupe;
 
   @override
   State<AccueilScreen> createState() => _AccueilScreenState();
@@ -173,63 +169,29 @@ class _AccueilScreenState extends State<AccueilScreen> {
     );
   }
 
-  /// Bannière : logo, profil (filière · semestre · groupe) et date du jour.
+  /// En-tête sobre : un simple « Bienvenue » et le logo. Le profil se trouve
+  /// dans l'onglet Profil et la date dans l'icône de navigation.
   Widget _banniere(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
-    final selection = widget.selection;
-    final codeFiliere = selection.filiere.split(' — ').first.trim();
-    return Material(
-      color: couleurs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: couleurs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onChangerGroupe,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+      child: Row(
         children: [
-          const FsoLogoMark(taille: 56),
-          const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$codeFiliere · ${selection.semestre} · ${selection.groupe}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: FsoTypographie.famille,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    height: 1.1,
-                    color: couleurs.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  libelleDate(context, _maintenant),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: couleurs.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            child: Text(
+              t(context, 'Bienvenue'),
+              style: TextStyle(
+                fontFamily: FsoTypographie.famille,
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                height: 1.1,
+                color: couleurs.onSurface,
+              ),
             ),
           ),
-          if (widget.onChangerGroupe != null)
-            Icon(
-              Icons.expand_more_rounded,
-              color: couleurs.onSurfaceVariant,
-              semanticLabel: t(context, 'Modifier'),
-            ),
+          const FsoLogoMark(taille: 44),
         ],
-      ),
-        ),
       ),
     );
   }
@@ -522,7 +484,7 @@ class TuileSeance extends StatelessWidget {
                       ],
                       Flexible(
                         child: Text(
-                        formaterHoraire(seance.horaire),
+                        formaterHoraire(seance.horaire).replaceAll(' - ', '–'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

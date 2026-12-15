@@ -307,6 +307,21 @@ Future<void> _franchirVerrou(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Ouvre l'onglet Profil et vérifie la sélection active (l'accueil n'affiche
+/// plus le profil : il se trouve uniquement dans l'onglet Profil).
+Future<void> _verifierProfil(
+  WidgetTester tester,
+  String filiere,
+  String semestre, [
+  String? groupe,
+]) async {
+  await tester.tap(find.text('Profil').last);
+  await tester.pumpAndSettle();
+  expect(find.text(filiere), findsOneWidget);
+  expect(find.text(semestre), findsWidgets);
+  if (groupe != null) expect(find.text(groupe), findsWidgets);
+}
+
 void main() {
   setUp(
     () =>
@@ -542,7 +557,7 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('GI · S3'), findsOneWidget);
+    await _verifierProfil(tester, 'GI — Génie informatique', 'S3');
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
     expect(find.text('Emploi du temps'), findsOneWidget);
@@ -563,7 +578,10 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('IA · S5'), findsOneWidget);
+    expect(find.text('Bienvenue'), findsOneWidget);
+    await _verifierProfil(tester, 'IA — Intelligence artificielle', 'S5');
+    await tester.tap(find.text("Aujourd'hui").last);
+    await tester.pumpAndSettle();
     expect(find.text("Section Aujourd'hui"), findsNothing);
     expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
@@ -805,7 +823,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('GI · S3 · G3'), findsOneWidget);
+    await _verifierProfil(tester, 'GI — Génie informatique', 'S3', 'G3');
     expect(find.text('CONTINUER'), findsNothing);
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
@@ -882,7 +900,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     expect(find.text('CONTINUER'), findsNothing);
-    expect(find.textContaining('IA · S5'), findsOneWidget);
+    await _verifierProfil(tester, 'IA — Intelligence artificielle', 'S5');
   });
 
   testWidgets('La console admin se configure puis se verrouille', (

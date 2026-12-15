@@ -135,25 +135,6 @@ class _OngletApercuState extends State<_OngletApercu>
               ],
             ),
           ),
-          _carteAdmin(
-            context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _titreCarteAdmin(context, t(context, 'Charge de la semaine')),
-                const SizedBox(height: 2),
-                Text(
-                  t(context, 'Séances simultanées, tous groupes confondus'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: couleurs.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _carteChaleur(context, vue.occupation),
-              ],
-            ),
-          ),
         ];
         // Colonne dans un défilement simple : quelques cartes seulement, toutes
         // construites d'emblée (pas de construction paresseuse hors écran).
@@ -183,7 +164,6 @@ class _OngletApercuState extends State<_OngletApercu>
     final selections = await selectionsFuture;
     final plannings = await Future.wait(selections.map(gestion.lirePlanning));
     final seancesParFiliere = <String, int>{};
-    final occupation = <String, List<int>>{};
     var totalSeances = 0;
     for (var index = 0; index < selections.length; index++) {
       final selection = selections[index];
@@ -193,17 +173,6 @@ class _OngletApercuState extends State<_OngletApercu>
         (total, seances) => total + seances.length,
       );
       totalSeances += total;
-      for (final jour in planning.entries) {
-        if (jour.key < 0 || jour.key >= joursSemaine.length) continue;
-        for (final seance in jour.value) {
-          if (seance.annulee) continue;
-          final ligne = occupation.putIfAbsent(
-            seance.horaire,
-            () => List<int>.filled(joursSemaine.length, 0),
-          );
-          ligne[jour.key]++;
-        }
-      }
       seancesParFiliere[selection.filiere] =
           (seancesParFiliere[selection.filiere] ?? 0) + total;
     }
@@ -213,10 +182,6 @@ class _OngletApercuState extends State<_OngletApercu>
       journal: journal,
       totalSeances: totalSeances,
       seancesParFiliere: seancesParFiliere,
-      occupation: Map.fromEntries(
-        occupation.entries.toList()
-          ..sort((a, b) => comparerHoraires(a.key, b.key)),
-      ),
     );
   }
 }
@@ -227,7 +192,6 @@ typedef _VueApercu = ({
   List<EntreeJournal> journal,
   int totalSeances,
   Map<String, int> seancesParFiliere,
-  Map<String, List<int>> occupation,
 });
 
 /// Carte KPI : icône, valeur qui monte jusqu'à son total, libellé.
@@ -339,89 +303,6 @@ Widget _barreFiliere(BuildContext context, String nom, int valeur, int max) {
         ),
       ],
     ),
-  );
-}
-
-/// Carte de chaleur : lignes = créneaux, colonnes = jours ; l'intensité
-/// montre combien de séances ont lieu en même temps.
-Widget _carteChaleur(BuildContext context, Map<String, List<int>> occupation) {
-  final couleurs = Theme.of(context).colorScheme;
-  if (occupation.isEmpty) {
-    return Text('—', style: TextStyle(color: couleurs.onSurfaceVariant));
-  }
-  var maximum = 1;
-  for (final ligne in occupation.values) {
-    for (final v in ligne) {
-      if (v > maximum) maximum = v;
-    }
-  }
-  Widget enTete(String texte) => Expanded(
-    child: Center(
-      child: Text(
-        texte,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: couleurs.onSurfaceVariant,
-        ),
-      ),
-    ),
-  );
-  return Column(
-    children: [
-      Row(
-        children: [
-          const SizedBox(width: 74),
-          for (final jour in joursSemaine)
-            enTete(t(context, jour).substring(0, 3)),
-        ],
-      ),
-      const SizedBox(height: 6),
-      for (final ligne in occupation.entries)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 74,
-                child: Text(
-                  formaterHoraire(ligne.key),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: couleurs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              for (final v in ligne.value)
-                Expanded(
-                  child: Container(
-                    height: 30,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: v == 0
-                          ? couleurs.outlineVariant.withValues(alpha: 0.35)
-                          : couleurs.primary.withValues(
-                              alpha: 0.18 + 0.72 * v / maximum,
-                            ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      v == 0 ? '' : '$v',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: v / maximum > 0.55
-                            ? Colors.white
-                            : _encreAdmin(context),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-    ],
   );
 }
 
