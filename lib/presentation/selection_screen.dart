@@ -161,7 +161,9 @@ class _SelectionScreenState extends State<SelectionScreen>
                       ? contraintes.maxHeight - 32
                       : contraintes.maxHeight,
                 ),
-                child: Center(
+                child: Align(
+                  // Contenu remonté : légèrement au-dessus du centre.
+                  alignment: const Alignment(0, -0.45),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 460),
                     child: Padding(
@@ -174,16 +176,6 @@ class _SelectionScreenState extends State<SelectionScreen>
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  t(context, 'Bienvenue'),
-                                  style: TextStyle(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                                SizedBox(height: compact ? 10 : 14),
                                 // Appui long = console d'administration
                                 // cachée ; le simple tap ne déclenche rien.
                                 GestureDetector(

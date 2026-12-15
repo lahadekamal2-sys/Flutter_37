@@ -229,6 +229,13 @@ class _OngletSeancesState extends State<_OngletSeances>
             child: DropdownButtonFormField<String>(
               initialValue: scope.filiere,
               isExpanded: true,
+              selectedItemBuilder: (context) => [
+                for (final filiere in catalogue.keys.toList()..sort())
+                  Text(
+                    filiere.split(' — ').first.trim(),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
               decoration: InputDecoration(
                 labelText: t(context, 'Filière'),
                 contentPadding: const EdgeInsets.symmetric(

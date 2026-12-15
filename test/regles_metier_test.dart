@@ -244,4 +244,58 @@ void main() {
       expect(horaires, ['08:15 - 09:45', '9:00 - 10:00', '10:00 - 11:30']);
     });
   });
+
+  group('Salles libres', () {
+    // Lundi 14 décembre 2026 à 09:00.
+    final lundi9h = DateTime(2026, 12, 14, 9);
+    final planning = <int, List<Seance>>{
+      0: [
+        _seance(salle: 'Bloc C · Salle C1'),
+        _seance(
+          horaire: '08:15 - 09:45',
+          salle: 'Amphi A',
+          annulee: true,
+        ),
+      ],
+    };
+    const locaux = ['Bloc C · Salle C1', 'Amphi A', 'Labo Biologie'];
+
+    test('une salle occupée est exclue, une salle annulée reste libre', () {
+      expect(
+        sallesLibres(
+          locaux: locaux,
+          plannings: [planning],
+          maintenant: lundi9h,
+        ),
+        ['Amphi A', 'Labo Biologie'],
+      );
+    });
+
+    test('hors des heures de cours, aucune liste (pas de « tout est libre »)', () {
+      expect(
+        sallesLibres(
+          locaux: locaux,
+          plannings: [planning],
+          maintenant: DateTime(2026, 12, 14, 12),
+        ),
+        isEmpty,
+      );
+      // Dimanche : aucun cours.
+      expect(
+        sallesLibres(
+          locaux: locaux,
+          plannings: [planning],
+          maintenant: DateTime(2026, 12, 13, 9),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('la fin du créneau est exclusive', () {
+      expect(
+        seancesEnCours([planning], DateTime(2026, 12, 14, 9, 45)),
+        isEmpty,
+      );
+    });
+  });
 }

@@ -11,6 +11,7 @@ import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/repositories.dart';
 import 'ajouter_seance_screen.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';

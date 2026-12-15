@@ -14,6 +14,7 @@ import 'format_date.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
+import 'widgets/carte_salles_libres.dart';
 import 'widgets/fso_logo_mark.dart';
 
 /// Écran Aujourd'hui — fiche §4 écran 2 : pull-to-refresh, bannière
@@ -24,10 +25,14 @@ class AccueilScreen extends StatefulWidget {
     super.key,
     required this.selection,
     required this.onVoirSemaine,
+    this.onChangerGroupe,
   });
 
   final Selection selection;
   final VoidCallback onVoirSemaine;
+
+  /// Ouvre le choix filière / semestre / groupe (chevron de l'en-tête).
+  final VoidCallback? onChangerGroupe;
 
   @override
   State<AccueilScreen> createState() => _AccueilScreenState();
@@ -93,17 +98,46 @@ class _AccueilScreenState extends State<AccueilScreen> {
   Widget build(BuildContext context) {
     final planning = context.watch<PlanningProvider>();
     final jourActuel = _jourActuel;
-    final seancesDuJour = [
+    final toutesDuJour = [
       if (jourActuel != null)
-        for (final seance in planning.seances[jourActuel] ?? const <Seance>[])
-          if (_correspondAuFiltre(seance)) seance,
+        ...(planning.seances[jourActuel] ?? const <Seance>[]),
+    ];
+    final seancesDuJour = [
+      for (final seance in toutesDuJour)
+        if (_correspondAuFiltre(seance)) seance,
     ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
+    final compteurs = <String, int>{
+      'Tous': toutesDuJour.length,
+      'Cours': toutesDuJour
+          .where((s) => s.typeSeance == TypeSeance.cours)
+          .length,
+      'TD': toutesDuJour.where((s) => s.typeSeance == TypeSeance.td).length,
+      'TP': toutesDuJour.where((s) => s.typeSeance == TypeSeance.tp).length,
+    };
 
     final prochaine = prochaineSeance(
       planning.seances,
       _maintenant,
       filtre: _correspondAuFiltre,
     );
+    // Journée finie (ou vide) : la prochaine séance passe avant la liste.
+    final journeeFinie =
+        seancesDuJour.isEmpty ||
+        seancesDuJour.every(
+          (s) =>
+              s.annulee ||
+              statutHoraire(s.horaire, _maintenant) == StatutSeance.passee,
+        );
+    final afficherProchaine =
+        prochaine != null &&
+        !seancesDuJour.any(
+          (s) => s.id != null
+              ? s.id == prochaine.seance.id
+              : identical(s, prochaine.seance),
+        );
+    final blocProchaine = afficherProchaine
+        ? _sectionProchaine(context, prochaine)
+        : null;
 
     return SafeArea(
       top: true,
@@ -119,15 +153,18 @@ class _AccueilScreenState extends State<AccueilScreen> {
               children: [
                 _banniere(context),
                 const SizedBox(height: 12),
-                _segmentFiltres(context),
+                _segmentFiltres(context, compteurs),
                 const SizedBox(height: 20),
+                if (blocProchaine != null && journeeFinie) ...[
+                  blocProchaine,
+                  const SizedBox(height: 20),
+                ],
                 _sectionAujourdhui(context, seancesDuJour),
-                const SizedBox(height: 20),
-                if (prochaine != null &&
-                    !seancesDuJour.any((s) => s.id != null
-                        ? s.id == prochaine.seance.id
-                        : identical(s, prochaine.seance)))
-                  _sectionProchaine(context, prochaine),
+                if (blocProchaine != null && !journeeFinie) ...[
+                  const SizedBox(height: 20),
+                  blocProchaine,
+                ],
+                CarteSallesLibres(maintenant: _maintenant),
               ],
             ),
           ),
@@ -141,14 +178,18 @@ class _AccueilScreenState extends State<AccueilScreen> {
     final couleurs = Theme.of(context).colorScheme;
     final selection = widget.selection;
     final codeFiliere = selection.filiere.split(' — ').first.trim();
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: couleurs.surface,
+    return Material(
+      color: couleurs.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: couleurs.outlineVariant),
+        side: BorderSide(color: couleurs.outlineVariant),
       ),
-      child: Row(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onChangerGroupe,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
         children: [
           const FsoLogoMark(taille: 56),
           const SizedBox(width: 14),
@@ -180,13 +221,21 @@ class _AccueilScreenState extends State<AccueilScreen> {
               ],
             ),
           ),
+          if (widget.onChangerGroupe != null)
+            Icon(
+              Icons.expand_more_rounded,
+              color: couleurs.onSurfaceVariant,
+              semanticLabel: t(context, 'Modifier'),
+            ),
         ],
+      ),
+        ),
       ),
     );
   }
 
   /// Segment unique [Tous | Cours | TD | TP] sur fond bande de segments.
-  Widget _segmentFiltres(BuildContext context) {
+  Widget _segmentFiltres(BuildContext context, Map<String, int> compteurs) {
     final couleurs = Theme.of(context).colorScheme;
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final fondSegment = sombre
@@ -214,22 +263,36 @@ class _AccueilScreenState extends State<AccueilScreen> {
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    filtre == 'Tous'
-                        ? t(context, 'Tous')
-                        : filtre == 'Cours'
-                        ? t(context, 'Cours')
-                        : filtre,
-                    style: TextStyle(
-                      fontFamily: FsoTypographie.famille,
-                      fontSize: 12.5,
-                      fontWeight: _filtreSelectionne == filtre
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: _filtreSelectionne == filtre
-                          ? couleurs.onSurface
-                          : couleurs.onSurfaceVariant,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        filtre == 'Tous' || filtre == 'Cours'
+                            ? t(context, filtre)
+                            : filtre,
+                        style: TextStyle(
+                          fontFamily: FsoTypographie.famille,
+                          fontSize: 12.5,
+                          fontWeight: _filtreSelectionne == filtre
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _filtreSelectionne == filtre
+                              ? couleurs.onSurface
+                              : couleurs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${compteurs[filtre] ?? 0}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: couleurs.onSurfaceVariant.withValues(
+                            alpha: 0.8,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -411,6 +474,7 @@ class TuileSeance extends StatelessWidget {
         ? FsoPalette.redAccent
         : FsoPalette.couleurType(seance.type, sombre: sombre);
 
+    final terminee = estAujourdhui && !seance.annulee && statut == StatutSeance.passee;
     final minutesActuelles = maintenant.hour * 60 + maintenant.minute;
     final minutesAvant = horaire == null || !estAujourdhui
         ? null
@@ -423,7 +487,7 @@ class TuileSeance extends StatelessWidget {
       child: FlashChangement(
         valeur: '${seance.salle}|${seance.annulee}',
         child: AnimatedOpacity(
-          opacity: seance.annulee ? 0.6 : 1,
+          opacity: seance.annulee ? 0.6 : (terminee ? 0.55 : 1),
           duration: FsoMouvement.courte,
           curve: FsoMouvement.courbe,
           child: InkWell(
@@ -448,14 +512,26 @@ class TuileSeance extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        formaterHeure(seance.horaire.split(' - ').first),
+                      if (terminee) ...[
+                        Icon(
+                          Icons.check_rounded,
+                          size: 14,
+                          color: couleurs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      Flexible(
+                        child: Text(
+                        formaterHoraire(seance.horaire),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: accent,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           fontFeatures: FsoTypographie.chiffresTabulaires,
                         ),
+                      ),
                       ),
                       const SizedBox(width: 8),
                       HeroSeance(

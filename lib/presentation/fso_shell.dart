@@ -120,6 +120,7 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
       0 => AccueilScreen(
         selection: selection,
         onVoirSemaine: () => _allerVers(1),
+        onChangerGroupe: _changerSelection,
       ),
       1 => const PlanningScreen(),
       2 => const NotificationsScreen(),

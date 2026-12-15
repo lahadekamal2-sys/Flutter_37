@@ -524,3 +524,41 @@ bool _seanceIdentiqueDansGroupes(Seance a, Seance b) =>
     a.annulee == b.annulee &&
     a.estimee == b.estimee &&
     a.date == b.date;
+
+/// Séances maintenues qui se déroulent à l'instant [maintenant], tous groupes
+/// confondus. [plannings] contient un planning par filière/semestre/groupe.
+Iterable<Seance> seancesEnCours(
+  Iterable<Map<int, List<Seance>>> plannings,
+  DateTime maintenant,
+) sync* {
+  final jour = indiceJourPlanning(maintenant);
+  if (jour == null) return;
+  final minute = maintenant.hour * 60 + maintenant.minute;
+  for (final planning in plannings) {
+    for (final seance in planning[jour] ?? const <Seance>[]) {
+      if (seance.annulee) continue;
+      final horaire = lireHoraire(seance.horaire);
+      if (horaire == null) continue;
+      if (horaire.debut <= minute && minute < horaire.fin) yield seance;
+    }
+  }
+}
+
+/// Locaux libres à l'instant [maintenant] : aucun planning ne les occupe.
+/// Retourne une liste vide s'il n'y a aucun cours en ce moment (le résultat
+/// « tout est libre » n'aurait pas de sens hors des horaires de cours).
+List<String> sallesLibres({
+  required Iterable<String> locaux,
+  required Iterable<Map<int, List<Seance>>> plannings,
+  required DateTime maintenant,
+}) {
+  final enCours = seancesEnCours(plannings, maintenant).toList();
+  if (enCours.isEmpty) return const [];
+  final occupees = {
+    for (final seance in enCours) normaliser(texte: seance.salle),
+  };
+  return [
+    for (final nom in locaux)
+      if (!occupees.contains(normaliser(texte: nom))) nom,
+  ];
+}
