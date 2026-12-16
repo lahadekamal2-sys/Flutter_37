@@ -24,5 +24,21 @@ void main() {
       expect(heureFinApresDebut('08:00 - 09:45'), isTrue);
       expect(heureFinApresDebut('10:00 - 08:00'), isFalse);
     });
+
+    test('accepte un champ obligatoire non vide', () {
+      expect(champObligatoireValide('Mathematiques'), isTrue);
+    });
+
+    test('refuse un champ obligatoire vide', () {
+      expect(champObligatoireValide(''), isFalse);
+    });
+
+    test('refuse un champ contenant uniquement des espaces', () {
+      expect(champObligatoireValide('   '), isFalse);
+    });
+
+    test('refuse une valeur null', () {
+      expect(champObligatoireValide(null), isFalse);
+    });
   });
 }
