@@ -1,3 +1,5 @@
+import 'type_seance.dart';
+
 /// Une séance de l'emploi du temps (cours, TD ou TP).
 class Seance {
   const Seance({
@@ -22,6 +24,7 @@ class Seance {
   final String semestre;
   final String groupe;
   final String type;
+  TypeSeance? get typeSeance => TypeSeance.depuisCode(type);
   final String matiere;
   final String enseignant;
   final String horaire;
