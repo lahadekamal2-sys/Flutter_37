@@ -79,6 +79,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/splash/logo-fso.jpg
+    - assets/splash/logo-fso-transparent.png
     - assets/campus/campus-esplanade.jpg
     - assets/data/seed.json
 

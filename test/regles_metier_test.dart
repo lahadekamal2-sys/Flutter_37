@@ -325,4 +325,33 @@ void main() {
       );
     });
   });
+
+  group('Affichage des salles', () {
+    test('le tri naturel place D2 avant D12', () {
+      final noms = ['D12', 'D3', 'D2', 'D4']..sort(comparerNaturel);
+      expect(noms, ['D2', 'D3', 'D4', 'D12']);
+    });
+
+    test('les salles sont regroupées par bâtiment', () {
+      final groupes = grouperSallesParBloc([
+        'Bloc D · Salle D12',
+        'Bloc D · Salle D2',
+        'Labo Chimie',
+        'Amphi B',
+        'Amphi A',
+        'Salle Info 4',
+        'Bloc C · Salle C1',
+      ]);
+      expect([for (final g in groupes) g.bloc], [
+        'Amphithéâtres',
+        'Bloc C',
+        'Bloc D',
+        'Informatique',
+        'Laboratoires',
+      ]);
+      final blocD = groupes.firstWhere((g) => g.bloc == 'Bloc D');
+      expect([for (final s in blocD.salles) s.libelle], ['D2', 'D12']);
+      expect(blocD.salles.first.nom, 'Bloc D · Salle D2');
+    });
+  });
 }

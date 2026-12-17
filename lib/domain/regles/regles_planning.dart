@@ -574,3 +574,75 @@ String horaireAffiche(String horaire) {
       ? '${affiche.substring(0, affiche.length - '17h45'.length)}18h'
       : affiche;
 }
+
+/// Tri « naturel » : D2 avant D12 (les nombres sont comparés comme des nombres).
+int comparerNaturel(String a, String b) {
+  final decouper = RegExp(r'(\d+|\D+)');
+  final x = decouper.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = decouper.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]);
+    final ny = int.tryParse(y[i]);
+    final c = nx != null && ny != null
+        ? nx.compareTo(ny)
+        : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}
+
+/// Un bâtiment et ses salles ; `nom` est le nom complet du local, `libelle`
+/// la version courte à afficher sous le titre du bâtiment (« D12 »).
+typedef SalleAffichee = ({String nom, String libelle});
+typedef GroupeSalles = ({String bloc, List<SalleAffichee> salles});
+
+/// Regroupe des locaux par bâtiment pour l'affichage : « Bloc D · Salle D12 »
+/// devient le bloc « Bloc D » avec la salle « D12 », triée naturellement.
+List<GroupeSalles> grouperSallesParBloc(Iterable<String> noms) {
+  final groupes = <String, List<SalleAffichee>>{};
+  for (final nom in noms) {
+    String bloc;
+    String libelle;
+    final separateur = nom.indexOf(' · ');
+    if (separateur > 0) {
+      bloc = nom.substring(0, separateur);
+      libelle = nom.substring(separateur + 3).replaceFirst(
+        RegExp(r'^Salle\s+'),
+        '',
+      );
+    } else if (nom.startsWith('Amphi')) {
+      bloc = 'Amphithéâtres';
+      libelle = nom.replaceFirst(RegExp(r'^Amphi\s*'), '');
+    } else if (nom.startsWith('Labo')) {
+      bloc = 'Laboratoires';
+      libelle = nom.replaceFirst(RegExp(r'^Labo\s*'), '');
+    } else if (nom.startsWith('Salle Info')) {
+      bloc = 'Informatique';
+      libelle = nom.replaceFirst(RegExp(r'^Salle Info\s*'), 'Info ');
+    } else {
+      bloc = 'Autres';
+      libelle = nom;
+    }
+    (groupes[bloc] ??= []).add((nom: nom, libelle: libelle));
+  }
+  const ordre = ['Amphithéâtres'];
+  final blocs = groupes.keys.toList()
+    ..sort((a, b) {
+      final ia = ordre.indexOf(a);
+      final ib = ordre.indexOf(b);
+      if (ia != -1 || ib != -1) {
+        return (ia == -1 ? 99 : ia).compareTo(ib == -1 ? 99 : ib);
+      }
+      if (a == 'Autres') return 1;
+      if (b == 'Autres') return -1;
+      return comparerNaturel(a, b);
+    });
+  return [
+    for (final bloc in blocs)
+      (
+        bloc: bloc,
+        salles: groupes[bloc]!
+          ..sort((a, b) => comparerNaturel(a.libelle, b.libelle)),
+      ),
+  ];
+}

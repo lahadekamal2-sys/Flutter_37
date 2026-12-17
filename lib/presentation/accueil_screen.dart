@@ -15,6 +15,7 @@ import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'widgets/carte_salles_libres.dart';
+import 'widgets/carte_verre.dart';
 import 'widgets/fso_logo_mark.dart';
 
 /// Écran Aujourd'hui — fiche §4 écran 2 : pull-to-refresh, bannière
@@ -150,12 +151,16 @@ class _AccueilScreenState extends State<AccueilScreen> {
                 _banniere(context),
                 const SizedBox(height: 12),
                 _segmentFiltres(context, compteurs),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 if (blocProchaine != null && journeeFinie) ...[
                   blocProchaine,
                   const SizedBox(height: 20),
                 ],
-                _sectionAujourdhui(context, seancesDuJour),
+                _sectionAujourdhui(
+                  context,
+                  seancesDuJour,
+                  journeeFinie: journeeFinie && seancesDuJour.isNotEmpty,
+                ),
                 if (blocProchaine != null && !journeeFinie) ...[
                   const SizedBox(height: 20),
                   blocProchaine,
@@ -217,6 +222,16 @@ class _AccueilScreenState extends State<AccueilScreen> {
   /// Segment unique [Tous | Cours | TD | TP] sur fond bande de segments.
   Widget _segmentFiltres(BuildContext context, Map<String, int> compteurs) {
     final couleurs = Theme.of(context).colorScheme;
+    // Les catégories sans séance ne sont pas proposées ; avec un seul type de
+    // séance dans la journée, la barre n'a plus d'utilité.
+    final visibles = [
+      for (final f in _filtres)
+        if (f == 'Tous' || (compteurs[f] ?? 0) > 0 || f == _filtreSelectionne)
+          f,
+    ];
+    if (visibles.length <= 2 && (compteurs['Tous'] ?? 0) <= 1) {
+      return const SizedBox.shrink();
+    }
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final fondSegment = sombre
         ? FsoPalette.darkSegmentBg
@@ -230,7 +245,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
       ),
       child: Row(
         children: [
-          for (final filtre in _filtres)
+          for (final filtre in visibles)
             Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
@@ -261,14 +276,26 @@ class _AccueilScreenState extends State<AccueilScreen> {
                               : couleurs.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${compteurs[filtre] ?? 0}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(width: 6),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 18),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: couleurs.onSurfaceVariant.withValues(
-                            alpha: 0.8,
+                            alpha: 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${compteurs[filtre] ?? 0}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: couleurs.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -284,7 +311,11 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
   /// Section Aujourd'hui : lien « Voir la semaine » à droite, liste
   /// chronologique des tuiles ou carte vide (fiche §4).
-  Widget _sectionAujourdhui(BuildContext context, List<Seance> seancesDuJour) {
+  Widget _sectionAujourdhui(
+    BuildContext context,
+    List<Seance> seancesDuJour, {
+    bool journeeFinie = false,
+  }) {
     final couleurs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,26 +323,37 @@ class _AccueilScreenState extends State<AccueilScreen> {
         Row(
           children: [
             Text(
-              t(context, "Aujourd'hui"),
+              t(context, 'Séances du jour'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const Spacer(),
-            TextButton(
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: t(context, 'Voir la semaine'),
               onPressed: widget.onVoirSemaine,
-              child: Text(t(context, 'Voir la semaine')),
+              icon: Icon(
+                Icons.arrow_forward_rounded,
+                size: 20,
+                color: couleurs.onSurfaceVariant,
+              ),
             ),
           ],
         ),
+        if (journeeFinie)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              t(context, 'Journée terminée'),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: couleurs.onSurfaceVariant,
+              ),
+            ),
+          ),
         const SizedBox(height: 4),
         if (seancesDuJour.isEmpty)
-          Container(
-            width: double.infinity,
+          CarteVerre(
             padding: const EdgeInsets.symmetric(vertical: 34),
-            decoration: BoxDecoration(
-              color: couleurs.surface,
-              border: Border.all(color: couleurs.outlineVariant),
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Column(
               children: [
                 Icon(
@@ -330,13 +372,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
             ),
           )
         else
-          Container(
-            decoration: BoxDecoration(
-              color: couleurs.surface,
-              border: Border.all(color: couleurs.outlineVariant),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            clipBehavior: Clip.antiAlias,
+          CarteVerre(
             child: Column(
               children: [
                 for (var index = 0; index < seancesDuJour.length; index++) ...[
@@ -356,7 +392,8 @@ class _AccueilScreenState extends State<AccueilScreen> {
                   if (index < seancesDuJour.length - 1)
                     Divider(
                       height: 1,
-                      indent: 70,
+                      indent: 16,
+                      endIndent: 16,
                       color: couleurs.outlineVariant.withValues(alpha: 0.6),
                     ),
                 ],
@@ -373,19 +410,22 @@ class _AccueilScreenState extends State<AccueilScreen> {
     ProchaineSeance? prochaine,
   ) {
     if (prochaine == null) return const SizedBox.shrink();
-    final horaire = lireHoraire(prochaine.seance.horaire);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          t(context, 'Prochaine séance'),
-          style: Theme.of(context).textTheme.titleMedium,
+          t(context, 'Prochaine séance').toUpperCase(),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 8),
         CarteProchaineSeance(
           jour: prochaine.jour,
           seance: prochaine.seance,
-          heureDebut: horaire == null ? null : _heure(horaire.debut),
           onOuvrir: () => _ouvrirDetail(prochaine.seance),
         ),
       ],
@@ -404,7 +444,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
   }
 }
 
-/// Tuile du jour : barre colorée 4 px, horaire accentué, décompte en direct,
+/// Tuile du jour : horaire accentué, décompte en direct,
 /// titre barré si annulée, salle/enseignant, tag type, cloche de rappel.
 class TuileSeance extends StatelessWidget {
   const TuileSeance({
@@ -455,7 +495,7 @@ class TuileSeance extends StatelessWidget {
       child: FlashChangement(
         valeur: '${seance.salle}|${seance.annulee}',
         child: AnimatedOpacity(
-          opacity: seance.annulee ? 0.6 : (terminee ? 0.55 : 1),
+          opacity: seance.annulee ? 0.7 : (terminee ? 0.75 : 1),
           duration: FsoMouvement.courte,
           curve: FsoMouvement.courbe,
           child: InkWell(
@@ -465,15 +505,6 @@ class TuileSeance extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 4,
-              height: 56,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -576,7 +607,10 @@ class TuileSeance extends StatelessWidget {
                 ],
               ),
             ),
-            _BoutonRappelRapide(seance: seance),
+            if (terminee)
+              const SizedBox(width: 8)
+            else
+              _BoutonRappelRapide(seance: seance),
           ],
         ),
       ),
@@ -731,13 +765,11 @@ class CarteProchaineSeance extends StatelessWidget {
     super.key,
     required this.jour,
     required this.seance,
-    required this.heureDebut,
     required this.onOuvrir,
   });
 
   final int jour;
   final Seance seance;
-  final String? heureDebut;
   final VoidCallback onOuvrir;
 
   @override
@@ -747,23 +779,11 @@ class CarteProchaineSeance extends StatelessWidget {
     final modifiee = salleModifiee(seance);
 
     return EffetAppui(
-      child: Material(
-      color: couleurs.surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onOuvrir,
-        child: Container(
-          width: double.infinity,
+        child: CarteVerre(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            border: Border.all(color: couleurs.outlineVariant),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: FsoPalette.ombreDouce(
-              Theme.of(context).brightness,
-              blur: 14,
-            ),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -779,7 +799,7 @@ class CarteProchaineSeance extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${joursSemaine[jour]} · ${heureDebut ?? formaterHeure(seance.horaire.split(' - ').first)}',
+                      joursSemaine[jour],
                       style: TextStyle(
                         color: couleurs.primary,
                         fontSize: 11,
@@ -853,7 +873,6 @@ class CarteProchaineSeance extends StatelessWidget {
             ],
           ),
         ),
-      ),
       ),
     );
   }

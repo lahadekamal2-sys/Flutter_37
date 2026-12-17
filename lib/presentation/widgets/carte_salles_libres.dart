@@ -6,13 +6,31 @@ import '../../domain/regles/regles_planning.dart';
 import '../../domain/repositories.dart';
 import '../animations.dart';
 import '../langues.dart';
+import 'carte_verre.dart';
 
-/// « Salles libres maintenant » : croise les plannings de tous les groupes
-/// avec la liste des locaux pour montrer où s'installer pour réviser.
-///
-/// Fonctionne hors ligne (données locales). La carte reste invisible tant
-/// qu'elle n'a rien d'utile à dire : hors des heures de cours, ou si les
-/// données ne sont pas disponibles.
+/// Locaux du catalogue et plannings de tous les groupes (lecture locale).
+typedef DonneesSalles = ({
+  List<String> locaux,
+  List<Map<int, List<Seance>>> plannings,
+});
+
+/// Charge les données nécessaires au calcul des salles libres ; `null` si la
+/// source n'est pas disponible (la fonction reste alors invisible).
+Future<DonneesSalles?> chargerDonneesSalles(BuildContext context) async {
+  try {
+    final gestion = context.read<GestionAcademique>();
+    final locaux = await gestion.listerLocaux();
+    final selections = await gestion.listerPlannings();
+    final plannings = await Future.wait(selections.map(gestion.lirePlanning));
+    return (locaux: [for (final l in locaux) l.nom], plannings: plannings);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Ligne compacte « Salles libres » de l'écran Aujourd'hui : elle mène à
+/// l'écran dédié [SallesLibresScreen]. Invisible tant qu'elle n'a rien
+/// d'utile à dire (hors des heures de cours ou sans données).
 class CarteSallesLibres extends StatefulWidget {
   const CarteSallesLibres({super.key, required this.maintenant});
 
@@ -23,44 +41,23 @@ class CarteSallesLibres extends StatefulWidget {
 }
 
 class _CarteSallesLibresState extends State<CarteSallesLibres> {
-  List<String> _locaux = const [];
-  List<Map<int, List<Seance>>> _plannings = const [];
-  bool _chargee = false;
+  DonneesSalles? _donnees;
 
   @override
   void initState() {
     super.initState();
-    _charger();
-  }
-
-  Future<void> _charger() async {
-    GestionAcademique gestion;
-    try {
-      gestion = context.read<GestionAcademique>();
-    } catch (_) {
-      return; // pas de source de données : la carte reste masquée
-    }
-    try {
-      final locaux = await gestion.listerLocaux();
-      final selections = await gestion.listerPlannings();
-      final plannings = await Future.wait(selections.map(gestion.lirePlanning));
-      if (!mounted) return;
-      setState(() {
-        _locaux = [for (final l in locaux) l.nom];
-        _plannings = plannings;
-        _chargee = true;
-      });
-    } catch (_) {
-      // Carte facultative : une erreur de lecture ne doit rien bloquer.
-    }
+    chargerDonneesSalles(context).then((d) {
+      if (mounted) setState(() => _donnees = d);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_chargee) return const SizedBox.shrink();
+    final donnees = _donnees;
+    if (donnees == null) return const SizedBox.shrink();
     final libres = sallesLibres(
-      locaux: _locaux,
-      plannings: _plannings,
+      locaux: donnees.locaux,
+      plannings: donnees.plannings,
       maintenant: widget.maintenant,
     );
     if (libres.isEmpty) return const SizedBox.shrink();
@@ -69,53 +66,184 @@ class _CarteSallesLibresState extends State<CarteSallesLibres> {
       padding: const EdgeInsets.only(top: 20),
       child: ApparitionCascade(
         index: 0,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: couleurs.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: couleurs.outlineVariant),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: EffetAppui(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).push(
+              PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => SallesLibresScreen(donnees: donnees),
+                transitionsBuilder: (_, animation, _, enfant) =>
+                    FadeTransition(opacity: animation, child: enfant),
+              ),
+            ),
+            child: CarteVerre(
+              rayon: 16,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
                 children: [
                   Icon(
-                    Icons.meeting_room_outlined,
-                    size: 20,
+                    Icons.meeting_room_rounded,
+                    size: 21,
                     color: couleurs.primary,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      t(context, 'Salles libres maintenant'),
+                      t(context, 'Salles libres'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-                  Text(
-                    '${libres.length}/${_locaux.length}',
-                    style: TextStyle(
-                      color: couleurs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12.5,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
                     ),
+                    decoration: BoxDecoration(
+                      color: couleurs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '${libres.length}',
+                      style: TextStyle(
+                        color: couleurs.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: couleurs.onSurfaceVariant,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                libres.join('   ·   '),
-                style: TextStyle(
-                  color: couleurs.primary,
-                  fontSize: 13,
-                  height: 1.7,
-                  fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Écran « Salles libres » : tous les locaux regroupés par bâtiment, les
+/// salles libres en couleur, les salles occupées estompées.
+class SallesLibresScreen extends StatelessWidget {
+  const SallesLibresScreen({super.key, required this.donnees, this.maintenant});
+
+  final DonneesSalles donnees;
+  final DateTime? maintenant;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final instant = maintenant ?? DateTime.now();
+    final libres = sallesLibres(
+      locaux: donnees.locaux,
+      plannings: donnees.plannings,
+      maintenant: instant,
+    ).toSet();
+    final groupes = grouperSallesParBloc(donnees.locaux);
+    final aucunCours = libres.isEmpty;
+    return Scaffold(
+      appBar: AppBar(title: Text(t(context, 'Salles libres'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  aucunCours ? '–' : '${libres.length}',
+                  style: TextStyle(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                    color: couleurs.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Text(
+                    aucunCours
+                        ? t(context, 'Pas de cours en ce moment')
+                        : '${t(context, 'libres sur')} ${donnees.locaux.length}',
+                    style: TextStyle(color: couleurs.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            for (var i = 0; i < groupes.length; i++)
+              ApparitionCascade(
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: CarteVerre(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          groupes[i].bloc,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final salle in groupes[i].salles)
+                              _PuceSalle(
+                                libelle: salle.libelle,
+                                libre: libres.contains(salle.nom),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PuceSalle extends StatelessWidget {
+  const _PuceSalle({required this.libelle, required this.libre});
+
+  final String libelle;
+  final bool libre;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: libre
+            ? couleurs.primary.withValues(alpha: 0.14)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: libre
+              ? couleurs.primary.withValues(alpha: 0.4)
+              : couleurs.outlineVariant,
+        ),
+      ),
+      child: Text(
+        libelle,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: libre ? FontWeight.w700 : FontWeight.w500,
+          color: libre
+              ? couleurs.primary
+              : couleurs.onSurfaceVariant.withValues(alpha: 0.7),
         ),
       ),
     );

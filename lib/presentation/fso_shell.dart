@@ -210,13 +210,8 @@ class _OngletBasse extends StatelessWidget {
       child: badge > 0
           ? Badge(
               isLabelVisible: true,
-              label: Text('$badge'),
+              smallSize: 9,
               backgroundColor: FsoPalette.redAccent,
-              textStyle: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
               child: iconeCourante,
             )
           : iconeCourante,
