@@ -1,132 +1,114 @@
-# Emploi du temps — FSO Oujda
+# Emploi du temps FSO
 
-Application mobile Flutter **hors ligne par défaut** permettant de consulter et gérer les emplois du temps de la Faculté des Sciences d'Oujda (Université Mohammed Ier).  
-Sans configuration, l'application n'ouvre **aucune connexion réseau** : le jeu de départ embarqué est copié dans une base **SQLite** locale au premier lancement. Un serveur Go est **facultatif** (voir [docs/backend.md](docs/backend.md)).
+[![CI](https://github.com/lahadekamal2-sys/flutter_37/actions/workflows/ci.yml/badge.svg)](https://github.com/lahadekamal2-sys/flutter_37/actions/workflows/ci.yml)
+![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
+![Go](https://img.shields.io/badge/Go-backend%20optionnel-00ADD8?logo=go&logoColor=white)
+![Plateforme](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)
 
-> Projet de module *Développement Mobile* (Licence IA / DI, S5) encadré par Pr. Aissa KERKOUR EL MIAD — sujet 20 : filières et groupes, changements de salle, notifications, calendrier (`table_calendar`). Preuves de vérification : [docs/validation.md](docs/validation.md).
+Application mobile pour consulter l'emploi du temps de la **Faculté des Sciences d'Oujda** par filière, semestre et groupe, être alerté des changements de salle et des annulations, et programmer des rappels avant chaque séance.
 
-## Aperçu
+**Fonctionne entièrement hors ligne** : les données sont embarquées et stockées sur le téléphone. Aucune connexion réseau n'est ouverte tant qu'aucun serveur n'est configuré.
 
-Captures prises sur téléphone (dossier [`docs/captures/`](docs/captures/)) :
+> Les données incluses (6 filières, 30 groupes, 386 séances) sont des **données de démonstration inventées**, à remplacer par les emplois du temps officiels.
+
+## Captures d'écran
 
 | Sélection du profil | Aujourd'hui | Fiche de séance |
 |---|---|---|
-| ![Sélection](docs/captures/01-selection.png) | ![Aujourd'hui](docs/captures/02-aujourdhui.png) | ![Fiche de séance](docs/captures/03-fiche-seance.png) |
+| ![Sélection du profil](docs/captures/01-selection.png) | ![Écran Aujourd'hui](docs/captures/02-aujourdhui.png) | ![Fiche de séance](docs/captures/03-fiche-seance.png) |
 
 | Grille de la semaine | Alertes | Console d'administration |
 |---|---|---|
 | ![Grille](docs/captures/04-grille.png) | ![Alertes](docs/captures/05-alertes.png) | ![Administration](docs/captures/06-admin.png) |
 
-> *Les images ci-dessus apparaîtront dès que les fichiers `01-selection.png` … `06-admin.png` seront déposés dans `docs/captures/`.*
+## Télécharger
 
-## Installer l'application
+Dernier APK Android : **[Releases → app-release.apk](https://github.com/lahadekamal2-sys/flutter_37/releases/latest)**
 
-1. Télécharger l'APK : onglet **Releases** du dépôt (fichier `app-release.apk`), ou, pour la dernière version de test, l'artefact `apk-test` de la dernière exécution du workflow **APK de test** dans l'onglet *Actions*.
-2. Sur Android, autoriser l'installation depuis cette source, puis ouvrir le fichier.
-3. Mise à jour depuis un téléphone avec adb (Windows PowerShell) :
-
-```powershell
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb install -r "C:\chemin\app-release.apk"
-```
-
-L'APK de test est signé avec une clé de test **publique** (voir le rapport, § 6.3) : il s'installe par-dessus la version précédente sans désinstaller. Ne jamais publier de clé de production.
-
-## Livrables
-
-| Livrable | Emplacement |
-|---|---|
-| Rapport de projet (Markdown et PDF) | [`docs/rapport/RAPPORT.md`](docs/rapport/RAPPORT.md) · [`docs/rapport/RAPPORT.pdf`](docs/rapport/RAPPORT.pdf) |
-| Rapport individuel — Lahady Dine Kamal ISSOUF | [`docs/rapport/membre-lahady.md`](docs/rapport/membre-lahady.md) |
-| Rapport individuel — Abdessamad NOUISSER | [`docs/rapport/membre-abdessamad.md`](docs/rapport/membre-abdessamad.md) |
-| Rapport individuel — Mohamed Nour LOTFI | [`docs/rapport/membre-mohamed.md`](docs/rapport/membre-mohamed.md) |
-| Serveur Go (documentation) | [`docs/backend.md`](docs/backend.md) |
-| Preuves de vérification | [`docs/validation.md`](docs/validation.md) |
-
----
+Ouvrir le fichier sur le téléphone et autoriser l'installation depuis cette source. Les mises à jour s'installent par-dessus la version précédente.
 
 ## Fonctionnalités
 
-### Espace Étudiant
-* **Profil académique :** sélection guidée (`Filière → Semestre → Groupe`) après l'écran d'accueil animé (passable d'un tap). L'option *« Mémoriser mon profil »* permet d'accéder directement au planning aux lancements suivants.
-* **Vue *Aujourd'hui* :** suivi en direct de la séance en cours (temps restant) et de la prochaine séance, filtrage par type (`Tous | Cours | TD | TP`), alerte visuelle en cas de changement de salle et indication des séances provisoires.
-* **Planning complet :** navigation par **Jour**, **Grille** ou **Calendrier** (sur ±5 ans), recherche instantanée (matière, enseignant, salle), export au format **`.ics`** (RFC 5545), copie du résumé texte et partage de la grille complète.
-* **Fiche de séance :** un appui sur une séance (Aujourd'hui, Jour, Grille ou Calendrier) ouvre une fiche qui monte du bas de l'écran : matière, type, jour et horaire, salle (avec l'ancienne salle en cas de changement), enseignant et bouton de rappel.
-* **Salles libres :** carte « Salles libres maintenant » sur l'écran Aujourd'hui.
-* **Horaires officiels :** 8h15–9h45, 10h–11h45, 14h15–15h45 et 16h–17h45 ; la fin du dernier créneau est affichée « 18h » aux étudiants (l'administration garde l'heure réelle).
-* **Plan du campus :** détail des locaux (bâtiment, capacité, plan interactif) accessible depuis l'écran Alertes.
-* **Alertes et rappels locaux :**
-  * Historique des notifications internes (changement de salle, annulation, rétablissement, annonce — limité aux 50 plus récentes) avec accès direct à la séance concernée.
-  * Rappels programmés jusqu'à 4 semaines à l'avance (délai de 5, 10, 15 ou 30 min) via `flutter_local_notifications` (avec gestion Android 13+ et reprogrammation au redémarrage). Les rappels suivent la séance même en cas de changement de salle et se suspendent automatiquement si le cours est annulé ou non confirmé.
+**Étudiant**
+- **Profil** : sélection guidée Filière → Semestre → Groupe, mémorisable pour accéder directement au planning.
+- **Aujourd'hui** : séance en cours avec temps restant, prochaine séance, filtres *Tous / Cours / TD / TP* avec compteurs, salles libres en ce moment.
+- **Planning** : vues **Jour**, **Grille** de la semaine et **Calendrier** (`table_calendar`), recherche (matière, enseignant, salle), export `.ics`, partage de la grille.
+- **Fiche de séance** : un appui sur une séance, où que ce soit, ouvre une fiche avec matière, type, horaire, salle (et ancienne salle si elle a changé), enseignant et bouton de rappel.
+- **Alertes** : historique des changements de salle, annulations et annonces, avec accès à la séance concernée et au plan du campus.
+- **Rappels** : notifications locales 5, 10, 15 ou 30 minutes avant une séance, programmées jusqu'à 4 semaines à l'avance, mises à jour si la séance change ou est annulée.
+- **Personnalisation** : français, anglais, arabe (interface en droite-gauche), thèmes clair, sombre ou automatique.
 
-### Console d'administration
-* **Accès sécurisé :** ouverture par un **appui long sur le blason FSO** (écran de sélection ou profil), protégée par un code local chiffré (**SHA-256 salé**), blocage progressif après erreurs et verrouillage automatique après 5 minutes d'inactivité.
-* **Gestion complète (5 onglets) :** *Aperçu*, *Filières & Clonage*, *Séances*, *Locaux* et *Système*.
-* **Contrôle et traçabilité :** détection des conflits (salles/horaires) en temps réel, journal d'audit des modifications et export/import complet en JSON.
+**Administration**
+- Accès par appui long sur le blason FSO, protégé par un code (haché SHA-256 salé, blocage progressif après erreurs, verrouillage après 5 minutes d'inactivité).
+- Gestion des filières, séances et locaux, détection des conflits de salle, d'enseignant et de groupe, journal d'audit, annonces, export et import JSON.
 
-### Expérience utilisateur
-* **Interface adaptive (`FsoShell`) :** barre de navigation inférieure sur mobile et barre latérale sur tablette/bureau.
-* **Trilingue & Thèmes :** disponible en **Français**, **English** et **العربية** (bascule RTL automatique), avec thèmes *Clair*, *Sombre* et *Système*.
+**Horaires** : 8h15–9h45, 10h–11h45, 14h15–15h45, 16h–17h45 (le dernier créneau est affiché jusqu'à 18h aux étudiants).
 
----
+## Comment ça fonctionne
 
-## Architecture du projet
+```
+ ┌──────────────────────────── lib/ ─────────────────────────────┐
+ │  presentation   écrans, thème, langues, état (Provider)       │
+ │        │                                                      │
+ │        ▼                                                      │
+ │  domain         entités + règles métier en Dart pur           │
+ │        ▲        (planning, collisions, rappels, recherche)    │
+ │        │                                                      │
+ │  data           SQLite (sqflite) · SharedPreferences ·        │
+ │                 jeu de départ · client API (optionnel)        │
+ └───────────────────────────────────────────────────────────────┘
+                                   │ optionnel
+                                   ▼
+                       backend/  serveur Go + SQLite
+```
 
-Le code suit une séparation en trois couches sous `lib/` :
+1. **Premier lancement** : le jeu de départ `assets/data/seed.json` est importé dans la base SQLite locale.
+2. **Utilisation** : les écrans lisent le planning via des fournisseurs d'état (`Provider`) qui s'appuient sur des dépôts définis dans le domaine ; la logique (séance en cours, prochaine séance, salles libres, collisions) est du Dart pur, testé sans interface.
+3. **Changements** : quand un planning est rechargé, l'ancienne et la nouvelle version sont comparées ; une salle modifiée ou une séance annulée génère une alerte et met à jour les rappels.
+4. **Serveur facultatif** : avec `--dart-define=SCHEDULE_API_URL=http://<ip>:8080`, l'application utilise l'API Go (avec cache hors ligne) pour partager les modifications de l'administration entre appareils. Voir [docs/backend.md](docs/backend.md).
 
-* **`lib/domain/` :** entités métier (`Seance`, `Selection`, `Alerte`, `LocalSalle`), contrats des dépôts (`repositories.dart`) et logique pure (calcul des statuts en direct, détection de collisions, export `.ics`, identifiants de rappels FNV-1a).
-* **`lib/data/` :** persistance locale via **SQLite v6** (`StockagePlanningSqflite`) avec repli sur `SharedPreferences` (desktop/web), gestion de la sécurité administrateur (`admin_code.dart`, `admin_repository.dart`), notifications locales et chargement du jeu de départ ([`assets/data/seed.json`](assets/data/seed.json), généré par `tool/generer_seed.py`). Les données sont des données de démonstration, à remplacer par les emplois du temps officiels.
-* **`lib/presentation/` :** 8 écrans, coquille responsive (`FsoShell`), thème (`app_theme.dart`), traductions (`langues.dart`) et gestion d'état via `provider`. La console d'administration (`admin_screen.dart`) est découpée en un fichier par onglet dans `lib/presentation/admin/`.
-* **`backend/` :** serveur Go facultatif (API REST, SQLite, session administrateur). Voir [docs/backend.md](docs/backend.md).
-* **`tool/generer_seed.py` :** génère `assets/data/seed.json` (6 filières, 30 groupes, 386 séances de démonstration, sans conflit de salle, d'enseignant ou de groupe).
+### Structure du dépôt
 
-### Polices embarquées
-Les polices **Manrope** (400–800) et **IBM Plex Sans Arabic** (400, 700) sont directement intégrées à l'APK via les paquets `bawarii_ui` et `nadeem_font` (aucun téléchargement requis au lancement). Leur déclaration se trouve dans `pubspec.yaml`.
+| Dossier | Contenu |
+|---|---|
+| `lib/domain/` | entités, contrats des dépôts, règles métier |
+| `lib/data/` | SQLite, jeu de départ, notifications, client API |
+| `lib/presentation/` | écrans, widgets, thème, traductions, console d'administration |
+| `backend/` | serveur Go facultatif (API REST, SQLite, sessions) |
+| `assets/data/seed.json` | jeu de départ, généré par `tool/generer_seed.py` |
+| `test/` | tests unitaires, de widgets et de données |
+| `.github/workflows/` | CI et construction de l'APK de test |
 
----
+## Qualité et preuves
 
-## Installation et commandes
+- **Intégration continue** à chaque push : `flutter analyze` et `flutter test`, puis `gofmt`, `go vet` et `go test` pour le serveur. Le badge en tête de page indique l'état courant.
+- Plus de 150 tests Flutter et une vingtaine de tests Go : règles métier, stockage, client API, écrans, console d'administration, cohérence du jeu de départ (aucun conflit de salle, d'enseignant ou de groupe).
+- Preuves d'exécution : [docs/validation.md](docs/validation.md).
+- **Confidentialité** : aucune donnée personnelle collectée, profil conservé sur l'appareil. Aucun secret dans le dépôt ; l'APK de test est signé avec une clé de test publique.
+
+## Lancer le projet
 
 ```bash
-# Installer les dépendances
 flutter pub get
-
-# Vérifier l'analyse statique (0 erreur attendue)
 flutter analyze
-
-# Lancer la suite de tests
 flutter test
-
-# Compiler l'APK de production
-flutter build apk --release
+flutter run                     # appareil ou émulateur
+flutter build apk --release     # APK de production
 
 # Serveur Go (facultatif)
 cd backend && go vet ./... && go test ./...
 ```
 
-La CI GitHub (`.github/workflows/ci.yml`) lance `flutter analyze`, `flutter test`, `gofmt`, `go vet` et `go test` à chaque push.
-
----
+Pour régénérer les données de démonstration : `python3 tool/generer_seed.py`.
 
 ## Équipe
 
-| Membre | Compte GitHub | Rôle principal | Rapport individuel |
-|---|---|---|---|
-| Lahady Dine Kamal ISSOUF | `lahadekamal2-sys` | Interface (présentation), tests, Git | [lire](docs/rapport/membre-lahady.md) |
-| Abdessamad NOUISSER | `nouisser25` | Données et serveur Go | [lire](docs/rapport/membre-abdessamad.md) |
-| Mohamed Nour LOTFI | `LMN-UMP` | Logique métier (domaine) | [lire](docs/rapport/membre-mohamed.md) |
+Projet du module *Développement Mobile* (Licence IA / DI, S5 — FSO Oujda), encadré par Pr. Aissa KERKOUR EL MIAD.
 
-## Déclaration d'usage de l'IA
+| Membre | Rôle |
+|---|---|
+| Lahady Dine Kamal ISSOUF ([@lahadekamal2-sys](https://github.com/lahadekamal2-sys)) | Interface, tests, Git |
+| Abdessamad NOUISSER ([@nouisser25](https://github.com/nouisser25)) | Données et serveur Go |
+| Mohamed Nour LOTFI ([@LMN-UMP](https://github.com/LMN-UMP)) | Logique métier |
 
-Des outils d'IA générative ont été utilisés, comme l'autorise le cahier des charges : **Claude (Anthropic)**, via Claude Code, et **GitHub Copilot**. Une autre IA conversationnelle a été consultée uniquement pour des conseils de design (aucun code repris).
-
-| Domaine | Rôle de l'IA | Contrôle humain |
-|---|---|---|
-| Jeu de départ | script `tool/generer_seed.py` et `seed.json` | structure et créneaux définis par l'équipe, cohérence testée |
-| Serveur Go | extension du serveur d'Abdessamad (statuts, `/sync`, 409, 429, import du seed) | revue par PR, tests Go en CI |
-| Interface | refonte visuelle itérative, fiche de séance, salles libres, console admin | décisions de design prises par Lahady sur captures réelles |
-| Tests, CI, APK | une partie des tests, workflows GitHub Actions, signature de test | CI verte exigée, test sur téléphone |
-| Fusion des PR | résolution des conflits (`TypeSeance`, client API) | validation par Lahady |
-| Documentation | README et rapports | relecture par chaque membre |
-
-Les commits assistés par l'IA portent la mention `Co-Authored-By: Claude …`. Aucun secret n'est publié : le seul fichier de clé présent est un keystore de **test** public. Chaque membre a relu le code et peut l'expliquer ; la part personnelle de chacun est détaillée dans son rapport individuel et dans le [rapport de projet](docs/rapport/RAPPORT.md#9-déclaration-dusage-de-lia).
+*Des outils d'IA générative (Claude, GitHub Copilot) ont été utilisés et sont déclarés ; les commits concernés portent la mention `Co-Authored-By`.*
