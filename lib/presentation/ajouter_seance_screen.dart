@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
+import '../domain/regles/regles_validation.dart';
 import 'langues.dart';
 
 class AjouterSeanceScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
     'TD': 'Travaux dirigés (TD)',
     'TP': 'Travaux pratiques (TP)',
   };
+
   late int _jourIndex;
   late String _type;
   late String _horaire;
@@ -42,16 +44,19 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
   void initState() {
     super.initState();
     final initiale = widget.seanceInitiale;
+
     _matiereController = TextEditingController(text: initiale?.value.matiere);
     _enseignantController = TextEditingController(
       text: initiale?.value.enseignant,
     );
     _salleController = TextEditingController(text: initiale?.value.salle);
+
     _jourIndex =
         initiale?.key ??
         (DateTime.now().weekday <= joursSemaine.length
             ? DateTime.now().weekday - 1
             : 0);
+
     _type = initiale?.value.type ?? _types.keys.first;
     _horaire = initiale?.value.horaire ?? creneauxProposes.first;
     _estimee = initiale?.value.estimee ?? false;
@@ -70,6 +75,7 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
 
     final ancienne = widget.seanceInitiale?.value;
     final nouvelleSalle = _salleController.text.trim();
+
     final seance = Seance(
       id: ancienne?.id,
       filiere: ancienne?.filiere ?? widget.selection?.filiere ?? '',
@@ -85,11 +91,12 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
       ancienneSalle: ancienneSalleApresModification(ancienne, nouvelleSalle),
       estimee: _estimee,
     );
+
     Navigator.of(context).pop(MapEntry(_jourIndex, seance));
   }
 
   String? _champObligatoire(String? valeur) {
-    if (valeur == null || valeur.trim().isEmpty) {
+    if (!champObligatoireValide(valeur)) {
       return t(context, 'Ce champ est obligatoire');
     }
     return null;
@@ -121,7 +128,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
                 ),
               ),
               onChanged: (value) {
-                if (value != null) setState(() => _jourIndex = value);
+                if (value != null) {
+                  setState(() => _jourIndex = value);
+                }
               },
             ),
             const SizedBox(height: 12),
@@ -139,7 +148,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
                   )
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _type = value);
+                if (value != null) {
+                  setState(() => _type = value);
+                }
               },
             ),
             const SizedBox(height: 12),
@@ -158,6 +169,12 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
             DropdownButtonFormField<String>(
               initialValue: _horaire,
               decoration: InputDecoration(labelText: t(context, 'Horaire')),
+              validator: (value) {
+                if (!heureFinApresDebut(value ?? '')) {
+                  return t(context, 'Horaire invalide');
+                }
+                return null;
+              },
               items: _horaires
                   .map(
                     (creneau) => DropdownMenuItem(
@@ -167,7 +184,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
                   )
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _horaire = value);
+                if (value != null) {
+                  setState(() => _horaire = value);
+                }
               },
             ),
             const SizedBox(height: 12),
@@ -187,7 +206,9 @@ class _AjouterSeanceScreenState extends State<AjouterSeanceScreen> {
                 ),
               ),
               onChanged: (value) {
-                if (value != null) setState(() => _estimee = value);
+                if (value != null) {
+                  setState(() => _estimee = value);
+                }
               },
             ),
             const SizedBox(height: 24),

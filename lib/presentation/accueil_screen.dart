@@ -56,7 +56,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
   }
 
   bool _correspondAuFiltre(Seance seance) => switch (_filtreSelectionne) {
-    'Cours' => seance.typeSeance == TypeSeance.cours,
+    'Cours' => seance.typeSeance?.estCours ?? false,
     'TD' => seance.typeSeance == TypeSeance.td,
     'TP' => seance.typeSeance == TypeSeance.tp,
     _ => true,
@@ -105,7 +105,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
     final compteurs = <String, int>{
       'Tous': toutesDuJour.length,
       'Cours': toutesDuJour
-          .where((s) => s.typeSeance == TypeSeance.cours)
+          .where((s) => s.typeSeance?.estCours ?? false)
           .length,
       'TD': toutesDuJour.where((s) => s.typeSeance == TypeSeance.td).length,
       'TP': toutesDuJour.where((s) => s.typeSeance == TypeSeance.tp).length,
@@ -627,7 +627,7 @@ class _TagType extends StatelessWidget {
   Widget build(BuildContext context) {
     final couleur = FsoPalette.couleurType(seance.type, sombre: sombre);
     final libelle = switch (seance.typeSeance) {
-      TypeSeance.cours => 'CM',
+      TypeSeance.cm || TypeSeance.cours => 'CM',
       TypeSeance.td => 'TD',
       TypeSeance.tp => 'TP',
       null => seance.type,

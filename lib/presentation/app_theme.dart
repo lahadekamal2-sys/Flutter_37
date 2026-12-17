@@ -47,6 +47,7 @@ class FsoPalette {
   /// Accent du type de séance : CM bleu, TD sarcelle, TP violet.
   static Color couleurType(String type, {bool sombre = false}) =>
       switch (TypeSeance.depuis(type)) {
+        TypeSeance.cm ||
         TypeSeance.cours => sombre ? coursAccentDark : coursAccent,
         TypeSeance.td => sombre ? tdAccentDark : tdAccent,
         TypeSeance.tp => sombre ? tpAccentDark : tpAccent,

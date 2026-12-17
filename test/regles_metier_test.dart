@@ -29,7 +29,8 @@ Seance _seance({
 void main() {
   group('TypeSeance', () {
     test('reconnaît les codes CM, TD, TP et le mot « Cours »', () {
-      expect(TypeSeance.depuis('CM'), TypeSeance.cours);
+      expect(TypeSeance.depuis('CM'), TypeSeance.cm);
+      expect(TypeSeance.depuis('CM')!.estCours, isTrue);
       expect(TypeSeance.depuis('Cours'), TypeSeance.cours);
       expect(TypeSeance.depuis(' cours '), TypeSeance.cours);
       expect(TypeSeance.depuis('td'), TypeSeance.td);
@@ -43,7 +44,7 @@ void main() {
     });
 
     test('chaque type a son code de stockage', () {
-      expect(TypeSeance.cours.code, 'CM');
+      expect(TypeSeance.cm.code, 'CM');
       expect(TypeSeance.td.code, 'TD');
       expect(TypeSeance.tp.code, 'TP');
       expect(_seance(type: 'TP').typeSeance, TypeSeance.tp);

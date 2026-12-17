@@ -1,4 +1,5 @@
 import 'type_seance.dart';
+import 'jour_semaine.dart';
 
 /// Une séance de l'emploi du temps (cours, TD ou TP).
 class Seance {
@@ -36,6 +37,8 @@ class Seance {
   /// Brouillon dont les horaires/salles doivent encore être confirmés.
   final bool estimee;
   final int? jour;
+  JourSemaine? get jourSemaine =>
+    jour == null ? null : JourSemaine.depuisIndex(jour!);
   final DateTime? date;
 
   /// Le type de séance, ou `null` si le texte stocké n'est pas reconnu.
