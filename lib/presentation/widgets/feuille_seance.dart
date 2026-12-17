@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../domain/entities/seance.dart';
 import '../../domain/entities/selection.dart';
 import '../../domain/regles/regles_planning.dart';
-import '../../domain/regles/regles_rappels.dart';
 import '../app_theme.dart';
 import '../langues.dart';
 import '../providers/planning_provider.dart';
