@@ -103,14 +103,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
       for (final seance in toutesDuJour)
         if (_correspondAuFiltre(seance)) seance,
     ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
-    final compteurs = <String, int>{
-      'Tous': toutesDuJour.length,
-      'Cours': toutesDuJour
-          .where((s) => s.typeSeance?.estCours ?? false)
-          .length,
-      'TD': toutesDuJour.where((s) => s.typeSeance == TypeSeance.td).length,
-      'TP': toutesDuJour.where((s) => s.typeSeance == TypeSeance.tp).length,
-    };
 
     final prochaine = prochaineSeance(
       planning.seances,
@@ -150,7 +142,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
               children: [
                 _banniere(context),
                 const SizedBox(height: 12),
-                _segmentFiltres(context, compteurs),
+                _segmentFiltres(context),
                 const SizedBox(height: 16),
                 if (blocProchaine != null && journeeFinie) ...[
                   blocProchaine,
@@ -220,18 +212,8 @@ class _AccueilScreenState extends State<AccueilScreen> {
   }
 
   /// Segment unique [Tous | Cours | TD | TP] sur fond bande de segments.
-  Widget _segmentFiltres(BuildContext context, Map<String, int> compteurs) {
+  Widget _segmentFiltres(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
-    // Les catégories sans séance ne sont pas proposées ; avec un seul type de
-    // séance dans la journée, la barre n'a plus d'utilité.
-    final visibles = [
-      for (final f in _filtres)
-        if (f == 'Tous' || (compteurs[f] ?? 0) > 0 || f == _filtreSelectionne)
-          f,
-    ];
-    if (visibles.length <= 2 && (compteurs['Tous'] ?? 0) <= 1) {
-      return const SizedBox.shrink();
-    }
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final fondSegment = sombre
         ? FsoPalette.darkSegmentBg
@@ -245,7 +227,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
       ),
       child: Row(
         children: [
-          for (final filtre in visibles)
+          for (final filtre in _filtres)
             Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
@@ -274,29 +256,6 @@ class _AccueilScreenState extends State<AccueilScreen> {
                           color: _filtreSelectionne == filtre
                               ? couleurs.onSurface
                               : couleurs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 18),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: couleurs.onSurfaceVariant.withValues(
-                            alpha: 0.14,
-                          ),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          '${compteurs[filtre] ?? 0}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: couleurs.onSurfaceVariant,
-                          ),
                         ),
                       ),
                     ],
