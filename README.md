@@ -7,11 +7,41 @@ Sans configuration, l'application n'ouvre **aucune connexion réseau** : le jeu 
 
 ## Aperçu
 
-> **À COMPLÉTER avant le rendu :** captures d'écran prises sur téléphone, à placer dans `docs/captures/` puis à lier ici (sélection filière/groupe, planning du jour, détail d'une séance avec changement de salle, alertes, console admin).
+Captures prises sur téléphone (dossier [`docs/captures/`](docs/captures/)) :
+
+| Sélection du profil | Aujourd'hui | Fiche de séance |
+|---|---|---|
+| ![Sélection](docs/captures/01-selection.png) | ![Aujourd'hui](docs/captures/02-aujourdhui.png) | ![Fiche de séance](docs/captures/03-fiche-seance.png) |
+
+| Grille de la semaine | Alertes | Console d'administration |
+|---|---|---|
+| ![Grille](docs/captures/04-grille.png) | ![Alertes](docs/captures/05-alertes.png) | ![Administration](docs/captures/06-admin.png) |
+
+> *Les images ci-dessus apparaîtront dès que les fichiers `01-selection.png` … `06-admin.png` seront déposés dans `docs/captures/`.*
 
 ## Installer l'application
 
-> **À COMPLÉTER :** lien de téléchargement de l'APK signé (onglet *Releases* du dépôt) une fois `flutter build apk --release` testé sur un téléphone.
+1. Télécharger l'APK : onglet **Releases** du dépôt (fichier `app-release.apk`), ou, pour la dernière version de test, l'artefact `apk-test` de la dernière exécution du workflow **APK de test** dans l'onglet *Actions*.
+2. Sur Android, autoriser l'installation depuis cette source, puis ouvrir le fichier.
+3. Mise à jour depuis un téléphone avec adb (Windows PowerShell) :
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb install -r "C:\chemin\app-release.apk"
+```
+
+L'APK de test est signé avec une clé de test **publique** (voir le rapport, § 6.3) : il s'installe par-dessus la version précédente sans désinstaller. Ne jamais publier de clé de production.
+
+## Livrables
+
+| Livrable | Emplacement |
+|---|---|
+| Rapport de projet (Markdown et PDF) | [`docs/rapport/RAPPORT.md`](docs/rapport/RAPPORT.md) · [`docs/rapport/RAPPORT.pdf`](docs/rapport/RAPPORT.pdf) |
+| Rapport individuel — Lahady Dine Kamal ISSOUF | [`docs/rapport/membre-lahady.md`](docs/rapport/membre-lahady.md) |
+| Rapport individuel — Abdessamad NOUISSER | [`docs/rapport/membre-abdessamad.md`](docs/rapport/membre-abdessamad.md) |
+| Rapport individuel — Mohamed Nour LOTFI | [`docs/rapport/membre-mohamed.md`](docs/rapport/membre-mohamed.md) |
+| Serveur Go (documentation) | [`docs/backend.md`](docs/backend.md) |
+| Preuves de vérification | [`docs/validation.md`](docs/validation.md) |
 
 ---
 
@@ -20,8 +50,11 @@ Sans configuration, l'application n'ouvre **aucune connexion réseau** : le jeu 
 ### Espace Étudiant
 * **Profil académique :** sélection guidée (`Filière → Semestre → Groupe`) après l'écran d'accueil animé (passable d'un tap). L'option *« Mémoriser mon profil »* permet d'accéder directement au planning aux lancements suivants.
 * **Vue *Aujourd'hui* :** suivi en direct de la séance en cours (temps restant) et de la prochaine séance, filtrage par type (`Tous | Cours | TD | TP`), alerte visuelle en cas de changement de salle et indication des séances provisoires.
-* **Planning complet :** navigation par **Jour**, **Grille** ou **Calendrier** (sur ±5 ans), recherche instantanée (matière, enseignant, salle), export au format **`.ics`** (RFC 5545) et copie du résumé texte.
-* **Détail des salles :** affichage du bâtiment, de la capacité d'accueil et d'un **plan interactif du campus**.
+* **Planning complet :** navigation par **Jour**, **Grille** ou **Calendrier** (sur ±5 ans), recherche instantanée (matière, enseignant, salle), export au format **`.ics`** (RFC 5545), copie du résumé texte et partage de la grille complète.
+* **Fiche de séance :** un appui sur une séance (Aujourd'hui, Jour, Grille ou Calendrier) ouvre une fiche qui monte du bas de l'écran : matière, type, jour et horaire, salle (avec l'ancienne salle en cas de changement), enseignant et bouton de rappel.
+* **Salles libres :** carte « Salles libres maintenant » sur l'écran Aujourd'hui.
+* **Horaires officiels :** 8h15–9h45, 10h–11h45, 14h15–15h45 et 16h–17h45 ; la fin du dernier créneau est affichée « 18h » aux étudiants (l'administration garde l'heure réelle).
+* **Plan du campus :** détail des locaux (bâtiment, capacité, plan interactif) accessible depuis l'écran Alertes.
 * **Alertes et rappels locaux :**
   * Historique des notifications internes (changement de salle, annulation, rétablissement, annonce — limité aux 50 plus récentes) avec accès direct à la séance concernée.
   * Rappels programmés jusqu'à 4 semaines à l'avance (délai de 5, 10, 15 ou 30 min) via `flutter_local_notifications` (avec gestion Android 13+ et reprogrammation au redémarrage). Les rappels suivent la séance même en cas de changement de salle et se suspendent automatiquement si le cours est annulé ou non confirmé.
@@ -77,14 +110,23 @@ La CI GitHub (`.github/workflows/ci.yml`) lance `flutter analyze`, `flutter test
 
 ## Équipe
 
-| Membre | Rôle principal |
-|---|---|
-| Lahady Dine Kamal ISSOUF | Interface (présentation), tests, Git |
-| Abdessamad NOUISSER | Données et serveur Go |
-| Mohamed Nour LOTFI | Logique métier (domaine) |
+| Membre | Compte GitHub | Rôle principal | Rapport individuel |
+|---|---|---|---|
+| Lahady Dine Kamal ISSOUF | `lahadekamal2-sys` | Interface (présentation), tests, Git | [lire](docs/rapport/membre-lahady.md) |
+| Abdessamad NOUISSER | `nouisser25` | Données et serveur Go | [lire](docs/rapport/membre-abdessamad.md) |
+| Mohamed Nour LOTFI | `LMN-UMP` | Logique métier (domaine) | [lire](docs/rapport/membre-mohamed.md) |
 
 ## Déclaration d'usage de l'IA
 
-Des outils d'IA générative ont été utilisés pendant ce projet, comme l'autorise le cahier des charges : **Claude (Anthropic)** et **GitHub Copilot**. Ils ont servi à : générer le jeu de départ et son script, écrire une partie des tests, mettre en place l'intégration continue, étendre le serveur Go (statut des séances, synchronisation, contrôle de version, limitation de débit) et découper la console d'administration.
+Des outils d'IA générative ont été utilisés, comme l'autorise le cahier des charges : **Claude (Anthropic)**, via Claude Code, et **GitHub Copilot**. Une autre IA conversationnelle a été consultée uniquement pour des conseils de design (aucun code repris).
 
-Chaque membre a relu le code et doit pouvoir l'expliquer à l'oral. **À COMPLÉTER par chaque membre :** les parties qu'il a écrites lui-même et celles où l'IA l'a aidé (voir aussi l'historique Git : les commits assistés par l'IA portent la mention `Co-Authored-By`).
+| Domaine | Rôle de l'IA | Contrôle humain |
+|---|---|---|
+| Jeu de départ | script `tool/generer_seed.py` et `seed.json` | structure et créneaux définis par l'équipe, cohérence testée |
+| Serveur Go | extension du serveur d'Abdessamad (statuts, `/sync`, 409, 429, import du seed) | revue par PR, tests Go en CI |
+| Interface | refonte visuelle itérative, fiche de séance, salles libres, console admin | décisions de design prises par Lahady sur captures réelles |
+| Tests, CI, APK | une partie des tests, workflows GitHub Actions, signature de test | CI verte exigée, test sur téléphone |
+| Fusion des PR | résolution des conflits (`TypeSeance`, client API) | validation par Lahady |
+| Documentation | README et rapports | relecture par chaque membre |
+
+Les commits assistés par l'IA portent la mention `Co-Authored-By: Claude …`. Aucun secret n'est publié : le seul fichier de clé présent est un keystore de **test** public. Chaque membre a relu le code et peut l'expliquer ; la part personnelle de chacun est détaillée dans son rapport individuel et dans le [rapport de projet](docs/rapport/RAPPORT.md#9-déclaration-dusage-de-lia).
