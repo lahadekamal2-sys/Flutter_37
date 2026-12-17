@@ -53,7 +53,7 @@ class GrilleHebdoWidget extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const largeurColonneHeure = 74.0;
+        const largeurColonneHeure = 100.0;
         const largeurMinJour = 124.0;
         final disponible = constraints.maxWidth - 32 - largeurColonneHeure;
         final largeurColonneJour = disponible / joursSemaine.length >
@@ -82,13 +82,18 @@ class GrilleHebdoWidget extends StatelessWidget {
                         color: colors.surfaceContainer,
                         border: Border.all(color: colors.outlineVariant),
                       ),
-                      child: Text(
-                        formaterHoraire(creneau),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11.5,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formaterHoraire(creneau),
+                          maxLines: 1,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11.5,
+                          ),
                         ),
                       ),
                     ),

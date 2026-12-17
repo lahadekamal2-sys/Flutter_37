@@ -40,10 +40,7 @@ class ParametresScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Icon(
-                        Icons.language_rounded,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji(_emojiLangue(reglages.langue)),
                       title: Text(t(context, "Langue de l'interface")),
                       subtitle: Text(reglages.langue.libelle),
                       trailing: const Icon(Icons.chevron_right),
@@ -51,10 +48,7 @@ class ParametresScreen extends StatelessWidget {
                     ),
                     Divider(height: 1, color: couleurs.outlineVariant),
                     ListTile(
-                      leading: Icon(
-                        Icons.notifications_outlined,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji('🔔'),
                       title: Text(t(context, 'Rappels de cours')),
                       subtitle: Text(
                         rappels.actives
@@ -67,10 +61,7 @@ class ParametresScreen extends StatelessWidget {
                     ),
                     Divider(height: 1, color: couleurs.outlineVariant),
                     ListTile(
-                      leading: Icon(
-                        Icons.dark_mode_outlined,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji(_emojiTheme(reglages.preferenceTheme)),
                       title: Text(t(context, 'Apparence & thème')),
                       subtitle: Text(switch (reglages.preferenceTheme) {
                         ThemePreference.clair => t(context, 'Clair'),
@@ -92,30 +83,21 @@ class ParametresScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Icon(
-                        Icons.help_outline_rounded,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji('💡'),
                       title: Text(t(context, "Centre d'aide (FAQ)")),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _tiroirAide(context),
                     ),
                     Divider(height: 1, color: couleurs.outlineVariant),
                     ListTile(
-                      leading: Icon(
-                        Icons.lock_outline_rounded,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji('🔒'),
                       title: Text(t(context, 'Confidentialité & données')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _tiroirConfidentialite(context),
                     ),
                     Divider(height: 1, color: couleurs.outlineVariant),
                     ListTile(
-                      leading: Icon(
-                        Icons.info_outline_rounded,
-                        color: couleurs.onSurfaceVariant,
-                      ),
+                      leading: _emoji('ℹ️'),
                       title: Text(t(context, 'À propos')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _tiroirAPropos(context),
@@ -138,6 +120,24 @@ class ParametresScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// Emoji en tête de ligne, à la place d'une icône (largeur fixe pour aligner).
+  static Widget _emoji(String symbole) => SizedBox(
+    width: 28,
+    child: Center(child: Text(symbole, style: const TextStyle(fontSize: 22))),
+  );
+
+  static String _emojiLangue(Langue langue) => switch (langue) {
+    Langue.francais => '🇫🇷',
+    Langue.anglais => '🇬🇧',
+    Langue.arabe => '☀️',
+  };
+
+  static String _emojiTheme(ThemePreference preference) => switch (preference) {
+    ThemePreference.clair => '🌤️',
+    ThemePreference.sombre => '🌙',
+    ThemePreference.automatique => '📱',
+  };
 
   Widget _titreGroupe(BuildContext context, String titre) {
     return Padding(
@@ -166,6 +166,7 @@ class ParametresScreen extends StatelessWidget {
             ),
             for (final langue in Langue.values)
               ListTile(
+                leading: _emoji(_emojiLangue(langue)),
                 title: Text(langue.libelle),
                 trailing: langue == reglages.langue
                     ? const Icon(Icons.check_rounded, color: FsoPalette.primary)
@@ -342,6 +343,7 @@ class ParametresScreen extends StatelessWidget {
             ),
             for (final preference in ThemePreference.values)
               ListTile(
+                leading: _emoji(_emojiTheme(preference)),
                 title: Text(switch (preference) {
                   ThemePreference.clair => t(context, 'Clair'),
                   ThemePreference.sombre => t(context, 'Sombre'),

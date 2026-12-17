@@ -9,7 +9,7 @@ import '../domain/entities/type_seance.dart';
 import '../domain/regles/regles_planning.dart';
 import 'animations.dart';
 import 'app_theme.dart';
-import 'detail_seance_screen.dart';
+import 'widgets/feuille_seance.dart';
 import 'format_date.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
@@ -367,13 +367,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
         CarteProchaineSeance(
           jour: prochaine.jour,
           seance: prochaine.seance,
-          enCours: prochaine.enCours,
-          minutesAvant: prochaine.minutesAvant,
-          minutesRestantes: horaire == null
-              ? null
-              : horaire.fin - (_maintenant.hour * 60 + _maintenant.minute),
           heureDebut: horaire == null ? null : _heure(horaire.debut),
-          duree: _duree,
           onOuvrir: () => _ouvrirDetail(prochaine.seance),
         ),
       ],
@@ -383,17 +377,11 @@ class _AccueilScreenState extends State<AccueilScreen> {
   void _ouvrirDetail(Seance seance) {
     final jour = context.read<PlanningProvider>().jourDe(seance);
     if (jour == null) return;
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => DetailSeanceScreen(
-          selection: widget.selection,
-          jour: jour,
-          seance: seance,
-        ),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-        transitionDuration: AppMotion.page,
-      ),
+    ouvrirFeuilleSeance(
+      context,
+      selection: widget.selection,
+      jour: jour,
+      seance: seance,
     );
   }
 }
@@ -725,21 +713,13 @@ class CarteProchaineSeance extends StatelessWidget {
     super.key,
     required this.jour,
     required this.seance,
-    required this.enCours,
-    required this.minutesAvant,
-    this.minutesRestantes,
     required this.heureDebut,
-    required this.duree,
     required this.onOuvrir,
   });
 
   final int jour;
   final Seance seance;
-  final bool enCours;
-  final int minutesAvant;
-  final int? minutesRestantes;
   final String? heureDebut;
-  final String Function(int minutes) duree;
   final VoidCallback onOuvrir;
 
   @override
@@ -825,29 +805,6 @@ class CarteProchaineSeance extends StatelessWidget {
                   ),
                 ],
               ),
-              if (enCours) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${t(context, 'En cours')} · '
-                  '${t(context, 'Reste')} ${duree(minutesRestantes ?? 0)}',
-                  style: TextStyle(
-                    color: FsoPalette.greenAccent,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ] else if (minutesAvant > 0) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${t(context, 'Dans')} ${duree(minutesAvant)}',
-                  style: TextStyle(
-                    color: couleurs.primary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: FsoTypographie.chiffresTabulaires,
-                  ),
-                ),
-              ],
               if (modifiee) ...[
                 const SizedBox(height: 10),
                 Container(

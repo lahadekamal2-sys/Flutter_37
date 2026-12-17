@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:emploi_du_temps/data/jeu_de_depart.dart';
 import 'package:emploi_du_temps/domain/entities/seance.dart';
 import 'package:emploi_du_temps/domain/entities/type_seance.dart';
+import 'package:emploi_du_temps/domain/regles/regles_export.dart';
 import 'package:emploi_du_temps/domain/regles/regles_planning.dart';
 import 'package:emploi_du_temps/domain/repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,6 +296,31 @@ void main() {
       expect(
         seancesEnCours([planning], DateTime(2026, 12, 14, 9, 45)),
         isEmpty,
+      );
+    });
+  });
+
+  group('Grille partagée', () {
+    test('liste la semaine complète, jour par jour', () {
+      final texte = grillePartage(
+        planning: {
+          0: [_seance(salle: 'Amphi A')],
+          2: [_seance(salle: 'Salle D2', annulee: true)],
+        },
+        titre: 'GI · S3 · G3',
+      );
+      expect(texte, startsWith('📅 Emploi du temps · GI · S3 · G3'));
+      expect(texte, contains('📌 LUNDI'));
+      expect(texte, contains('📌 MERCREDI'));
+      expect(texte, contains('Amphi A'));
+      expect(texte, contains('❌ annulée'));
+      expect(texte, isNot(contains('MARDI')));
+    });
+
+    test('semaine vide', () {
+      expect(
+        grillePartage(planning: {}, titre: 'X'),
+        'Aucune séance cette semaine.',
       );
     });
   });

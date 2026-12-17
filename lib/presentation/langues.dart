@@ -219,6 +219,7 @@ const _traductions = <Langue, Map<String, String>>{
     // Sélection
     'Faculté des Sciences d’Oujda': 'Faculty of Sciences of Oujda',
     'Votre profil': 'Your profile',
+    'Partager la grille': 'Share the timetable',
     'Salles libres maintenant': 'Free rooms right now',
     'Filière': 'Programme',
     'Semestre': 'Semester',
@@ -370,6 +371,7 @@ const _traductions = <Langue, Map<String, String>>{
     // Sélection
     'Faculté des Sciences d’Oujda': 'كلية العلوم بوجدة',
     'Votre profil': 'ملفك الشخصي',
+    'Partager la grille': 'مشاركة الجدول',
     'Salles libres maintenant': 'القاعات الفارغة الآن',
     'Filière': 'التخصص',
     'Semestre': 'الفصل',

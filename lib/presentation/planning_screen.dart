@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as legatoire show Material;
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../domain/entities/seance.dart';
@@ -17,7 +18,7 @@ import '../domain/regles/regles_recherche.dart';
 import 'accueil_screen.dart' show TuileSeance;
 import 'animations.dart';
 import 'app_theme.dart';
-import 'detail_seance_screen.dart';
+import 'widgets/feuille_seance.dart';
 import 'format_date.dart';
 import 'grille_hebdo_widget.dart';
 import 'langues.dart';
@@ -105,27 +106,14 @@ class _PlanningScreenState extends State<PlanningScreen>
   void _afficherDetail(Seance seance) {
     final jour = context.read<PlanningProvider>().jourDe(seance);
     if (jour == null) return;
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => DetailSeanceScreen(
-          selection: _selection,
-          jour: jour,
-          seance: seance,
-        ),
-        transitionsBuilder: (_, animation, _, child) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.02, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-        transitionDuration: AppMotion.page,
-      ),
+    ouvrirFeuilleSeance(
+      context,
+      selection: _selection,
+      jour: jour,
+      seance: seance,
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -741,6 +729,13 @@ class _PlanningScreenState extends State<PlanningScreen>
           '${_selection.filiere.split(' — ').first} · ${_selection.semestre} · ${_selection.groupe}',
     );
     final resume = resumerSemaine(planning.seances);
+    final titreGrille =
+        '${_selection.filiere.split(' — ').first} · ${_selection.semestre} · '
+        '${_selection.groupe}';
+    final grille = grillePartage(
+      planning: planning.seances,
+      titre: titreGrille,
+    );
     var ongletIcs = true;
 
     showModalBottomSheet<void>(
@@ -831,6 +826,14 @@ class _PlanningScreenState extends State<PlanningScreen>
                 ),
                 const SizedBox(height: 14),
                 FilledButton.icon(
+                  onPressed: () => SharePlus.instance.share(
+                    ShareParams(text: grille, subject: titreGrille),
+                  ),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: Text(t(context, 'Partager la grille')),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
                   onPressed: () async {
                     await Clipboard.setData(
                       ClipboardData(text: ongletIcs ? ics : resume),

@@ -665,9 +665,10 @@ void main() {
     expect(find.text('8h15 - 9h45'), findsOneWidget);
     await tester.tap(find.text('Développement Mobile'));
     await tester.pumpAndSettle();
-    expect(find.text('Détail de la séance'), findsOneWidget);
-    expect(find.text('Bâtiment & capacité'), findsOneWidget);
-    expect(find.text('Plan du campus'), findsOneWidget);
+    // Fiche rapide (carte du bas) : module, salle et bouton de rappel.
+    expect(find.text('Développement Mobile'), findsNWidgets(2));
+    expect(find.byKey(const Key('rappel-seance')), findsOneWidget);
+    expect(find.text('Détail de la séance'), findsNothing);
   });
 
   testWidgets('Affiche un état vide si la semaine n’a pas de séance', (
@@ -1184,11 +1185,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Développement Mobile'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byKey(const Key('rappel-seance')));
     await tester.pumpAndSettle();
 
     expect(espion.programmees.length, semainesProgrammees);
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byKey(const Key('rappel-seance')));
     await tester.pumpAndSettle();
     expect(espion.programmees, isEmpty);
   });
