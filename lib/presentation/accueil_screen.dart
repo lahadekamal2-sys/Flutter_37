@@ -18,7 +18,7 @@ import 'widgets/carte_salles_libres.dart';
 import 'widgets/fso_logo_mark.dart';
 
 /// Écran Aujourd'hui — fiche §4 écran 2 : pull-to-refresh, bannière
-/// « Bienvenue » épurée, segment [Tous|Cours|TD|TP], tuiles du jour avec
+/// bannière sans carte, segment [Tous|Cours|TD|TP], tuiles du jour avec
 /// décompte en direct, puis carte « Prochaine séance » en dessous.
 class AccueilScreen extends StatefulWidget {
   const AccueilScreen({
@@ -169,28 +169,46 @@ class _AccueilScreenState extends State<AccueilScreen> {
     );
   }
 
-  /// En-tête sobre : un simple « Bienvenue » et le logo. Le profil se trouve
-  /// dans l'onglet Profil et la date dans l'icône de navigation.
+  /// Bannière : logo, profil (filière · semestre · groupe) et date du jour,
+  /// posés directement sur le fond du thème (sans carte ni bordure).
   Widget _banniere(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
+    final selection = widget.selection;
+    final codeFiliere = selection.filiere.split(' — ').first.trim();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
       child: Row(
         children: [
+          const FsoLogoMark(taille: 56),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              t(context, 'Bienvenue'),
-              style: TextStyle(
-                fontFamily: FsoTypographie.famille,
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                height: 1.1,
-                color: couleurs.onSurface,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$codeFiliere · ${selection.semestre} · ${selection.groupe}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FsoTypographie.famille,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    height: 1.1,
+                    color: couleurs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  libelleDate(context, _maintenant),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: couleurs.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          const FsoLogoMark(taille: 44),
         ],
       ),
     );

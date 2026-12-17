@@ -578,7 +578,7 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('IA · S5'), findsOneWidget);
     await _verifierProfil(tester, 'IA — Intelligence artificielle', 'S5');
     await tester.tap(find.text("Aujourd'hui").last);
     await tester.pumpAndSettle();
