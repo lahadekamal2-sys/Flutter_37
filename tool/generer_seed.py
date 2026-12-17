@@ -13,11 +13,9 @@ import sys
 
 CRENEAUX = [
     "08:15 - 09:45",
-    "10:00 - 11:30",
-    "11:45 - 13:15",
+    "10:00 - 11:45",
     "14:15 - 15:45",
-    "16:00 - 17:30",
-    "17:45 - 19:15",
+    "16:00 - 17:45",  # affiché « 16h - 18h » (marge pour les dépassements)
 ]
 JOURS = range(6)  # 0 = lundi … 5 = samedi
 
@@ -111,11 +109,14 @@ class Occupation:
         self.groupes.update((jour, creneau, g) for g in groupes)
 
 
+PAS = 7  # pas de décalage ; ajusté par main() jusqu'à trouver une solution
+
+
 def placer(occ, rang, groupes, prof, salles):
     """Premier (jour, créneau, salle) libre, en partant d'un point décalé."""
     candidats = [(j, c) for j in JOURS for c in range(len(CRENEAUX))
-                 if not (j == 5 and c > 2)]  # le samedi : matinée seulement
-    depart = (rang * 7) % len(candidats)
+                ]  # samedi inclus
+    depart = (rang * PAS) % len(candidats)
     for i in range(len(candidats)):
         jour, creneau = candidats[(depart + i) % len(candidats)]
         for salle in salles:
@@ -184,7 +185,15 @@ def main():
     racine = pathlib.Path(__file__).resolve().parent.parent
     cible = racine / "assets" / "data" / "seed.json"
     cible.parent.mkdir(parents=True, exist_ok=True)
-    seances = construire()
+    global PAS
+    for PAS in range(1, 60):
+        try:
+            seances = construire()
+            break
+        except RuntimeError:
+            continue
+    else:
+        raise RuntimeError("Aucun planning sans conflit trouvé")
     cible.write_text(vers_json(seances), encoding="utf-8")
     json.loads(cible.read_text(encoding="utf-8"))
     print(f"{len(seances)} séances écrites dans {cible}")

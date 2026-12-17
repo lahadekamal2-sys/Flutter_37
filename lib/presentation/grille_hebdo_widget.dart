@@ -85,7 +85,7 @@ class GrilleHebdoWidget extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          formaterHoraire(creneau),
+                          horaireAffiche(creneau),
                           maxLines: 1,
                           softWrap: false,
                           textAlign: TextAlign.center,

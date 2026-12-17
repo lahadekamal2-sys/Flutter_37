@@ -92,7 +92,7 @@ class RappelsProvider extends ChangeNotifier {
         await _ajouterAlerte(
           'Rappel activé',
           '${seance.matiere} · ${joursSemaine[jour]} '
-              '${formaterHoraire(seance.horaire)}',
+              '${horaireAffiche(seance.horaire)}',
         );
       } catch (error, stackTrace) {
         await _journaliserEchecCompensation(
@@ -203,7 +203,7 @@ class RappelsProvider extends ChangeNotifier {
       final texte =
           '${nouvelle.matiere} (${selection.groupe}), '
           '${joursSemaine[nouveauJour]} '
-          '${formaterHoraire(nouvelle.horaire)} : '
+          '${horaireAffiche(nouvelle.horaire)} : '
           '${ancienne.salle} → ${nouvelle.salle}';
       final derniereAlerteIdentique = _alertes.any(
         (alerte) =>
@@ -271,7 +271,7 @@ class RappelsProvider extends ChangeNotifier {
                 '${modification.nouvelle.matiere} '
                 '(${selection.groupe}), '
                 '${joursSemaine[modification.nouveauJour]} '
-                '${formaterHoraire(modification.nouvelle.horaire)} : '
+                '${horaireAffiche(modification.nouvelle.horaire)} : '
                 'cette séance a été marquée comme annulée.',
             supprimerRappel: true,
           );
@@ -286,7 +286,7 @@ class RappelsProvider extends ChangeNotifier {
                 '${modification.nouvelle.matiere} '
                 '(${selection.groupe}), '
                 '${joursSemaine[modification.nouveauJour]} '
-                '${formaterHoraire(modification.nouvelle.horaire)} : '
+                '${horaireAffiche(modification.nouvelle.horaire)} : '
                 'la séance est de nouveau programmée.',
             reprogrammerRappel: true,
           );
@@ -485,7 +485,7 @@ class RappelsProvider extends ChangeNotifier {
           // La salle est celle connue au moment de la programmation ; la liste
           // est renouvelée après chaque modification.
           texte:
-              '${seance.type} · ${formaterHoraire(seance.horaire)} · '
+              '${seance.type} · ${horaireAffiche(seance.horaire)} · '
               '${seance.salle}',
           quand: dates[semaine],
         );

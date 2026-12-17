@@ -678,7 +678,7 @@ class _PlanningScreenState extends State<PlanningScreen>
           ),
           subtitle: Text(
             '${joursSemaine[jour]} · '
-            '${formaterHoraire(seance.horaire)} · ${seance.salle}',
+            '${horaireAffiche(seance.horaire)} · ${seance.salle}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

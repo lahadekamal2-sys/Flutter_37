@@ -490,7 +490,7 @@ class TuileSeance extends StatelessWidget {
                       ],
                       Flexible(
                         child: Text(
-                        formaterHoraire(seance.horaire).replaceAll(' - ', '–'),
+                        horaireAffiche(seance.horaire).replaceAll(' - ', '–'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -813,7 +813,7 @@ class CarteProchaineSeance extends StatelessWidget {
                   _puce(
                     context,
                     Icons.access_time_rounded,
-                    formaterHoraire(seance.horaire),
+                    horaireAffiche(seance.horaire),
                   ),
                   _puce(context, Icons.location_on_outlined, seance.salle),
                   _puce(

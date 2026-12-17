@@ -119,7 +119,7 @@ String grillePartage({required PlanningParJour planning, required String titre})
     for (final seance in seances) {
       final etat = seance.annulee ? ' ❌ annulée' : '';
       lignes.add(
-        '🕒 ${formaterHoraire(seance.horaire)} · ${seance.type}\n'
+        '🕒 ${horaireAffiche(seance.horaire)} · ${seance.type}\n'
         '   ${seance.matiere} — ${seance.salle}$etat',
       );
     }

@@ -1221,16 +1221,19 @@ void main() {
   group('Règles du planning', () {
     test('Les créneaux proposés et leur format sont respectés', () {
       expect(creneauxProposes, [
-        '08:00 - 09:45',
         '08:15 - 09:45',
-        '10:00 - 11:30',
         '10:00 - 11:45',
-        '11:45 - 13:15',
         '14:15 - 15:45',
+        '16:00 - 17:45',
+        '08:00 - 09:45',
+        '10:00 - 11:30',
+        '11:45 - 13:15',
         '16:00 - 17:30',
         '16:00 - 18:00',
         '17:45 - 19:15',
       ]);
+      expect(horaireAffiche('16:00 - 17:45'), '16h - 18h');
+      expect(horaireAffiche('08:15 - 09:45'), '8h15 - 9h45');
 
       for (final horaire in creneauxProposes) {
         expect(lireHoraire(horaire), isNotNull);

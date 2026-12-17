@@ -83,7 +83,7 @@ class _FeuilleSeance extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    '${joursSemaine[jour]} · ${formaterHoraire(seance.horaire)}',
+                    '${joursSemaine[jour]} · ${horaireAffiche(seance.horaire)}',
                     style: TextStyle(
                       color: couleurs.onSurfaceVariant,
                       fontSize: 14,

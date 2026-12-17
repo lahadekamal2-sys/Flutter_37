@@ -70,12 +70,13 @@ const joursSemaine = [
 /// utilisés. Cette liste ne sert qu'à proposer des choix : [lireHoraire] accepte
 /// tout horaire bien formé, pour ne jamais rejeter des données existantes.
 const creneauxProposes = [
-  '08:00 - 09:45',
   '08:15 - 09:45',
-  '10:00 - 11:30',
   '10:00 - 11:45',
-  '11:45 - 13:15',
   '14:15 - 15:45',
+  '16:00 - 17:45',
+  '08:00 - 09:45',
+  '10:00 - 11:30',
+  '11:45 - 13:15',
   '16:00 - 17:30',
   '16:00 - 18:00',
   '17:45 - 19:15',
@@ -561,4 +562,15 @@ List<String> sallesLibres({
     for (final nom in locaux)
       if (!occupees.contains(normaliser(texte: nom))) nom,
   ];
+}
+
+/// Horaire tel que les étudiants le voient (grille, détails, rappels) : le
+/// créneau officiel du soir se termine à 17h45, mais comme certains
+/// enseignants dépassent, on affiche « 18h ». L'administration, elle, garde
+/// l'heure réelle via [formaterHoraire].
+String horaireAffiche(String horaire) {
+  final affiche = formaterHoraire(horaire);
+  return affiche.endsWith(' - 17h45')
+      ? '${affiche.substring(0, affiche.length - '17h45'.length)}18h'
+      : affiche;
 }

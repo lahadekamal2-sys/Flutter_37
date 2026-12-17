@@ -113,7 +113,7 @@ class DetailSeanceScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       '${joursSemaine[jour]} · '
-                      '${formaterHoraire(seance.horaire)}',
+                      '${horaireAffiche(seance.horaire)}',
                       style: TextStyle(
                         color: couleurs.onSurfaceVariant,
                         fontSize: 13,
