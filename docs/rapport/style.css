@@ -14,3 +14,22 @@ code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; background: #
 pre code { background: none; }
 blockquote { border-left: 4px solid #0b3d63; margin: 10px 0; padding: 2px 12px; color: #444; background: #f7f9fb; }
 table.fig{page-break-inside:avoid;table-layout:fixed;margin:8px 0}table.fig td{border:none;text-align:center;padding:4px;width:33%}table.fig img{border:1px solid #ccc;max-height:9cm;width:auto!important;max-width:100%}
+
+header#title-block-header{display:none}
+.couverture{page-break-after:always;padding-top:90px;text-align:left}
+.couverture .grand{font-size:46pt;font-weight:900;line-height:1.1;letter-spacing:1px;color:#000}
+.couverture hr{border:0;border-top:6px solid #000;margin:28px 0}
+.couverture .titre{font-size:28pt;font-weight:800;color:#000}
+.couverture .sous{font-size:13pt;margin:10px 0 70px;color:#333}
+.couverture .infos p{font-size:12pt;margin:8px 0;color:#000;border-left:4px solid #000;padding-left:10px}
+.couverture .infos b{display:inline-block;width:135px}
+/* noir et blanc */
+body{color:#000}
+h1{color:#000;border-bottom:2px solid #000}
+h2,h3{color:#000}
+th{background:#000;color:#fff}
+td{border:1px solid #888}
+blockquote{border-left:4px solid #000;background:#f2f2f2;color:#222}
+pre{background:#f2f2f2;border:1px solid #bbb}
+code{background:#eee}
+a{color:#000;text-decoration:underline}

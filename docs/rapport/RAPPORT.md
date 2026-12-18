@@ -1,8 +1,6 @@
 ---
 title: "Emploi du temps FSO — Rapport de projet"
-subtitle: "Module Développement Mobile · Licence IA / DI · Semestre 5 · Sujet 20"
-author: "Équipe 37 — Lahady Dine Kamal ISSOUF, Abdessamad NOUISSER, Mohamed Nour LOTFI"
-date: "Faculté des Sciences d'Oujda — Université Mohammed Ier — Encadrant : Pr. Aissa KERKOUR EL MIAD"
+lang: fr
 ---
 
 # Résumé
