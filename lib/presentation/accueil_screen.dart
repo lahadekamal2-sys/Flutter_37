@@ -157,7 +157,10 @@ class _AccueilScreenState extends State<AccueilScreen> {
                   const SizedBox(height: 20),
                   blocProchaine,
                 ],
-                CarteSallesLibres(maintenant: _maintenant),
+                CarteSallesLibres(
+                  key: const ValueKey('salles-libres'),
+                  maintenant: _maintenant,
+                ),
               ],
             ),
           ),

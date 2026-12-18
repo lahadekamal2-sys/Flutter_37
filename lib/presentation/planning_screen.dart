@@ -16,6 +16,7 @@ import '../domain/regles/regles_export.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_recherche.dart';
 import 'accueil_screen.dart' show TuileSeance;
+import 'widgets/carte_verre.dart';
 import 'animations.dart';
 import 'app_theme.dart';
 import 'widgets/feuille_seance.dart';
@@ -137,6 +138,7 @@ class _PlanningScreenState extends State<PlanningScreen>
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(t(context, 'Emploi du temps')),
@@ -355,13 +357,7 @@ class _PlanningScreenState extends State<PlanningScreen>
             ],
           ),
         ] else
-          Container(
-            decoration: BoxDecoration(
-              color: couleurs.surface,
-              border: Border.all(color: couleurs.outlineVariant),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            clipBehavior: Clip.antiAlias,
+          CarteVerre(
             child: Column(
               children: [
                 for (var index = 0; index < seances.length; index++) ...[
@@ -598,13 +594,7 @@ class _PlanningScreenState extends State<PlanningScreen>
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: couleurs.surface,
-          border: Border.all(color: couleurs.outlineVariant),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: CarteVerre(
         child: Column(
           children: [
             for (var index = 0; index < seances.length; index++) ...[

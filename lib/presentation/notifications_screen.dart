@@ -42,6 +42,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final couleurs = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(t(context, 'Alertes')),
@@ -241,19 +242,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!alerte.lue)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: couleurs.primary,
-                          shape: BoxShape.circle,
-                        ),
+                  // Place réservée même une fois lue : tout reste aligné.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: alerte.lue
+                            ? Colors.transparent
+                            : couleurs.primary,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  SizedBox(width: alerte.lue ? 0 : 10),
+                  ),
+                  const SizedBox(width: 10),
                   Container(
                     width: 34,
                     height: 34,
@@ -360,8 +363,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final trouvee = planning.seances[jour]?.where(
       (seance) =>
           seance.matiere == matiere &&
-          seance.horaire == horaire &&
-          seance.groupe == selection.groupe,
+          seance.horaire == horaire,
     );
     final seance = trouvee == null || trouvee.isEmpty ? null : trouvee.first;
     if (seance == null) return;

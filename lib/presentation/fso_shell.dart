@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'accueil_screen.dart';
 import 'animations.dart';
+import 'widgets/ambiance_fond.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'notifications_screen.dart';
@@ -132,7 +133,10 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
     };
 
     return Scaffold(
-      body: Row(
+      body: Stack(
+        children: [
+        const Positioned.fill(child: AmbianceFond()),
+        Row(
         children: [
           if (laterale)
             _BarreLaterale(
@@ -161,6 +165,8 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               ),
             ),
           ),
+        ],
+      ),
         ],
       ),
       bottomNavigationBar: laterale

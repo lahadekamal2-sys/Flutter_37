@@ -176,7 +176,7 @@ def vers_json(seances):
          "bloc": blocs[t]}
         for i, fr, en, ar, b, e, cap, t, x, y in LOCAUX
     ]
-    entete = {"version": 1, "donnees": "demonstration", "catalogue": CATALOGUE, "locaux": locaux}
+    entete = {"version": 2, "donnees": "demonstration", "catalogue": CATALOGUE, "locaux": locaux}
     texte = json.dumps(entete, ensure_ascii=False, indent=1)
     return texte[:-2] + ',\n "seances": [\n' + ",\n".join(lignes) + "\n ]\n}\n"
 

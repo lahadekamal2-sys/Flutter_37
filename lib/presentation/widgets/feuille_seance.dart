@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -19,12 +21,10 @@ Future<void> ouvrirFeuilleSeance(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     builder: (_) =>
         _FeuilleSeance(selection: selection, jour: jour, seance: seance),
   );
@@ -53,13 +53,51 @@ class _FeuilleSeance extends StatelessWidget {
     final modifiee = salleModifiee(seance);
     final rappelPossible = !seance.annulee && !seance.estimee;
 
-    return SafeArea(
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: sombre
+                  ? [
+                      const Color(0xFF1B2230).withValues(alpha: 0.78),
+                      const Color(0xFF111723).withValues(alpha: 0.86),
+                    ]
+                  : [
+                      Colors.white.withValues(alpha: 0.82),
+                      Colors.white.withValues(alpha: 0.70),
+                    ],
+            ),
+            border: Border(
+              top: BorderSide(
+                color: sombre
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+          child: SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: couleurs.onSurfaceVariant.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             Row(
               children: [
                 Container(
@@ -123,6 +161,28 @@ class _FeuilleSeance extends StatelessWidget {
                 ),
               ],
             ),
+            if (seance.enseignant.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 20,
+                    color: couleurs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      seance.enseignant,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: couleurs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (seance.annulee || modifiee) ...[
               const SizedBox(height: 12),
               Container(
@@ -179,6 +239,9 @@ class _FeuilleSeance extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    ),
         ),
       ),
     );

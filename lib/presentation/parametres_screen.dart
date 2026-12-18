@@ -24,6 +24,7 @@ class ParametresScreen extends StatelessWidget {
     final couleurs = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(t(context, 'Paramètres')),

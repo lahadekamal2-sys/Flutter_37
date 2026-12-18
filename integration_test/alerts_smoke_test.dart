@@ -19,6 +19,6 @@ void main() {
     await tester.tap(find.text('Alertes').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Aucune notification'), findsOneWidget);
+    expect(find.text('Aucune alerte'), findsOneWidget);
   });
 }
