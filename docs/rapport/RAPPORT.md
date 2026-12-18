@@ -5,49 +5,49 @@ lang: fr
 
 # Résumé
 
-Ce rapport présente **Emploi du temps FSO**, une application mobile Flutter qui permet aux étudiants de la Faculté des Sciences d'Oujda de consulter leur emploi du temps par filière, semestre et groupe, d'être alertés des changements de salle et des annulations, et de programmer des rappels avant chaque séance. Elle répond au sujet 20 du module Développement Mobile (filières/groupes, changements de salle, notifications, calendrier avec `table_calendar`).
+Nous avons réalisé **Emploi du temps FSO**, une application Android faite avec Flutter. Un étudiant de la Faculté des Sciences d'Oujda choisit sa filière, son semestre et son groupe, puis voit son emploi du temps, les changements de salle et les annulations. Il peut aussi programmer un rappel avant chaque séance. C'est le sujet 20 du module Développement Mobile.
 
-Trois choix structurent le projet :
+Trois décisions ont guidé le travail :
 
-1. **Hors ligne d'abord.** L'application fonctionne sans connexion : un jeu de départ embarqué est copié dans une base SQLite locale au premier lancement. Aucune requête réseau n'est émise tant qu'aucun serveur n'est configuré.
-2. **Architecture en trois couches** (domaine pur, données, présentation) qui permet de tester la logique métier sans interface et de répartir le travail entre trois personnes sans conflits.
-3. **Serveur Go facultatif** pour partager les modifications de l'administration entre appareils (API REST, SQLite, session administrateur, synchronisation).
+1. **L'appli doit marcher sans internet.** Les données de départ sont embarquées et copiées dans une base locale au premier lancement. Aucune requête n'est envoyée tant qu'aucun serveur n'est configuré.
+2. **Trois couches séparées** (logique métier, données, interface). Cela nous a permis de tester la logique sans écran et de travailler à trois sans nous marcher dessus.
+3. **Un serveur Go, mais facultatif.** Il sert à partager les modifications de l'administration entre téléphones. L'appli n'en dépend pas.
 
-Les données affichées sont **des données de démonstration inventées** (6 filières, 30 groupes, 386 séances sans conflit) : elles seront remplacées par les emplois du temps officiels. Le projet est vérifié par une intégration continue (analyse statique, 156 tests Flutter, tests Go) et livré avec un APK installable.
+Les emplois du temps affichés sont **inventés** : 6 filières, 30 groupes, 386 séances sans conflit de salle. Ils serviront de démonstration jusqu'à l'arrivée des vrais. Une intégration continue vérifie le code à chaque envoi (analyse statique, 156 tests Flutter, tests Go) et produit l'APK installable.
 
 # 1. Introduction
 
-## 1.1 Contexte et problème
+## 1.1 Pourquoi cette application
 
-À la FSO, les emplois du temps sont publiés sous forme d'affiches ou de documents que l'on retrouve difficilement, et les changements de dernière minute (salle modifiée, séance annulée, enseignant absent) circulent par des messages dispersés. L'étudiant doit donc chercher sa filière, son groupe puis la bonne ligne du tableau, chaque jour, et risque de manquer un changement.
+À la FSO, l'emploi du temps est une affiche ou un document qu'on a du mal à retrouver. Quand une salle change ou qu'une séance saute, l'information passe par des messages éparpillés. Chaque jour, l'étudiant cherche sa filière, son groupe, la bonne ligne, et peut quand même rater le changement. Nous voulions que l'information vienne à lui, sur son téléphone, sans compte ni connexion.
 
-## 1.2 Objectifs
+## 1.2 Ce que l'application devait faire
 
-| Objectif | Traduction dans l'application |
+| Objectif | Ce que nous avons fait |
 |---|---|
-| Trouver son planning vite | Sélection guidée Filière → Semestre → Groupe, profil mémorisé |
+| Trouver son planning vite | Choix Filière → Semestre → Groupe, profil mémorisé |
 | Savoir ce qui se passe maintenant | Écran *Aujourd'hui* : séance en cours, prochaine séance, salles libres |
 | Voir la semaine d'un coup d'œil | Planning en vues Jour, Grille et Calendrier |
-| Ne pas rater un changement | Alertes (changement de salle, annulation, annonce) et rappels locaux |
-| Fonctionner partout | Mode 100 % hors ligne, serveur optionnel |
-| Gérer les données | Console d'administration protégée par code |
+| Ne pas rater un changement | Alertes (salle, annulation, annonce) et rappels locaux |
+| Marcher partout | 100 % hors ligne, serveur optionnel |
+| Modifier les données | Console d'administration protégée par un code |
 
-## 1.3 Contraintes du cahier des charges
+## 1.3 Ce que le sujet nous imposait
 
-* Framework Flutter, composant `table_calendar` ;
-* dépôt Git avec au moins 15 commits significatifs (environ 5 par membre), chaque membre poussant depuis son propre compte via des Pull Requests ;
-* README avec captures d'écran, APK installable, rapport de 15 à 25 pages, vidéo de 3 à 5 minutes, diaporama ;
-* usage des outils d'IA autorisé **à condition d'être déclaré** ; chaque membre doit pouvoir expliquer l'ensemble du code à l'oral.
+* Flutter et le composant `table_calendar` ;
+* un dépôt Git avec au moins 15 commits utiles (environ 5 par membre), chacun poussant depuis son propre compte par Pull Request ;
+* un README avec captures, un APK installable, un rapport de 15 à 25 pages, une vidéo de 3 à 5 minutes et un diaporama ;
+* l'IA est autorisée **si on la déclare** ; chaque membre doit pouvoir expliquer tout le code à l'oral.
 
-## 1.4 Organisation de l'équipe
+## 1.4 Qui a fait quoi
 
-| Membre | Responsabilité | Couche principale |
+| Membre | Responsabilité | Dossiers principaux |
 |---|---|---|
-| Lahady Dine Kamal ISSOUF | Interface, tests, gestion Git, intégration continue | `lib/presentation/`, `test/`, `.github/` |
+| Lahady Dine Kamal ISSOUF | Interface, tests, Git, intégration continue | `lib/presentation/`, `test/`, `.github/` |
 | Abdessamad NOUISSER | Données et serveur Go | `backend/`, `lib/data/api_*` |
 | Mohamed Nour LOTFI | Logique métier | `lib/domain/` |
 
-Le travail a été fait sur des branches personnelles puis fusionné dans `main` par Pull Request (PR #7 pour le domaine, PR #8 pour le serveur, PR #9 pour les types et la validation), ce qui a produit un historique lisible.
+Chacun travaillait sur sa branche, puis nous fusionnions dans `main` par Pull Request (PR #7 pour le domaine, PR #8 pour le serveur, PR #9 pour les types et la validation). L'historique reste lisible.
 
 # 2. Présentation de l'application
 
