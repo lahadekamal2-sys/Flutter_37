@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -141,24 +139,13 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               onOnglet: _allerVers,
             ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.page,
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.015),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: KeyedSubtree(
-                key: ValueKey('onglet-$_onglet'),
-                child: contenu,
-              ),
+            // Bascule instantanée : un seul écran est construit, et ses
+            // éléments apparaissent en cascade (ApparitionCascade). Plus de
+            // fondu d'écran entier ni de double construction pendant la
+            // transition, source des saccades.
+            child: KeyedSubtree(
+              key: ValueKey('onglet-$_onglet'),
+              child: contenu,
             ),
           ),
         ],
@@ -246,8 +233,8 @@ class _OngletBasse extends StatelessWidget {
   }
 }
 
-/// Barre basse fusionnée : translucide 94 % sur le fond de la page, flou 16,
-/// filet supérieur 1 px (fiche §3).
+/// Barre basse fusionnée avec le fond de la page, filet supérieur 1 px.
+/// Pleine (sans flou) : un flou sous une liste qui défile fait ramer.
 class _BarreBasse extends StatelessWidget {
   const _BarreBasse({
     required this.onglet,
@@ -263,12 +250,9 @@ class _BarreBasse extends StatelessWidget {
   Widget build(BuildContext context) {
     final canvas = Theme.of(context).scaffoldBackgroundColor;
     final contour = Theme.of(context).colorScheme.outlineVariant;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+    return DecoratedBox(
           decoration: BoxDecoration(
-            color: canvas.withValues(alpha: 0.94),
+            color: canvas,
             border: Border(top: BorderSide(color: contour)),
           ),
           child: SafeArea(
@@ -316,8 +300,6 @@ class _BarreBasse extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
     );
   }
 }

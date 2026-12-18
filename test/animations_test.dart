@@ -7,34 +7,35 @@ Widget _app(Widget enfant) =>
 
 void main() {
   group('ApparitionCascade', () {
-    Opacity opaciteCascade(WidgetTester tester) => tester.widget<Opacity>(
-      find.descendant(
-        of: find.byType(ApparitionCascade),
-        matching: find.byType(Opacity),
-      ),
-    );
+    FadeTransition opaciteCascade(WidgetTester tester) =>
+        tester.widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(ApparitionCascade),
+            matching: find.byType(FadeTransition),
+          ),
+        );
 
     testWidgets('fait apparaître le contenu en fondu', (tester) async {
       await tester.pumpWidget(
         _app(const ApparitionCascade(index: 0, child: Text('séance'))),
       );
-      expect(opaciteCascade(tester).opacity, 0);
+      expect(opaciteCascade(tester).opacity.value, 0);
 
       await tester.pumpAndSettle();
-      expect(opaciteCascade(tester).opacity, 1);
+      expect(opaciteCascade(tester).opacity.value, 1);
     });
 
-    testWidgets('décale les éléments : le rang 3 démarre après 240 ms', (
+    testWidgets('décale les éléments : le rang 3 démarre après 135 ms', (
       tester,
     ) async {
       await tester.pumpWidget(
         _app(const ApparitionCascade(index: 3, child: Text('séance'))),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(opaciteCascade(tester).opacity, 0);
+      expect(opaciteCascade(tester).opacity.value, 0);
 
       await tester.pumpAndSettle();
-      expect(opaciteCascade(tester).opacity, 1);
+      expect(opaciteCascade(tester).opacity.value, 1);
     });
   });
 

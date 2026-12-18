@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -14,15 +16,29 @@ typedef DonneesSalles = ({
   List<Map<int, List<Seance>>> plannings,
 });
 
+({DateTime instant, DonneesSalles donnees})? _cacheSalles;
+
 /// Charge les données nécessaires au calcul des salles libres ; `null` si la
 /// source n'est pas disponible (la fonction reste alors invisible).
 Future<DonneesSalles?> chargerDonneesSalles(BuildContext context) async {
+  // Lire les plannings de tous les groupes est coûteux : on garde le résultat
+  // une minute pour ne pas le refaire à chaque retour sur l'écran Aujourd'hui.
+  final cache = _cacheSalles;
+  if (cache != null &&
+      DateTime.now().difference(cache.instant) < const Duration(minutes: 1)) {
+    return cache.donnees;
+  }
   try {
     final gestion = context.read<GestionAcademique>();
     final locaux = await gestion.listerLocaux();
     final selections = await gestion.listerPlannings();
     final plannings = await Future.wait(selections.map(gestion.lirePlanning));
-    return (locaux: [for (final l in locaux) l.nom], plannings: plannings);
+    final donnees = (
+      locaux: [for (final l in locaux) l.nom],
+      plannings: plannings,
+    );
+    _cacheSalles = (instant: DateTime.now(), donnees: donnees);
+    return donnees;
   } catch (_) {
     return null;
   }
@@ -54,13 +70,24 @@ class CarteSallesLibres extends StatefulWidget {
 
 class _CarteSallesLibresState extends State<CarteSallesLibres> {
   DonneesSalles? _donnees;
+  Timer? _minuteur;
 
   @override
   void initState() {
     super.initState();
-    chargerDonneesSalles(context).then((d) {
+    // Après l'affichage de l'écran : l'onglet apparaît tout de suite, la
+    // ligne arrive ensuite.
+    _minuteur = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted) return;
+      final d = await chargerDonneesSalles(context);
       if (mounted) setState(() => _donnees = d);
     });
+  }
+
+  @override
+  void dispose() {
+    _minuteur?.cancel();
+    super.dispose();
   }
 
   @override

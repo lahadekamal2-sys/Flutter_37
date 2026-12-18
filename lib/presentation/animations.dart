@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Règle : 150 à 300 ms pour une interaction, une seule courbe cohérente.
 class FsoMouvement {
-  static const Duration courte = Duration(milliseconds: 300);
+  static const Duration courte = Duration(milliseconds: 260);
   static const Duration appui = Duration(milliseconds: 120);
-  static const Duration decalageCascade = Duration(milliseconds: 80);
+  static const Duration decalageCascade = Duration(milliseconds: 45);
   static const Curve courbe = Curves.easeOutCubic;
 }
 
@@ -34,7 +34,7 @@ class _ApparitionCascadeState extends State<ApparitionCascade>
   @override
   void initState() {
     super.initState();
-    final rang = widget.index > 6 ? 6 : widget.index;
+    final rang = widget.index > 5 ? 5 : widget.index;
     final decalageMs = rang * FsoMouvement.decalageCascade.inMilliseconds;
     final totalMs = decalageMs + FsoMouvement.courte.inMilliseconds;
     _controller = AnimationController(
@@ -58,19 +58,20 @@ class _ApparitionCascadeState extends State<ApparitionCascade>
   Widget build(BuildContext context) {
     // Respecte le réglage système « réduire les animations ».
     if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return AnimatedBuilder(
-      animation: _progression,
-      child: widget.child,
-      builder: (context, child) {
-        final valeur = _progression.value;
-        return Opacity(
-          opacity: valeur,
-          child: Transform.translate(
-            offset: Offset(0, 14 * (1 - valeur)),
-            child: child,
-          ),
-        );
-      },
+    // FadeTransition + SlideTransition : l'opacité et le décalage sont
+    // appliqués au dessin sans reconstruire le sous-arbre à chaque image, et
+    // RepaintBoundary isole le contenu animé du reste de l'écran.
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _progression,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.04),
+            end: Offset.zero,
+          ).animate(_progression),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
