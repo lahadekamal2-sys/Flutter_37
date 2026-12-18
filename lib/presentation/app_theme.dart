@@ -32,7 +32,7 @@ class FsoPalette {
 
   static const Color textPrimaryLight = Color(0xFF0F172A);
   static const Color textSecondaryLight = Color(0xFF475569);
-  static const Color textMutedLight = Color(0xFF4B5667);
+  static const Color textMutedLight = Color(0xFF3F4B5E);
   static const Color textPrimaryDark = Color(0xFFF1F5F9);
   static const Color textSecondaryDark = Color(0xFFCBD5E1);
   static const Color textMutedDark = Color(0xFFB6C1D1);
@@ -181,13 +181,13 @@ class AppTheme {
       ),
       bodyMedium: TextStyle(
         fontSize: 13.5,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         color: palette.texteSecondaire,
         fontFeatures: FsoTypographie.chiffresTabulaires,
       ),
       bodySmall: TextStyle(
         fontSize: 12.5,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         color: palette.texteDiscret,
         fontFeatures: FsoTypographie.chiffresTabulaires,
       ),
