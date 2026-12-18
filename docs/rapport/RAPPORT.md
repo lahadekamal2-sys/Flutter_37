@@ -57,14 +57,20 @@ Le travail a été fait sur des branches personnelles puis fusionné dans `main`
 
 1. **Écran d'ouverture** animé (logo FSO), passable d'un tap.
 2. **Sélection du profil** : filière, semestre, groupe ; la case « Mémoriser mon profil » permet d'arriver directement sur le planning aux lancements suivants.
-3. **Aujourd'hui** : bannière (logo, `IA · S5 · G1`, date), filtres *Tous / Cours / TD / TP* avec compteurs, séances du jour, carte *Prochaine séance* et carte *Salles libres maintenant*.
+3. **Aujourd'hui** : bannière (logo, `IA · S5 · G1`, date), filtres *Tous / Cours / TD / TP*, séances du jour, carte *Prochaine séance* et carte *Salles libres maintenant*.
 4. **Planning** : vues Jour, Grille (semaine complète, samedi inclus) et Calendrier (`table_calendar`), recherche instantanée, export `.ics` et partage de la grille.
 5. **Alertes** : historique des changements avec accès direct à la séance, rappels programmés.
 6. **Profil** et **Paramètres** : langue (français, anglais, arabe avec bascule droite-gauche), thème clair/sombre/système, rappels, aide, confidentialité, à propos.
 
 Un appui sur n'importe quelle séance (Aujourd'hui, Jour, Grille, Calendrier) ouvre une **fiche rapide** qui monte du bas de l'écran : matière, type (CM/TD/TP), jour et horaire, salle (avec l'ancienne salle barrée en cas de changement), enseignant et bouton de rappel.
 
-> Des captures d'écran de ces écrans (sélection du profil, Aujourd'hui, fiche de séance, grille, alertes, console d'administration, mode sombre) figurent dans le README du dépôt et dans la vidéo de démonstration.
+*Figure 1 – Parcours de l'étudiant (captures de l'application installée sur téléphone).*
+
+<table class="fig"><tr><td><img src="../captures/01-selection.png" style="width:100%"><br><small>Sélection du profil</small></td><td><img src="../captures/02-aujourdhui.png" style="width:100%"><br><small>Aujourd'hui</small></td><td><img src="../captures/03-fiche-seance.png" style="width:100%"><br><small>Fiche de séance</small></td></tr></table>
+
+<table class="fig"><tr><td><img src="../captures/04-grille.png" style="width:100%"><br><small>Grille de la semaine</small></td><td><img src="../captures/05-alertes.png" style="width:100%"><br><small>Alertes</small></td><td><img src="../captures/08-salles-libres.png" style="width:100%"><br><small>Salles libres</small></td></tr></table>
+
+<table class="fig"><tr><td><img src="../captures/09-calendrier.png" style="width:100%"><br><small>Calendrier</small></td><td><img src="../captures/11-profil.png" style="width:100%"><br><small>Profil</small></td><td><img src="../captures/06-admin.png" style="width:100%"><br><small>Console d'administration</small></td></tr></table>
 
 ## 2.2 Fonctionnalités détaillées
 
