@@ -17,6 +17,7 @@ import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_recherche.dart';
 import 'accueil_screen.dart' show TuileSeance;
 import 'widgets/carte_verre.dart';
+import 'widgets/segment_coulissant.dart';
 import 'animations.dart';
 import 'app_theme.dart';
 import 'widgets/feuille_seance.dart';
@@ -190,57 +191,16 @@ class _PlanningScreenState extends State<PlanningScreen>
 
   /// Sélecteur compact [Jour · Grille · Calendrier] sur bande de segments.
   Widget _selecteurVue(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fondSegment = sombre
-        ? FsoPalette.darkSegmentBg
-        : FsoPalette.lightSegmentBg;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: fondSegment,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            for (final vue in _VuePlanning.values)
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _vue = vue),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _vue == vue
-                          ? couleurs.surface
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      switch (vue) {
-                        _VuePlanning.jour => t(context, 'Jour'),
-                        _VuePlanning.grille => t(context, 'Grille'),
-                        _VuePlanning.calendrier => t(context, 'Calendrier'),
-                      },
-                      style: TextStyle(
-                        fontFamily: FsoTypographie.famille,
-                        fontSize: 12.5,
-                        fontWeight: _vue == vue
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _vue == vue
-                            ? couleurs.onSurface
-                            : couleurs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: SegmentCoulissant(
+        libelles: [
+          t(context, 'Jour'),
+          t(context, 'Grille'),
+          t(context, 'Calendrier'),
+        ],
+        index: _VuePlanning.values.indexOf(_vue),
+        onChanged: (i) => setState(() => _vue = _VuePlanning.values[i]),
       ),
     );
   }

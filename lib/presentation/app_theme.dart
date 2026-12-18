@@ -32,10 +32,10 @@ class FsoPalette {
 
   static const Color textPrimaryLight = Color(0xFF0F172A);
   static const Color textSecondaryLight = Color(0xFF475569);
-  static const Color textMutedLight = Color(0xFF64748B);
+  static const Color textMutedLight = Color(0xFF4B5667);
   static const Color textPrimaryDark = Color(0xFFF1F5F9);
   static const Color textSecondaryDark = Color(0xFFCBD5E1);
-  static const Color textMutedDark = Color(0xFF94A3B8);
+  static const Color textMutedDark = Color(0xFFB6C1D1);
 
   static const Color splashBackgroundLight = Color(0xFFFFFFFF);
   static const Color splashBackgroundDark = Color(0xFF090B0F);

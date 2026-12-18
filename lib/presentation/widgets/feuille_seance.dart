@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +22,6 @@ Future<void> ouvrirFeuilleSeance(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.18),
     elevation: 0,
     builder: (_) =>
         _FeuilleSeance(selection: selection, jour: jour, seance: seance),
@@ -54,34 +51,12 @@ class _FeuilleSeance extends StatelessWidget {
     final modifiee = salleModifiee(seance);
     final rappelPossible = !seance.annulee && !seance.estimee;
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: sombre
-                  ? [
-                      const Color(0xFF1B2230).withValues(alpha: 0.78),
-                      const Color(0xFF111723).withValues(alpha: 0.86),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.66),
-                      Colors.white.withValues(alpha: 0.56),
-                    ],
-            ),
-            border: Border(
-              top: BorderSide(
-                color: sombre
-                    ? Colors.white.withValues(alpha: 0.18)
-                    : Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ),
-          child: SafeArea(
+    return Container(
+      decoration: BoxDecoration(
+        color: couleurs.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
         child: Column(
@@ -245,8 +220,6 @@ class _FeuilleSeance extends StatelessWidget {
         ),
       ),
     ),
-        ),
-      ),
     );
   }
 

@@ -16,6 +16,7 @@ import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
 import 'widgets/carte_salles_libres.dart';
 import 'widgets/carte_verre.dart';
+import 'widgets/segment_coulissant.dart';
 import 'widgets/fso_logo_mark.dart';
 
 /// Écran Aujourd'hui — fiche §4 écran 2 : pull-to-refresh, bannière
@@ -216,58 +217,13 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
   /// Segment unique [Tous | Cours | TD | TP] sur fond bande de segments.
   Widget _segmentFiltres(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fondSegment = sombre
-        ? FsoPalette.darkSegmentBg
-        : FsoPalette.lightSegmentBg;
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: fondSegment,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          for (final filtre in _filtres)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => setState(() => _filtreSelectionne = filtre),
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _filtreSelectionne == filtre
-                        ? couleurs.surface
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        filtre == 'Tous' || filtre == 'Cours'
-                            ? t(context, filtre)
-                            : filtre,
-                        style: TextStyle(
-                          fontFamily: FsoTypographie.famille,
-                          fontSize: 12.5,
-                          fontWeight: _filtreSelectionne == filtre
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: _filtreSelectionne == filtre
-                              ? couleurs.onSurface
-                              : couleurs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return SegmentCoulissant(
+      libelles: [
+        for (final filtre in _filtres)
+          filtre == 'Tous' || filtre == 'Cours' ? t(context, filtre) : filtre,
+      ],
+      index: _filtres.indexOf(_filtreSelectionne),
+      onChanged: (i) => setState(() => _filtreSelectionne = _filtres[i]),
     );
   }
 

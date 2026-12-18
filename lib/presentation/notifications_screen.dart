@@ -8,6 +8,7 @@ import 'detail_seance_screen.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
+import 'widgets/segment_coulissant.dart';
 
 /// Écran Alertes — fiche §4 écran 5 : actions tout-lire (icône double coche)
 /// et corbeille avec confirmation dans l'AppBar, filtres [Tout | Salles |
@@ -87,57 +88,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _barreFiltres() {
-    final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fondSegment = sombre
-        ? FsoPalette.darkSegmentBg
-        : FsoPalette.lightSegmentBg;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: fondSegment,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            for (final filtre in _FiltreAlertes.values)
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _filtre = filtre),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _filtre == filtre
-                          ? couleurs.surface
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      switch (filtre) {
-                        _FiltreAlertes.toutes => t(context, 'Tous'),
-                        _FiltreAlertes.salles => t(context, 'Salles'),
-                        _FiltreAlertes.annonces => t(context, 'Annonces'),
-                      },
-                      style: TextStyle(
-                        fontFamily: FsoTypographie.famille,
-                        fontSize: 12.5,
-                        fontWeight: _filtre == filtre
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _filtre == filtre
-                            ? couleurs.onSurface
-                            : couleurs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: SegmentCoulissant(
+        hauteur: 38,
+        libelles: [
+          t(context, 'Tous'),
+          t(context, 'Salles'),
+          t(context, 'Annonces'),
+        ],
+        index: _FiltreAlertes.values.indexOf(_filtre),
+        onChanged: (i) => setState(() => _filtre = _FiltreAlertes.values[i]),
       ),
     );
   }
