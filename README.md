@@ -101,6 +101,11 @@ cd backend && go vet ./... && go test ./...
 
 Pour régénérer les données de démonstration : `python3 tool/generer_seed.py`.
 
+## Rapports
+
+- [Rapport de projet (PDF)](docs/rapport/RAPPORT.pdf) · [version Markdown](docs/rapport/RAPPORT.md)
+- Rapports individuels : [Lahady](docs/rapport/individuels/lahady.pdf) · [Abdessamad](docs/rapport/individuels/abdessamad.pdf) · [Mohamed](docs/rapport/individuels/mohamed.pdf)
+
 ## Équipe
 
 Projet du module *Développement Mobile* (Licence IA / DI, S5 — FSO Oujda), encadré par Pr. Aissa KERKOUR EL MIAD.
