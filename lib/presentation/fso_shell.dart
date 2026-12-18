@@ -274,7 +274,7 @@ class _BarreBasse extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
           decoration: BoxDecoration(
-            color: canvas.withValues(alpha: 0.94),
+            color: canvas.withValues(alpha: 0.62),
             border: Border(top: BorderSide(color: contour)),
           ),
           child: SafeArea(

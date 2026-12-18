@@ -24,6 +24,7 @@ Future<void> ouvrirFeuilleSeance(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.18),
     elevation: 0,
     builder: (_) =>
         _FeuilleSeance(selection: selection, jour: jour, seance: seance),
@@ -68,8 +69,8 @@ class _FeuilleSeance extends StatelessWidget {
                       const Color(0xFF111723).withValues(alpha: 0.86),
                     ]
                   : [
-                      Colors.white.withValues(alpha: 0.82),
-                      Colors.white.withValues(alpha: 0.70),
+                      Colors.white.withValues(alpha: 0.66),
+                      Colors.white.withValues(alpha: 0.56),
                     ],
             ),
             border: Border(
@@ -134,7 +135,8 @@ class _FeuilleSeance extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               seance.matiere,
-              style: const TextStyle(
+              style: TextStyle(
+                color: couleurs.onSurface,
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
@@ -153,7 +155,8 @@ class _FeuilleSeance extends StatelessWidget {
                 Expanded(
                   child: Text(
                     seance.salle,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: couleurs.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),

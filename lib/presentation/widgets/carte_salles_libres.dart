@@ -28,6 +28,18 @@ Future<DonneesSalles?> chargerDonneesSalles(BuildContext context) async {
   }
 }
 
+/// Salles libres à l'instant donné. Hors des cours (pause, soir, dimanche),
+/// aucune salle n'est occupée : tous les locaux sont libres.
+List<String> sallesLibresMaintenant(DonneesSalles donnees, DateTime instant) {
+  final enCours = seancesEnCours(donnees.plannings, instant).isNotEmpty;
+  if (!enCours) return List.of(donnees.locaux);
+  return sallesLibres(
+    locaux: donnees.locaux,
+    plannings: donnees.plannings,
+    maintenant: instant,
+  );
+}
+
 /// Ligne compacte « Salles libres » de l'écran Aujourd'hui : elle mène à
 /// l'écran dédié [SallesLibresScreen]. Invisible tant qu'elle n'a rien
 /// d'utile à dire (hors des heures de cours ou sans données).
@@ -55,11 +67,7 @@ class _CarteSallesLibresState extends State<CarteSallesLibres> {
   Widget build(BuildContext context) {
     final donnees = _donnees;
     if (donnees == null) return const SizedBox.shrink();
-    final libres = sallesLibres(
-      locaux: donnees.locaux,
-      plannings: donnees.plannings,
-      maintenant: widget.maintenant,
-    );
+    final libres = sallesLibresMaintenant(donnees, widget.maintenant);
     if (libres.isEmpty) return const SizedBox.shrink();
     final couleurs = Theme.of(context).colorScheme;
     return Padding(
@@ -138,13 +146,9 @@ class SallesLibresScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
     final instant = maintenant ?? DateTime.now();
-    final libres = sallesLibres(
-      locaux: donnees.locaux,
-      plannings: donnees.plannings,
-      maintenant: instant,
-    ).toSet();
+    final libres = sallesLibresMaintenant(donnees, instant).toSet();
     final groupes = grouperSallesParBloc(donnees.locaux);
-    final aucunCours = libres.isEmpty;
+    final aucunCours = seancesEnCours(donnees.plannings, instant).isEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(t(context, 'Salles libres'))),
       body: SafeArea(
@@ -155,7 +159,7 @@ class SallesLibresScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  aucunCours ? '–' : '${libres.length}',
+                  '${libres.length}',
                   style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.w800,
@@ -167,14 +171,23 @@ class SallesLibresScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Text(
-                    aucunCours
-                        ? t(context, 'Pas de cours en ce moment')
-                        : '${t(context, 'libres sur')} ${donnees.locaux.length}',
+                    '${t(context, 'libres sur')} ${donnees.locaux.length}',
                     style: TextStyle(color: couleurs.onSurfaceVariant),
                   ),
                 ),
               ],
             ),
+            if (aucunCours)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  t(context, 'Pas de cours en ce moment'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: couleurs.onSurfaceVariant,
+                  ),
+                ),
+              ),
             const SizedBox(height: 18),
             for (var i = 0; i < groupes.length; i++)
               ApparitionCascade(
