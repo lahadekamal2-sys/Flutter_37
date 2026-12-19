@@ -12,7 +12,7 @@ import 'data/catalogue_local_repository.dart';
 import 'data/catalogue_stockage.dart';
 import 'data/api_catalogue_repository.dart';
 import 'data/api_planning_repository.dart';
-import 'data/planning_initial_provisoire.dart';
+import 'data/jeu_de_depart.dart';
 import 'data/notifications_locales.dart';
 import 'data/planning_persistant_repository.dart';
 import 'data/schedule_api_client.dart';
@@ -24,7 +24,7 @@ import 'data/stockage_planning_sqflite.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('fr_FR');
+  await initializeDateFormatting();
   tzdata.initializeTimeZones();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
@@ -38,9 +38,10 @@ Future<void> main() async {
         );
   const preferences = SharedPreferencesRepository();
   if (api == null) {
-    await initialiserPlanningProvisoireSiVide(
+    await initialiserJeuDeDepartSiNecessaire(
       catalogue: stockage.catalogue,
       planning: stockage.planning,
+      administration: stockage.administration,
     );
   }
   final catalogueLocal = CatalogueLocalRepository(stockage: stockage.catalogue);

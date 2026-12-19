@@ -307,6 +307,21 @@ Future<void> _franchirVerrou(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Ouvre l'onglet Profil et vérifie la sélection active (l'accueil n'affiche
+/// plus le profil : il se trouve uniquement dans l'onglet Profil).
+Future<void> _verifierProfil(
+  WidgetTester tester,
+  String filiere,
+  String semestre, [
+  String? groupe,
+]) async {
+  await tester.tap(find.text('Profil').last);
+  await tester.pumpAndSettle();
+  expect(find.text(filiere), findsOneWidget);
+  expect(find.text(semestre), findsWidgets);
+  if (groupe != null) expect(find.text(groupe), findsWidgets);
+}
+
 void main() {
   setUp(
     () =>
@@ -542,7 +557,7 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    await _verifierProfil(tester, 'GI — Génie informatique', 'S3');
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
     expect(find.text('Emploi du temps'), findsOneWidget);
@@ -563,7 +578,10 @@ void main() {
     await tester.tap(find.text('CONTINUER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.textContaining('IA · S5'), findsOneWidget);
+    await _verifierProfil(tester, 'IA — Intelligence artificielle', 'S5');
+    await tester.tap(find.text("Aujourd'hui").last);
+    await tester.pumpAndSettle();
     expect(find.text("Section Aujourd'hui"), findsNothing);
     expect(find.text('Filtrer les séances'), findsNothing);
     expect(find.byTooltip('Ajouter une séance'), findsNothing);
@@ -647,9 +665,10 @@ void main() {
     expect(find.text('8h15 - 9h45'), findsOneWidget);
     await tester.tap(find.text('Développement Mobile'));
     await tester.pumpAndSettle();
-    expect(find.text('Détail de la séance'), findsOneWidget);
-    expect(find.text('Bâtiment & capacité'), findsOneWidget);
-    expect(find.text('Plan du campus'), findsOneWidget);
+    // Fiche rapide (carte du bas) : module, salle et bouton de rappel.
+    expect(find.text('Développement Mobile'), findsNWidgets(2));
+    expect(find.byKey(const Key('rappel-seance')), findsOneWidget);
+    expect(find.text('Détail de la séance'), findsNothing);
   });
 
   testWidgets('Affiche un état vide si la semaine n’a pas de séance', (
@@ -697,8 +716,7 @@ void main() {
     expect(find.text('Apparence & thème'), findsOneWidget);
     expect(find.text("Centre d'aide (FAQ)"), findsOneWidget);
     expect(find.text('Confidentialité & données'), findsOneWidget);
-    expect(find.text('Contacter le support'), findsOneWidget);
-    expect(find.text('Donner un avis'), findsOneWidget);
+    expect(find.text('À propos'), findsOneWidget);
     expect(find.textContaining('Recharger'), findsNothing);
 
     await tester.tap(find.text('Confidentialité & données'));
@@ -707,14 +725,12 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.tap(find.text('À propos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Donner un avis'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining('Équipe 37'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('Équipe 37'), findsNothing);
   });
 
   testWidgets('La langue bascule l\'interface et persiste', (
@@ -808,7 +824,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue'), findsOneWidget);
+    await _verifierProfil(tester, 'GI — Génie informatique', 'S3', 'G3');
     expect(find.text('CONTINUER'), findsNothing);
     await tester.tap(find.text('Planning').last);
     await tester.pumpAndSettle();
@@ -885,7 +901,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     expect(find.text('CONTINUER'), findsNothing);
-    expect(find.text('Bienvenue'), findsOneWidget);
+    await _verifierProfil(tester, 'IA — Intelligence artificielle', 'S5');
   });
 
   testWidgets('La console admin se configure puis se verrouille', (
@@ -1169,11 +1185,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Développement Mobile'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byKey(const Key('rappel-seance')));
     await tester.pumpAndSettle();
 
     expect(espion.programmees.length, semainesProgrammees);
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byKey(const Key('rappel-seance')));
     await tester.pumpAndSettle();
     expect(espion.programmees, isEmpty);
   });
@@ -1203,21 +1219,31 @@ void main() {
   });
 
   group('Règles du planning', () {
-    test('Les cinq créneaux officiels et leur format sont respectés', () {
+    test('Les créneaux proposés et leur format sont respectés', () {
       expect(creneauxProposes, [
-        '08:00 - 09:45',
         '08:15 - 09:45',
         '10:00 - 11:45',
         '14:15 - 15:45',
+        '16:00 - 17:45',
+        '08:00 - 09:45',
+        '10:00 - 11:30',
+        '11:45 - 13:15',
+        '16:00 - 17:30',
         '16:00 - 18:00',
+        '17:45 - 19:15',
       ]);
+      expect(horaireAffiche('16:00 - 17:45'), '16h - 18h');
+      expect(horaireAffiche('08:15 - 09:45'), '8h15 - 9h45');
 
       for (final horaire in creneauxProposes) {
         expect(lireHoraire(horaire), isNotNull);
       }
-      expect(lireHoraire('10:00 - 11:30'), isNull);
-      expect(lireHoraire('08:00 - 10:00'), isNull);
+      // Tout horaire bien formé est lu, même hors de la liste proposée.
+      expect(lireHoraire('08:00 - 10:00'), isNotNull);
+      expect(lireHoraire('08:15 - 10:15'), isNotNull);
       expect(lireHoraire('10:00 - 08:00'), isNull);
+      expect(lireHoraire('25:00 - 26:00'), isNull);
+      expect(lireHoraire('matin'), isNull);
 
       expect(formaterHeure('08:00'), '8h');
       expect(formaterHeure('08:15'), '8h15');

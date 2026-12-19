@@ -105,3 +105,26 @@ String resumerSemaine(PlanningParJour planning) {
   }
   return lignes.isEmpty ? 'Aucune séance cette semaine.' : lignes.join('\n');
 }
+
+
+/// Grille complète de la semaine, mise en forme pour être lue telle quelle
+/// dans une messagerie (aucune image : texte seulement, donc hors ligne).
+String grillePartage({required PlanningParJour planning, required String titre}) {
+  final blocs = <String>[];
+  for (var jour = 0; jour < joursSemaine.length; jour++) {
+    final seances = List<Seance>.of(planning[jour] ?? const [])
+      ..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
+    if (seances.isEmpty) continue;
+    final lignes = <String>['📌 ${joursSemaine[jour].toUpperCase()}'];
+    for (final seance in seances) {
+      final etat = seance.annulee ? ' ❌ annulée' : '';
+      lignes.add(
+        '🕒 ${horaireAffiche(seance.horaire)} · ${seance.type}\n'
+        '   ${seance.matiere} — ${seance.salle}$etat',
+      );
+    }
+    blocs.add(lignes.join('\n'));
+  }
+  if (blocs.isEmpty) return 'Aucune séance cette semaine.';
+  return '📅 Emploi du temps · $titre\n\n${blocs.join('\n\n')}';
+}

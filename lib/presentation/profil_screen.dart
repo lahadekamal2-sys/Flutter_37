@@ -54,7 +54,7 @@ class ProfilScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 28),
             children: [
               _carteIdentite(
                 context,
@@ -127,9 +127,15 @@ class ProfilScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 12),
                               Text(
-                                entree.$2.value
-                                    .map((s) => s.value.type)
-                                    .toSet()
+                                (entree.$2.value
+                                        .map((s) => s.value.type)
+                                        .toSet()
+                                        .toList()
+                                      ..sort(
+                                        (a, b) => _rangType(a).compareTo(
+                                          _rangType(b),
+                                        ),
+                                      ))
                                     .join(' · '),
                                 style: TextStyle(
                                   color: couleurs.primary,
@@ -150,6 +156,13 @@ class ProfilScreen extends StatelessWidget {
       ),
     );
   }
+
+  static int _rangType(String type) => switch (type) {
+    'CM' => 0,
+    'TD' => 1,
+    'TP' => 2,
+    _ => 3,
+  };
 
   /// Accès caché à la console d'administration : appui long sur le blason
   /// (fiche §4 écran 1 — le simple tap ne déclenche rien).

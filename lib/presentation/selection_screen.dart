@@ -9,7 +9,7 @@ import 'langues.dart';
 import 'providers/reglages_provider.dart';
 import 'widgets/fso_logo_mark.dart';
 
-/// Écran de sélection du parcours — fiche §4 écran 1 : fond blanc forcé,
+/// Écran de sélection du parcours — fiche §4 écran 1 : fond suivant le thème,
 /// logo 88 px avec appui long vers la console d'administration cachée,
 /// bulle université, carte unifiée à sélecteurs en cascade, CTA CONTINUER.
 class SelectionScreen extends StatefulWidget {
@@ -80,7 +80,9 @@ class _SelectionScreenState extends State<SelectionScreen>
       return;
     }
     if (!context.mounted) return;
-    Navigator.pushReplacement(
+    // pushAndRemoveUntil : l'ancienne coque (ouverte avant « Modifier »)
+    // disparaît, sinon les onglets affichent une flèche retour parasite.
+    Navigator.pushAndRemoveUntil(
       context,
       PageRouteBuilder<void>(
         pageBuilder: (context, animation, secondaryAnimation) =>
@@ -89,6 +91,7 @@ class _SelectionScreenState extends State<SelectionScreen>
             FadeTransition(opacity: animation, child: child),
         transitionDuration: AppMotion.page,
       ),
+      (route) => false,
     );
   }
 
@@ -109,13 +112,11 @@ class _SelectionScreenState extends State<SelectionScreen>
 
     if (!reglages.pret) {
       return const Scaffold(
-        backgroundColor: Colors.white,
         body: Center(child: CircularProgressIndicator()),
       );
     }
     if (reglages.erreur != null) {
       return Scaffold(
-        backgroundColor: Colors.white,
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -128,7 +129,9 @@ class _SelectionScreenState extends State<SelectionScreen>
                   Text(
                     '${reglages.erreur}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: FsoPalette.textMutedLight),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
@@ -144,8 +147,8 @@ class _SelectionScreenState extends State<SelectionScreen>
     }
     final selection = reglages.selection!;
 
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, contraintes) {
@@ -158,7 +161,9 @@ class _SelectionScreenState extends State<SelectionScreen>
                       ? contraintes.maxHeight - 32
                       : contraintes.maxHeight,
                 ),
-                child: Center(
+                child: Align(
+                  // Contenu remonté : légèrement au-dessus du centre.
+                  alignment: const Alignment(0, -0.45),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 460),
                     child: Padding(
@@ -179,27 +184,6 @@ class _SelectionScreenState extends State<SelectionScreen>
                                 ),
                                 SizedBox(height: compact ? 14 : 20),
                                 _bulleUniversite(context),
-                                SizedBox(height: compact ? 12 : 20),
-                                Text(
-                                  'Faculté des Sciences d’Oujda',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: FsoPalette.textSecondaryLight,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                SizedBox(height: compact ? 4 : 8),
-                                Text(
-                                  t(
-                                    context,
-                                    'Choisissez votre filière, votre semestre et votre groupe.',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: FsoPalette.textMutedLight,
-                                    fontSize: 13,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
@@ -210,6 +194,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 _carteSelecteurs(context, selection, reglages),
+                                const SizedBox(height: 10),
                                 CheckboxListTile(
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -221,11 +206,9 @@ class _SelectionScreenState extends State<SelectionScreen>
                                       reglages.profilMemorise,
                                   title: Text(
                                     t(context, 'Mémoriser mon profil'),
-                                  ),
-                                  subtitle: Text(
-                                    t(
-                                      context,
-                                      'Rouvrir directement mon planning sur cet appareil.',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onSurface,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   onChanged: (value) {
@@ -261,8 +244,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                                   style: const TextStyle(
                                     fontFamily: FsoTypographie.famille,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.1,
-                                    fontSize: 14,
+                                    fontSize: 15,
                                   ),
                                 ),
                               ),
@@ -281,24 +263,25 @@ class _SelectionScreenState extends State<SelectionScreen>
     );
   }
 
-  /// Bulle blanche ajustée contenant uniquement « Université Mohammed Ier ».
+  /// Bulle blanche ajustée contenant uniquement « Faculté des Sciences d’Oujda ».
   Widget _bulleUniversite(BuildContext context) {
+    final theme = Theme.of(context);
     return Align(
       child: IntrinsicWidth(
         child: Container(
           key: const ValueKey('university-name-bubble'),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: FsoPalette.lightOutline),
+            color: theme.colorScheme.surface,
+            border: Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(14),
-            boxShadow: FsoPalette.ombreDouce(Brightness.light, blur: 8),
+            boxShadow: FsoPalette.ombreDouce(theme.brightness, blur: 8),
           ),
           child: Text(
-            t(context, 'Université Mohammed Ier'),
-            style: const TextStyle(
+            t(context, 'Faculté des Sciences d’Oujda'),
+            style: TextStyle(
               fontFamily: FsoTypographie.famille,
-              color: FsoPalette.textPrimaryLight,
+              color: theme.colorScheme.onSurface,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
@@ -315,12 +298,14 @@ class _SelectionScreenState extends State<SelectionScreen>
     Selection selection,
     ReglagesProvider reglages,
   ) {
+    final theme = Theme.of(context);
+    final contour = theme.colorScheme.outlineVariant;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: FsoPalette.lightOutline),
+        color: theme.colorScheme.surface,
+        border: Border.all(color: contour),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: FsoPalette.ombreDouce(Brightness.light),
+        boxShadow: FsoPalette.ombreDouce(theme.brightness),
       ),
       child: Column(
         children: [
@@ -337,7 +322,7 @@ class _SelectionScreenState extends State<SelectionScreen>
               onChoisi: (f) => reglages.choisir(filiere: f),
             ),
           ),
-          const Divider(height: 1, color: FsoPalette.lightOutline),
+          Divider(height: 1, color: contour),
           Row(
             children: [
               Expanded(
@@ -355,7 +340,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                   ),
                 ),
               ),
-              Container(width: 1, height: 64, color: FsoPalette.lightOutline),
+              Container(width: 1, height: 64, color: contour),
               Expanded(
                 child: _ligneSelection(
                   context,
@@ -384,6 +369,7 @@ class _SelectionScreenState extends State<SelectionScreen>
     required String valeur,
     required VoidCallback onTap,
   }) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -397,7 +383,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                   Text(
                     label,
                     style: TextStyle(
-                      color: FsoPalette.textMutedLight,
+                      color: cs.onSurfaceVariant,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -408,7 +394,7 @@ class _SelectionScreenState extends State<SelectionScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: FsoPalette.textPrimaryLight,
+                      color: cs.onSurface,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -418,7 +404,7 @@ class _SelectionScreenState extends State<SelectionScreen>
             ),
             Icon(
               Icons.keyboard_arrow_down_rounded,
-              color: FsoPalette.textMutedLight,
+              color: cs.onSurfaceVariant,
             ),
           ],
         ),
@@ -460,16 +446,16 @@ class _SelectionScreenState extends State<SelectionScreen>
                         ListTile(
                           title: Text(
                             libelle(option),
-                            style: const TextStyle(
-                              color: FsoPalette.textPrimaryLight,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           trailing: option == selectionnee
-                              ? const Icon(
+                              ? Icon(
                                   Icons.check_rounded,
-                                  color: FsoPalette.primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                 )
                               : null,
                           onTap: () {

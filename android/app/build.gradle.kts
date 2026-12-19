@@ -47,11 +47,26 @@ android {
             storeFile = releaseSigningProperties.getProperty("storeFile")?.let { file(it) }
             storePassword = releaseSigningProperties.getProperty("storePassword")
         }
+        // Clé de TEST commitée volontairement (mot de passe public « android ») :
+        // tous les APK construits par la CI ont ainsi la même signature et se
+        // mettent à jour avec « adb install -r ». Ne sert pas à publier.
+        create("apkTest") {
+            storeFile = file("apk-test.p12")
+            storePassword = "android"
+            keyAlias = "apktest"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Sans key.properties (CI, machine d'un collègue), on signe avec la clé
+            // de test fixe : l'APK s'installe pour tester, mais n'est pas publiable.
+            signingConfig = if (releaseSigningPropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("apkTest")
+            }
         }
     }
 }

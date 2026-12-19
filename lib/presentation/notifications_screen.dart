@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/entities/alerte.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'detail_seance_screen.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
 import 'providers/rappels_provider.dart';
+import 'widgets/segment_coulissant.dart';
 
 /// Écran Alertes — fiche §4 écran 5 : actions tout-lire (icône double coche)
 /// et corbeille avec confirmation dans l'AppBar, filtres [Tout | Salles |
@@ -41,7 +43,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final couleurs = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(context, 'Alertes')),
         actions: [
           if (rappels.nombreAlertesNonLues > 0)
@@ -84,57 +88,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _barreFiltres() {
-    final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fondSegment = sombre
-        ? FsoPalette.darkSegmentBg
-        : FsoPalette.lightSegmentBg;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: fondSegment,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            for (final filtre in _FiltreAlertes.values)
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _filtre = filtre),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _filtre == filtre
-                          ? couleurs.surface
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      switch (filtre) {
-                        _FiltreAlertes.toutes => t(context, 'Tous'),
-                        _FiltreAlertes.salles => t(context, 'Salles'),
-                        _FiltreAlertes.annonces => t(context, 'Annonces'),
-                      },
-                      style: TextStyle(
-                        fontFamily: FsoTypographie.famille,
-                        fontSize: 12.5,
-                        fontWeight: _filtre == filtre
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _filtre == filtre
-                            ? couleurs.onSurface
-                            : couleurs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: SegmentCoulissant(
+        hauteur: 38,
+        libelles: [
+          t(context, 'Tous'),
+          t(context, 'Salles'),
+          t(context, 'Annonces'),
+        ],
+        index: _FiltreAlertes.values.indexOf(_filtre),
+        onChanged: (i) => setState(() => _filtre = _FiltreAlertes.values[i]),
       ),
     );
   }
@@ -175,7 +139,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           child: Column(
             children: [
               for (var index = 0; index < alertes.length; index++) ...[
-                _ligne(context, alertes[index]),
+                ApparitionCascade(
+                  key: ValueKey(
+                    'alerte-${alertes[index].date.millisecondsSinceEpoch}',
+                  ),
+                  index: index,
+                  child: _ligne(context, alertes[index]),
+                ),
                 if (index < alertes.length - 1)
                   Divider(
                     height: 1,
@@ -233,19 +203,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!alerte.lue)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: couleurs.primary,
-                          shape: BoxShape.circle,
-                        ),
+                  // Place réservée même une fois lue : tout reste aligné.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: alerte.lue
+                            ? Colors.transparent
+                            : couleurs.primary,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  SizedBox(width: alerte.lue ? 0 : 10),
+                  ),
+                  const SizedBox(width: 10),
                   Container(
                     width: 34,
                     height: 34,
@@ -272,6 +244,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 : FontWeight.w700,
                           ),
                         ),
+                        if (!depliee && alerte.detail.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            alerte.detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: couleurs.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 3),
                         Text(
                           horodatage,
@@ -340,8 +324,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final trouvee = planning.seances[jour]?.where(
       (seance) =>
           seance.matiere == matiere &&
-          seance.horaire == horaire &&
-          seance.groupe == selection.groupe,
+          seance.horaire == horaire,
     );
     final seance = trouvee == null || trouvee.isEmpty ? null : trouvee.first;
     if (seance == null) return;

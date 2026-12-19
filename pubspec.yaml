@@ -43,6 +43,7 @@ dependencies:
   shared_preferences: ^2.5.6
   timezone: ^0.11.0
   url_launcher: ^6.3.2
+  share_plus: ^13.2.0
   material_ui: ^1.12.0
 
   # Polices de la fiche (§1.1), embarquées via paquets : les TTF sont
@@ -78,8 +79,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/splash/logo-fso.jpg
+    - assets/splash/logo-fso-transparent.png
     - assets/campus/campus-esplanade.jpg
-    - assets/data/planning_ia_s5.json
+    - assets/data/seed.json
 
   # ─── POLICES DE LA FICHE TECHNIQUE (§1) ─────────────────────────────
   # Manrope (400–800) et IBM Plex Sans Arabic (400–700) sont déclarées par

@@ -25,7 +25,6 @@ class Seance {
   final String semestre;
   final String groupe;
   final String type;
-  TypeSeance? get typeSeance => TypeSeance.depuisCode(type);
   final String matiere;
   final String enseignant;
   final String horaire;
@@ -41,6 +40,9 @@ class Seance {
   JourSemaine? get jourSemaine =>
     jour == null ? null : JourSemaine.depuisIndex(jour!);
   final DateTime? date;
+
+  /// Le type de séance, ou `null` si le texte stocké n'est pas reconnu.
+  TypeSeance? get typeSeance => TypeSeance.depuis(type);
 
   Map<String, Object?> toMap() => {
     'id': id,

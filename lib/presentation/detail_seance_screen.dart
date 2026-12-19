@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/entities/local.dart';
 import '../domain/entities/seance.dart';
 import '../domain/entities/selection.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_rappels.dart';
+import '../domain/repositories.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
@@ -38,24 +41,6 @@ class DetailSeanceScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(t(context, 'Détail de la séance')),
-        actions: [
-          if (!seance.annulee && !seance.estimee)
-            TextButton.icon(
-              onPressed: () => _changerRappel(context, !rappelActif),
-              icon: Icon(
-                rappelActif
-                    ? Icons.notifications_active_rounded
-                    : Icons.notifications_none,
-                size: 18,
-              ),
-              label: Text(
-                rappelActif
-                    ? t(context, 'Rappel actif')
-                    : t(context, 'Activer le rappel'),
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -104,7 +89,9 @@ class DetailSeanceScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
+                    HeroSeance(
+                      seanceId: seance.id,
+                      child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 3,
@@ -122,10 +109,11 @@ class DetailSeanceScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       '${joursSemaine[jour]} · '
-                      '${formaterHoraire(seance.horaire)}',
+                      '${horaireAffiche(seance.horaire)}',
                       style: TextStyle(
                         color: couleurs.onSurfaceVariant,
                         fontSize: 13,
@@ -154,10 +142,17 @@ class DetailSeanceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           // Carte d'informations : enseignant, salle compacte, bâtiment.
-          _carteInformations(context),
-          const SizedBox(height: 14),
-          // Plan interactif du campus FSO Oujda (CustomPainter).
-          _planCampus(context),
+          _ChargeurLocal(
+            salle: seance.salle,
+            builder: (context, local) => Column(
+              children: [
+                _carteInformations(context, local),
+                const SizedBox(height: 14),
+                // Plan schématique du campus (CustomPainter).
+                _planCampus(context, local),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
           if (!seance.annulee && !seance.estimee) ...[
             SwitchListTile(
@@ -214,9 +209,8 @@ class DetailSeanceScreen extends StatelessWidget {
     );
   }
 
-  Widget _carteInformations(BuildContext context) {
+  Widget _carteInformations(BuildContext context, LocalisationCampus local) {
     final couleurs = Theme.of(context).colorScheme;
-    final local = LocalisationCampus.pourSalle(seance.salle);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -241,9 +235,8 @@ class DetailSeanceScreen extends StatelessWidget {
     );
   }
 
-  Widget _planCampus(BuildContext context) {
+  Widget _planCampus(BuildContext context, LocalisationCampus local) {
     final couleurs = Theme.of(context).colorScheme;
-    final local = LocalisationCampus.pourSalle(seance.salle);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -357,24 +350,36 @@ class LocalisationCampus {
   final String etage;
   final int capacite;
 
+  /// Local issu du catalogue de l'administration (données réelles de l'app).
+  factory LocalisationCampus.depuisLocal(LocalSalle local) =>
+      LocalisationCampus(
+        bloc: local.bloc.clamp(0, 3),
+        batiment: local.batiment,
+        etage: local.etage,
+        capacite: local.capacite,
+      );
+
+  /// Repli quand la salle n'est pas dans le catalogue : déduction par le nom.
+  /// Numéros de bloc alignés sur le plan : 0 amphis, 1 bloc central,
+  /// 2 labos et salles info (TP), 3 salles de TD.
   static final _registre = <RegExp, LocalisationCampus>{
     RegExp(r'amphi', caseSensitive: false): const LocalisationCampus(
       bloc: 0,
       batiment: 'Amphithéâtre',
       etage: 'RDC',
-      capacite: 300,
+      capacite: 250,
     ),
-    RegExp(r'labo|l[0-9]{1,2}', caseSensitive: false): const LocalisationCampus(
-      bloc: 3,
-      batiment: 'Laboratoires',
+    RegExp(r'labo|info', caseSensitive: false): const LocalisationCampus(
+      bloc: 2,
+      batiment: 'Laboratoires et salles info',
       etage: '1er étage',
       capacite: 30,
     ),
     RegExp(
-      r'bloc\s*[a-e]|salle\s*[a-e]',
+      r'bloc\s*[a-e]|salle\s*[a-e]|\btd\b',
       caseSensitive: false,
     ): const LocalisationCampus(
-      bloc: 2,
+      bloc: 3,
       batiment: 'Bloc pédagogique',
       etage: '1er étage',
       capacite: 60,
@@ -448,7 +453,7 @@ class _PlanCampusPainter extends CustomPainter {
         rect.height * 0.34,
       ),
     ];
-    const noms = ['Bloc A', 'Bloc B', 'Labos', 'Bloc C'];
+    const noms = ['Amphis', 'Bloc central', 'Labos & info', 'Salles de TD'];
 
     for (var index = 0; index < blocs.length; index++) {
       final actif = index == batiActif;
@@ -499,4 +504,47 @@ class _PlanCampusPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PlanCampusPainter ancien) =>
       ancien.batiActif != batiActif;
+}
+
+/// Charge le local de la salle depuis le catalogue ; affiche d'abord le repli
+/// déduit du nom, puis le local réel dès qu'il est trouvé.
+class _ChargeurLocal extends StatefulWidget {
+  const _ChargeurLocal({required this.salle, required this.builder});
+
+  final String salle;
+  final Widget Function(BuildContext context, LocalisationCampus local)
+  builder;
+
+  @override
+  State<_ChargeurLocal> createState() => _ChargeurLocalState();
+}
+
+class _ChargeurLocalState extends State<_ChargeurLocal> {
+  late LocalisationCampus _local = LocalisationCampus.pourSalle(widget.salle);
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    try {
+      final locaux = await context.read<GestionAcademique>().listerLocaux();
+      final cle = normaliser(texte: widget.salle);
+      for (final local in locaux) {
+        if (normaliser(texte: local.nom) == cle) {
+          if (mounted) {
+            setState(() => _local = LocalisationCampus.depuisLocal(local));
+          }
+          return;
+        }
+      }
+    } catch (_) {
+      // Pas de catalogue disponible : le repli déduit du nom reste affiché.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _local);
 }

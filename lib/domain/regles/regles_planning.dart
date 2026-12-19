@@ -65,13 +65,21 @@ const joursSemaine = [
   'Samedi',
 ];
 
-/// Horaires proposés dans le formulaire de l'administrateur.
+/// Horaires proposés dans le formulaire de l'administrateur : les six créneaux
+/// de 1 h 30 du jeu de départ, plus les créneaux de 1 h 45 et de 2 h déjà
+/// utilisés. Cette liste ne sert qu'à proposer des choix : [lireHoraire] accepte
+/// tout horaire bien formé, pour ne jamais rejeter des données existantes.
 const creneauxProposes = [
-  '08:00 - 09:45',
   '08:15 - 09:45',
   '10:00 - 11:45',
   '14:15 - 15:45',
+  '16:00 - 17:45',
+  '08:00 - 09:45',
+  '10:00 - 11:30',
+  '11:45 - 13:15',
+  '16:00 - 17:30',
   '16:00 - 18:00',
+  '17:45 - 19:15',
 ];
 
 /// Formate une heure stockée sous la forme « HH:mm » pour l'affichage.
@@ -95,14 +103,12 @@ String formaterHoraire(String horaire) {
 
 /// Début et fin d'un horaire « HH:MM - HH:MM », en minutes depuis minuit.
 ({int debut, int fin})? lireHoraire(String horaire) {
-  final horaireNormalise = horaire.trim();
-  if (!creneauxProposes.contains(horaireNormalise)) return null;
-
-  final m = RegExp(r'^(\d{2}):(\d{2}) - (\d{2}):(\d{2})$')
-      .firstMatch(horaireNormalise);
+  final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$')
+      .firstMatch(horaire);
   if (m == null) return null;
-
   final valeurs = [for (var i = 1; i <= 4; i++) int.parse(m.group(i)!)];
+  if (valeurs[0] > 23 || valeurs[2] > 23) return null;
+  if (valeurs[1] > 59 || valeurs[3] > 59) return null;
   final debut = valeurs[0] * 60 + valeurs[1];
   final fin = valeurs[2] * 60 + valeurs[3];
   return fin > debut ? (debut: debut, fin: fin) : null;
@@ -270,6 +276,100 @@ StatutSeance statutHoraire(String horaire, DateTime maintenant) {
   return StatutSeance.enCours;
 }
 
+/// Indice du jour de planning d'une date (0 = lundi) ; `null` le dimanche,
+/// car le planning ne contient que du lundi au samedi.
+int? indiceJourPlanning(DateTime date) {
+  final indice = date.weekday - DateTime.monday;
+  return indice < joursSemaine.length ? indice : null;
+}
+
+/// Jour affiché par défaut : aujourd'hui, ou le premier jour qui a des
+/// séances quand on est dimanche (jour sans cours).
+int jourParDefaut(PlanningParJour planning, DateTime maintenant) {
+  final aujourdhui = indiceJourPlanning(maintenant);
+  if (aujourdhui != null) return aujourdhui;
+  for (var jour = 0; jour < joursSemaine.length; jour++) {
+    if (planning[jour]?.isNotEmpty ?? false) return jour;
+  }
+  return 0;
+}
+
+/// Tri chronologique : compare l'heure de début, pas le texte de l'horaire
+/// (« 9:00 - 10:00 » doit venir avant « 10:00 - 11:30 »).
+int comparerHoraires(String a, String b) {
+  final heuresA = lireHoraire(a);
+  final heuresB = lireHoraire(b);
+  if (heuresA == null || heuresB == null) return a.compareTo(b);
+  return heuresA.debut.compareTo(heuresB.debut);
+}
+
+/// La séance en cours ou la prochaine à venir.
+class ProchaineSeance {
+  const ProchaineSeance({
+    required this.jour,
+    required this.seance,
+    required this.minutesAvant,
+    required this.enCours,
+  });
+
+  /// Numéro de jour du planning (0 = lundi).
+  final int jour;
+  final Seance seance;
+
+  /// Minutes avant le début (0 si la séance est en cours).
+  final int minutesAvant;
+  final bool enCours;
+}
+
+/// Cherche, à partir de [maintenant], la séance en cours puis la prochaine
+/// non annulée, jusqu'à une semaine plus tard. Les dates réelles sont
+/// parcourues : le dimanche (sans cours) est sauté sans fausser le décompte.
+ProchaineSeance? prochaineSeance(
+  PlanningParJour planning,
+  DateTime maintenant, {
+  bool Function(Seance seance)? filtre,
+}) {
+  final minutesActuelles = maintenant.hour * 60 + maintenant.minute;
+  for (var decalage = 0; decalage <= 7; decalage++) {
+    final date = DateTime(
+      maintenant.year,
+      maintenant.month,
+      maintenant.day + decalage,
+    );
+    final jour = indiceJourPlanning(date);
+    if (jour == null) continue;
+    final seances = [
+      for (final seance in planning[jour] ?? const <Seance>[])
+        if (!seance.annulee && (filtre?.call(seance) ?? true)) seance,
+    ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
+    for (final seance in seances) {
+      final horaire = lireHoraire(seance.horaire);
+      if (horaire == null) continue;
+      if (decalage == 0 &&
+          horaire.debut <= minutesActuelles &&
+          minutesActuelles < horaire.fin) {
+        return ProchaineSeance(
+          jour: jour,
+          seance: seance,
+          minutesAvant: 0,
+          enCours: true,
+        );
+      }
+      final minutesAvant =
+          decalage * 24 * 60 + horaire.debut - minutesActuelles;
+      if (minutesAvant >= 0) {
+        return ProchaineSeance(
+          jour: jour,
+          seance: seance,
+          minutesAvant: minutesAvant,
+          enCours: false,
+        );
+      }
+    }
+  }
+  return null;
+}
+
 /// Valeur non encore définie par l'administration (salle ou enseignant).
 bool valeurGenerique(String valeur) {
   final texte = normaliser(texte: valeur);
@@ -290,7 +390,7 @@ String normaliser({required String texte}) => texte
 
 /// Collision détectée par l'administration en temps réel (fiche §4 écran 8) :
 /// même groupe, même salle non générique ou même enseignant nommé sur des
-/// créneaux qui se chevauchent.
+/// créneaux qui se chevauchent. Les séances annulées sont ignorées.
 class Collision {
   const Collision({
     required this.cleA,
@@ -330,6 +430,9 @@ List<Collision> detecterCollisions(
     if (cleA != cleB && _seanceIdentiqueDansGroupes(seanceA, seanceB)) {
       return;
     }
+
+    // Une séance annulée libère le groupe, la salle et l'enseignant.
+    if (seanceA.annulee || seanceB.annulee) return;
 
     if (!horairesSeChevauchent(seanceA.horaire, seanceB.horaire)) return;
 
@@ -422,3 +525,124 @@ bool _seanceIdentiqueDansGroupes(Seance a, Seance b) =>
     a.annulee == b.annulee &&
     a.estimee == b.estimee &&
     a.date == b.date;
+
+/// Séances maintenues qui se déroulent à l'instant [maintenant], tous groupes
+/// confondus. [plannings] contient un planning par filière/semestre/groupe.
+Iterable<Seance> seancesEnCours(
+  Iterable<Map<int, List<Seance>>> plannings,
+  DateTime maintenant,
+) sync* {
+  final jour = indiceJourPlanning(maintenant);
+  if (jour == null) return;
+  final minute = maintenant.hour * 60 + maintenant.minute;
+  for (final planning in plannings) {
+    for (final seance in planning[jour] ?? const <Seance>[]) {
+      if (seance.annulee) continue;
+      final horaire = lireHoraire(seance.horaire);
+      if (horaire == null) continue;
+      if (horaire.debut <= minute && minute < horaire.fin) yield seance;
+    }
+  }
+}
+
+/// Locaux libres à l'instant [maintenant] : aucun planning ne les occupe.
+/// Retourne une liste vide s'il n'y a aucun cours en ce moment (le résultat
+/// « tout est libre » n'aurait pas de sens hors des horaires de cours).
+List<String> sallesLibres({
+  required Iterable<String> locaux,
+  required Iterable<Map<int, List<Seance>>> plannings,
+  required DateTime maintenant,
+}) {
+  final enCours = seancesEnCours(plannings, maintenant).toList();
+  if (enCours.isEmpty) return const [];
+  final occupees = {
+    for (final seance in enCours) normaliser(texte: seance.salle),
+  };
+  return [
+    for (final nom in locaux)
+      if (!occupees.contains(normaliser(texte: nom))) nom,
+  ];
+}
+
+/// Horaire tel que les étudiants le voient (grille, détails, rappels) : le
+/// créneau officiel du soir se termine à 17h45, mais comme certains
+/// enseignants dépassent, on affiche « 18h ». L'administration, elle, garde
+/// l'heure réelle via [formaterHoraire].
+String horaireAffiche(String horaire) {
+  final affiche = formaterHoraire(horaire);
+  return affiche.endsWith(' - 17h45')
+      ? '${affiche.substring(0, affiche.length - '17h45'.length)}18h'
+      : affiche;
+}
+
+/// Tri « naturel » : D2 avant D12 (les nombres sont comparés comme des nombres).
+int comparerNaturel(String a, String b) {
+  final decouper = RegExp(r'(\d+|\D+)');
+  final x = decouper.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = decouper.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]);
+    final ny = int.tryParse(y[i]);
+    final c = nx != null && ny != null
+        ? nx.compareTo(ny)
+        : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}
+
+/// Un bâtiment et ses salles ; `nom` est le nom complet du local, `libelle`
+/// la version courte à afficher sous le titre du bâtiment (« D12 »).
+typedef SalleAffichee = ({String nom, String libelle});
+typedef GroupeSalles = ({String bloc, List<SalleAffichee> salles});
+
+/// Regroupe des locaux par bâtiment pour l'affichage : « Bloc D · Salle D12 »
+/// devient le bloc « Bloc D » avec la salle « D12 », triée naturellement.
+List<GroupeSalles> grouperSallesParBloc(Iterable<String> noms) {
+  final groupes = <String, List<SalleAffichee>>{};
+  for (final nom in noms) {
+    String bloc;
+    String libelle;
+    final separateur = nom.indexOf(' · ');
+    if (separateur > 0) {
+      bloc = nom.substring(0, separateur);
+      libelle = nom.substring(separateur + 3).replaceFirst(
+        RegExp(r'^Salle\s+'),
+        '',
+      );
+    } else if (nom.startsWith('Amphi')) {
+      bloc = 'Amphithéâtres';
+      libelle = nom.replaceFirst(RegExp(r'^Amphi\s*'), '');
+    } else if (nom.startsWith('Labo')) {
+      bloc = 'Laboratoires';
+      libelle = nom.replaceFirst(RegExp(r'^Labo\s*'), '');
+    } else if (nom.startsWith('Salle Info')) {
+      bloc = 'Informatique';
+      libelle = nom.replaceFirst(RegExp(r'^Salle Info\s*'), 'Info ');
+    } else {
+      bloc = 'Autres';
+      libelle = nom;
+    }
+    (groupes[bloc] ??= []).add((nom: nom, libelle: libelle));
+  }
+  const ordre = ['Amphithéâtres'];
+  final blocs = groupes.keys.toList()
+    ..sort((a, b) {
+      final ia = ordre.indexOf(a);
+      final ib = ordre.indexOf(b);
+      if (ia != -1 || ib != -1) {
+        return (ia == -1 ? 99 : ia).compareTo(ib == -1 ? 99 : ib);
+      }
+      if (a == 'Autres') return 1;
+      if (b == 'Autres') return -1;
+      return comparerNaturel(a, b);
+    });
+  return [
+    for (final bloc in blocs)
+      (
+        bloc: bloc,
+        salles: groupes[bloc]!
+          ..sort((a, b) => comparerNaturel(a.libelle, b.libelle)),
+      ),
+  ];
+}

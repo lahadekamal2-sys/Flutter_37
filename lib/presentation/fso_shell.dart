@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'accueil_screen.dart';
+import 'animations.dart';
 import 'app_theme.dart';
 import 'langues.dart';
 import 'notifications_screen.dart';
@@ -140,16 +139,13 @@ class _FsoShellState extends State<FsoShell> with WidgetsBindingObserver {
               onOnglet: _allerVers,
             ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.page,
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              child: KeyedSubtree(
-                key: ValueKey('onglet-$_onglet'),
-                child: contenu,
-              ),
+            // Bascule instantanée : un seul écran est construit, et ses
+            // éléments apparaissent en cascade (ApparitionCascade). Plus de
+            // fondu d'écran entier ni de double construction pendant la
+            // transition, source des saccades.
+            child: KeyedSubtree(
+              key: ValueKey('onglet-$_onglet'),
+              child: contenu,
             ),
           ),
         ],
@@ -196,19 +192,17 @@ class _OngletBasse extends StatelessWidget {
     } else {
       iconeCourante = Icon(icone, color: actif ? primaire : attenuer, size: 23);
     }
-    if (badge > 0) {
-      iconeCourante = Badge(
-        isLabelVisible: true,
-        label: Text('$badge'),
-        backgroundColor: FsoPalette.redAccent,
-        textStyle: const TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
-        child: iconeCourante,
-      );
-    }
+    iconeCourante = RebondBadge(
+      valeur: badge,
+      child: badge > 0
+          ? Badge(
+              isLabelVisible: true,
+              smallSize: 9,
+              backgroundColor: FsoPalette.redAccent,
+              child: iconeCourante,
+            )
+          : iconeCourante,
+    );
 
     return Expanded(
       child: InkWell(
@@ -239,8 +233,8 @@ class _OngletBasse extends StatelessWidget {
   }
 }
 
-/// Barre basse fusionnée : translucide 94 % sur le fond de la page, flou 16,
-/// filet supérieur 1 px (fiche §3).
+/// Barre basse fusionnée avec le fond de la page, filet supérieur 1 px.
+/// Pleine (sans flou) : un flou sous une liste qui défile fait ramer.
 class _BarreBasse extends StatelessWidget {
   const _BarreBasse({
     required this.onglet,
@@ -256,12 +250,9 @@ class _BarreBasse extends StatelessWidget {
   Widget build(BuildContext context) {
     final canvas = Theme.of(context).scaffoldBackgroundColor;
     final contour = Theme.of(context).colorScheme.outlineVariant;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+    return DecoratedBox(
           decoration: BoxDecoration(
-            color: canvas.withValues(alpha: 0.94),
+            color: canvas,
             border: Border(top: BorderSide(color: contour)),
           ),
           child: SafeArea(
@@ -309,8 +300,6 @@ class _BarreBasse extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
     );
   }
 }
@@ -494,14 +483,17 @@ class _BoutonLateral extends StatelessWidget {
                 ),
                 if (badge > 0) ...[
                   const SizedBox(width: 6),
-                  Badge(
-                    isLabelVisible: true,
-                    label: Text('$badge'),
-                    backgroundColor: FsoPalette.redAccent,
-                    textStyle: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                  RebondBadge(
+                    valeur: badge,
+                    child: Badge(
+                      isLabelVisible: true,
+                      label: Text('$badge'),
+                      backgroundColor: FsoPalette.redAccent,
+                      textStyle: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],

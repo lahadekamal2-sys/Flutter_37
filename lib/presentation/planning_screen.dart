@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as legatoire show Material;
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../domain/entities/seance.dart';
@@ -15,8 +16,12 @@ import '../domain/regles/regles_export.dart';
 import '../domain/regles/regles_planning.dart';
 import '../domain/regles/regles_recherche.dart';
 import 'accueil_screen.dart' show TuileSeance;
+import 'widgets/carte_verre.dart';
+import 'widgets/segment_coulissant.dart';
+import 'animations.dart';
 import 'app_theme.dart';
-import 'detail_seance_screen.dart';
+import 'widgets/feuille_seance.dart';
+import 'format_date.dart';
 import 'grille_hebdo_widget.dart';
 import 'langues.dart';
 import 'providers/planning_provider.dart';
@@ -39,7 +44,8 @@ class _PlanningScreenState extends State<PlanningScreen>
     with WidgetsBindingObserver {
   _VuePlanning _vue = _VuePlanning.calendrier;
   CalendarFormat _formatCalendrier = CalendarFormat.week;
-  DateTime _jourConcentre = DateTime.now();
+  /// Jour choisi par l'utilisateur dans l'onglet Jour (sinon jour par défaut).
+  int? _jourManuel;
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
   bool _rechercheOuverte = false;
@@ -102,27 +108,14 @@ class _PlanningScreenState extends State<PlanningScreen>
   void _afficherDetail(Seance seance) {
     final jour = context.read<PlanningProvider>().jourDe(seance);
     if (jour == null) return;
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => DetailSeanceScreen(
-          selection: _selection,
-          jour: jour,
-          seance: seance,
-        ),
-        transitionsBuilder: (_, animation, _, child) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.02, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-        transitionDuration: AppMotion.page,
-      ),
+    ouvrirFeuilleSeance(
+      context,
+      selection: _selection,
+      jour: jour,
+      seance: seance,
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +125,7 @@ class _PlanningScreenState extends State<PlanningScreen>
     Widget contenu;
     if (planning.selection != _selection ||
         (planning.chargement && planning.totalSeances == 0)) {
-      contenu = const Center(child: CircularProgressIndicator());
+      contenu = const SqueletteChargement();
     } else if (planning.erreur != null && planning.totalSeances == 0) {
       contenu = _etatErreur(planning.erreur);
     } else if (_rechercheOuverte && _requete.trim().isNotEmpty) {
@@ -146,7 +139,9 @@ class _PlanningScreenState extends State<PlanningScreen>
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(context, 'Emploi du temps')),
         actions: [
           IconButton(
@@ -196,57 +191,16 @@ class _PlanningScreenState extends State<PlanningScreen>
 
   /// Sélecteur compact [Jour · Grille · Calendrier] sur bande de segments.
   Widget _selecteurVue(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fondSegment = sombre
-        ? FsoPalette.darkSegmentBg
-        : FsoPalette.lightSegmentBg;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: fondSegment,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            for (final vue in _VuePlanning.values)
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _vue = vue),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _vue == vue
-                          ? couleurs.surface
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      switch (vue) {
-                        _VuePlanning.jour => t(context, 'Jour'),
-                        _VuePlanning.grille => t(context, 'Grille'),
-                        _VuePlanning.calendrier => t(context, 'Calendrier'),
-                      },
-                      style: TextStyle(
-                        fontFamily: FsoTypographie.famille,
-                        fontSize: 12.5,
-                        fontWeight: _vue == vue
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _vue == vue
-                            ? couleurs.onSurface
-                            : couleurs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: SegmentCoulissant(
+        libelles: [
+          t(context, 'Jour'),
+          t(context, 'Grille'),
+          t(context, 'Calendrier'),
+        ],
+        index: _VuePlanning.values.indexOf(_vue),
+        onChanged: (i) => setState(() => _vue = _VuePlanning.values[i]),
       ),
     );
   }
@@ -286,13 +240,12 @@ class _PlanningScreenState extends State<PlanningScreen>
   /// Puces des jours Lundi → Samedi, sans compteurs (fiche §4).
   Widget _vueJour(PlanningProvider planning) {
     final couleurs = Theme.of(context).colorScheme;
-    final jourChoisi = _jourConcentre.weekday == DateTime.sunday
-        ? 0
-        : _jourConcentre.weekday - 1;
+    final jourChoisi =
+        _jourManuel ?? jourParDefaut(planning.seances, DateTime.now());
     final seances = [
       for (final seance in planning.seances[jourChoisi] ?? const <Seance>[])
         seance,
-    ]..sort((a, b) => a.horaire.compareTo(b.horaire));
+    ]..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -308,9 +261,10 @@ class _PlanningScreenState extends State<PlanningScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () =>
-                          setState(() => _jourConcentre = _dateJour(jour)),
-                      child: Container(
+                      onTap: () => setState(() => _jourManuel = jour),
+                      child: AnimatedContainer(
+                        duration: FsoMouvement.courte,
+                        curve: FsoMouvement.courbe,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: jour == jourChoisi
@@ -363,22 +317,24 @@ class _PlanningScreenState extends State<PlanningScreen>
             ],
           ),
         ] else
-          Container(
-            decoration: BoxDecoration(
-              color: couleurs.surface,
-              border: Border.all(color: couleurs.outlineVariant),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            clipBehavior: Clip.antiAlias,
+          CarteVerre(
             child: Column(
               children: [
                 for (var index = 0; index < seances.length; index++) ...[
-                  TuileSeance(
-                    seance: seances[index],
-                    maintenant: DateTime.now(),
-                    duree: (minutes) => _duree(minutes),
-                    heure: (minutes) => _heure(minutes),
-                    onOuvrir: () => _afficherDetail(seances[index]),
+                  ApparitionCascade(
+                    key: ValueKey(
+                      'jour-$jourChoisi-${seances[index].id ?? seances[index].matiere}-${seances[index].horaire}',
+                    ),
+                    index: index,
+                    child: TuileSeance(
+                      seance: seances[index],
+                      maintenant: DateTime.now(),
+                      estAujourdhui:
+                          indiceJourPlanning(DateTime.now()) == jourChoisi,
+                      duree: (minutes) => _duree(minutes),
+                      heure: (minutes) => _heure(minutes),
+                      onOuvrir: () => _afficherDetail(seances[index]),
+                    ),
                   ),
                   if (index < seances.length - 1)
                     Divider(
@@ -392,15 +348,6 @@ class _PlanningScreenState extends State<PlanningScreen>
           ),
       ],
     );
-  }
-
-  DateTime _dateJour(int jour) {
-    final maintenant = DateTime.now();
-    final actuel = maintenant.weekday == DateTime.sunday
-        ? 0
-        : maintenant.weekday - 1;
-    final ecart = jour - actuel;
-    return DateTime(maintenant.year, maintenant.month, maintenant.day + ecart);
   }
 
   // ─── Mode Grille ──────────────────────────────────────────────────────
@@ -427,11 +374,32 @@ class _PlanningScreenState extends State<PlanningScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Material(
-            color: couleurs.surface,
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            padding: const EdgeInsets.only(bottom: 6),
+            decoration: BoxDecoration(
+              color: couleurs.surface,
+              border: Border.all(color: couleurs.outlineVariant),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: legatoire.Material(
               color: Colors.transparent,
               child: TableCalendar<Seance>(
+                rowHeight: 54,
+                daysOfWeekHeight: 28,
+                daysOfWeekStyle: DaysOfWeekStyle(
+                  weekdayStyle: TextStyle(
+                    color: couleurs.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  weekendStyle: TextStyle(
+                    color: couleurs.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 firstDay: DateTime.utc(anneeCourante - 5, 1, 1),
                 lastDay: DateTime.utc(anneeCourante + 5, 12, 31),
                 focusedDay: _focusedDay,
@@ -516,7 +484,7 @@ class _PlanningScreenState extends State<PlanningScreen>
                               ),
                     ];
                     return Positioned(
-                      bottom: 0,
+                      bottom: 5,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -542,7 +510,13 @@ class _PlanningScreenState extends State<PlanningScreen>
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child: Text(
+              '${t(context, 'Séances')} · ${libelleDate(context, _selectedDay)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           _seancesDuJourSelectionne(planning),
         ],
       ),
@@ -552,25 +526,25 @@ class _PlanningScreenState extends State<PlanningScreen>
   Widget _seancesDuJourSelectionne(PlanningProvider planning) {
     final couleurs = Theme.of(context).colorScheme;
     final seances = planning.seancesPourDate(_selectedDay)
-      ..sort((a, b) => a.horaire.compareTo(b.horaire));
+      ..sort((a, b) => comparerHoraires(a.horaire, b.horaire));
     if (seances.isEmpty) {
-      return SizedBox(
-        height: 220,
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 36),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.calendar_today_outlined,
-                size: 40,
+                Icons.event_available_outlined,
+                size: 36,
                 color: couleurs.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 t(context, 'Aucune séance ce jour'),
                 style: TextStyle(
                   color: couleurs.onSurfaceVariant,
-                  fontSize: 15,
+                  fontSize: 14.5,
                 ),
               ),
             ],
@@ -580,22 +554,23 @@ class _PlanningScreenState extends State<PlanningScreen>
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: couleurs.surface,
-          border: Border.all(color: couleurs.outlineVariant),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: CarteVerre(
         child: Column(
           children: [
             for (var index = 0; index < seances.length; index++) ...[
-              TuileSeance(
-                seance: seances[index],
-                maintenant: DateTime.now(),
-                duree: (minutes) => _duree(minutes),
-                heure: (minutes) => _heure(minutes),
-                onOuvrir: () => _afficherDetail(seances[index]),
+              ApparitionCascade(
+                key: ValueKey(
+                  'date-${_selectedDay.year}-${_selectedDay.month}-${_selectedDay.day}-${seances[index].id ?? seances[index].matiere}-${seances[index].horaire}',
+                ),
+                index: index,
+                child: TuileSeance(
+                  seance: seances[index],
+                  maintenant: DateTime.now(),
+                  estAujourdhui: isSameDay(_selectedDay, DateTime.now()),
+                  duree: (minutes) => _duree(minutes),
+                  heure: (minutes) => _heure(minutes),
+                  onOuvrir: () => _afficherDetail(seances[index]),
+                ),
               ),
               if (index < seances.length - 1)
                 Divider(
@@ -653,7 +628,7 @@ class _PlanningScreenState extends State<PlanningScreen>
           ),
           subtitle: Text(
             '${joursSemaine[jour]} · '
-            '${formaterHoraire(seance.horaire)} · ${seance.salle}',
+            '${horaireAffiche(seance.horaire)} · ${seance.salle}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -704,6 +679,13 @@ class _PlanningScreenState extends State<PlanningScreen>
           '${_selection.filiere.split(' — ').first} · ${_selection.semestre} · ${_selection.groupe}',
     );
     final resume = resumerSemaine(planning.seances);
+    final titreGrille =
+        '${_selection.filiere.split(' — ').first} · ${_selection.semestre} · '
+        '${_selection.groupe}';
+    final grille = grillePartage(
+      planning: planning.seances,
+      titre: titreGrille,
+    );
     var ongletIcs = true;
 
     showModalBottomSheet<void>(
@@ -794,6 +776,14 @@ class _PlanningScreenState extends State<PlanningScreen>
                 ),
                 const SizedBox(height: 14),
                 FilledButton.icon(
+                  onPressed: () => SharePlus.instance.share(
+                    ShareParams(text: grille, subject: titreGrille),
+                  ),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: Text(t(context, 'Partager la grille')),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
                   onPressed: () async {
                     await Clipboard.setData(
                       ClipboardData(text: ongletIcs ? ics : resume),
@@ -822,10 +812,5 @@ class _PlanningScreenState extends State<PlanningScreen>
     '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
   );
 
-  String _duree(int minutes) {
-    if (minutes < 60) return '$minutes min';
-    final heures = minutes ~/ 60;
-    final restantes = minutes % 60;
-    return restantes == 0 ? '${heures}h' : '$heures h $restantes min';
-  }
+  String _duree(int minutes) => libelleDuree(context, minutes);
 }
